@@ -1,0 +1,41 @@
+import { esc, event, tag, btn } from '../../../components/operations/ui.js'
+import { workflow, canProcess } from '../domain/stages.js'
+import { openLogisticsAction } from '../actions/batchActions.js'
+
+export const actionFor = (r, c, style = 'primary compact') => {
+  const step = workflow[r.status]
+  if (!step) return ''
+  if (!canProcess(step, c)) return `<small class="muted">${step[2]}办理</small>`
+  return btn(step[1], () => openLogisticsAction(step[0], r.id, c), style)
+}
+
+export const companyColumn = [
+  '产废单位',
+  (r) => `${esc(r.company)}<small class="lg-sub">${esc(r.site)}</small>`,
+]
+export const wasteColumn = ['废物类别', (r) => `${esc(r.waste)}<small class="lg-sub">${esc(r.code)}</small>`]
+export const statusColumn = ['状态', (r) => tag(r.status)]
+export const batchColumn = (c) => [
+  '批次编号',
+  (r) => `<button class="lg-id" ${event(() => c.detail(r.id))}>${esc(r.id)}</button>`,
+]
+
+export const list = (
+  c,
+  title,
+  rows,
+  columns,
+  actions = '',
+  filters = [
+    ['status', '全部状态'],
+    ['zone', '全部园区'],
+  ],
+) =>
+  c.table({
+    title,
+    rows,
+    actions,
+    filters,
+    search: '搜索编号、企业、车牌或废物',
+    columns: columns.map(([label, k]) => [label, typeof k === 'string' ? (r) => esc(r[k] || '—') : k]),
+  })
