@@ -1,0 +1,32 @@
+{
+  "order": 4,
+  "title": "处置监管",
+  "icon": "Recycle",
+  "banner": "plant",
+  "pages": [
+    {
+      "id": "receive",
+      "title": "末端接收"
+    },
+    {
+      "id": "stock",
+      "title": "入库与库存管理"
+    },
+    {
+      "id": "disposal",
+      "title": "处置记录"
+    },
+    {
+      "id": "reuse",
+      "title": "资源化利用"
+    },
+    {
+      "id": "receipts",
+      "title": "处置凭证"
+    },
+    {
+      "id": "destinations",
+      "title": "最终去向查询"
+    }
+  ]
+}
