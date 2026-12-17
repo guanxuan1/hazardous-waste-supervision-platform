@@ -1,0 +1,40 @@
+{
+  "order": 1,
+  "title": "基础档案",
+  "icon": "FolderOpen",
+  "banner": "plant",
+  "pages": [
+    {
+      "id": "companies",
+      "title": "企业档案"
+    },
+    {
+      "id": "sites",
+      "title": "实验室与产废点档案"
+    },
+    {
+      "id": "storage",
+      "title": "暂存设施档案"
+    },
+    {
+      "id": "vehicles",
+      "title": "车辆档案"
+    },
+    {
+      "id": "people",
+      "title": "人员档案"
+    },
+    {
+      "id": "devices",
+      "title": "设备档案"
+    },
+    {
+      "id": "wastes",
+      "title": "废物分类与代码"
+    },
+    {
+      "id": "contracts",
+      "title": "合同与资质管理"
+    }
+  ]
+}
