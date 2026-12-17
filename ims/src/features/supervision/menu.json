@@ -1,0 +1,40 @@
+{
+  "order": 5,
+  "title": "智能校验与监管",
+  "icon": "ShieldCheck",
+  "banner": "river",
+  "pages": [
+    {
+      "id": "theory",
+      "title": "理论产废核算"
+    },
+    {
+      "id": "cross",
+      "title": "多源计量校验"
+    },
+    {
+      "id": "variance",
+      "title": "账实偏差分析"
+    },
+    {
+      "id": "anomalies",
+      "title": "AI 异常识别"
+    },
+    {
+      "id": "alerts",
+      "title": "风险预警"
+    },
+    {
+      "id": "review",
+      "title": "核查工单与人工复核"
+    },
+    {
+      "id": "checks",
+      "title": "双随机抽查"
+    },
+    {
+      "id": "mobile",
+      "title": "移动执法"
+    }
+  ]
+}
