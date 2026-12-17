@@ -1,7 +1,44 @@
-import { btn, esc, fmt, kv, tag } from '../../../components/operations/ui.js'
+import { btn, esc, fmt, kv } from '../../../components/operations/ui.js'
 import { info, tons } from '../components/shared.js'
+import { vehicleLoad } from '../components/VehicleLoad.js'
 import { vehiclePlans } from '../domain/vehiclePlans.js'
 import { routePlan } from '../domain/routePlan.js'
+import '../styles/vehicle-load.css'
+
+function candidate(batch, option, recommended, choose) {
+  const { v, busy, remain } = option
+  const label = recommended ? '推荐车辆' : '可选车辆'
+  const companion = busy.length
+    ? '可与 ' + esc(busy.map((b) => b.id).join('、')) + ' 拼车'
+    : '派车前可用 ' + tons(remain)
+  return `<article class="lg-candidate${recommended ? ' lg-recommended' : ''}">
+    ${vehicleLoad(batch, v, busy, label)}
+    <div class="lg-candidate-actions">
+      <div>
+        <span>${companion}</span>
+        <details><summary>准运代码</summary>${esc(v.codes || '未登记')}</details>
+      </div>
+      ${btn(recommended ? '选用推荐' : '选择', () => choose(option), recommended ? 'primary' : '')}
+    </div>
+  </article>`
+}
+
+function conflicts(blocked, canAssign) {
+  if (!blocked.length) return ''
+  const reasons = blocked.map(
+    ({ v, remain, problems }) =>
+      `<li>
+      <div><b>${esc(v.plate)}</b> · ${esc(v.driver || '未分配')}
+        <small>可用 ${fmt(remain)} / ${tons(v.capacity)} · ${esc(v.codes || '未登记准运代码')}</small>
+      </div>
+      <span>${esc(problems.join(' · '))}</span>
+    </li>`,
+  )
+  return `<details class="lg-conflicts"${canAssign ? '' : ' open'}>
+    <summary>不可派 ${blocked.length} 辆 · 冲突原因</summary>
+    <ul>${reasons.join('')}</ul>
+  </details>`
+}
 
 export function offerAssignment(r, c) {
   const options = vehiclePlans(r, c)
@@ -34,29 +71,31 @@ export function offerAssignment(r, c) {
       '确认派车',
     )
   }
+  const eligible = options.filter((o) => !o.problems.length)
+  const blocked = options.filter((o) => o.problems.length)
+  const tripDetails = kv([
+    ['企业', r.company],
+    ['收运量', tons(r.amount) + ' · ' + r.code],
+    ['预约', r.slot],
+    ['终点', r.destination],
+  ])
+  const guidance = first
+    ? `推荐 ${first.v.plate}。${first.busy.length ? '同废物代码、时窗和去向，可合并运输。' : '满足资质及载重要求，优先匹配空余载重最少的车辆。'}${order.summary}`
+    : options.length
+      ? '暂无可用运力。请查看下列冲突，调整运力后重试。'
+      : '暂无车辆档案'
   c.modal(
     '车辆与配载 · ' + r.id,
-    kv([
-      ['企业', r.company],
-      ['收运量', tons(r.amount) + ' · ' + r.code],
-      ['预约', r.slot],
-      ['终点', r.destination],
-    ]) +
-      info(
-        first
-          ? `推荐 ${first.v.plate}。${first.busy.length ? '同废物代码、时窗和去向，可合并运输。' : '满足资质及载重要求，优先匹配空余载重最少的车辆。'}${order.summary}`
-          : '暂无可用运力。请查看下列冲突，调整运力后重试。',
-      ) +
-      `<div class="lg-fleet">${
-        options
-          .map(
-            (o) => `<div>
-      <div><b>${esc(o.v.plate)}　${esc(o.v.driver || '未分配')}</b>
-      <small>可用 ${fmt(o.remain)} / ${tons(o.v.capacity)}　${esc(o.v.codes)}</small>
-      ${o.problems.length ? '<small class="lg-issue">' + esc(o.problems.join(' · ')) + '</small>' : o.busy.length ? '<small>可与 ' + esc(o.busy.map((b) => b.id).join('、')) + ' 拼车</small>' : ''}</div>
-      ${o.problems.length ? tag('不可派') : btn(o === first ? '选用推荐' : '选择', () => choose(o), o === first ? 'primary' : '')}</div>`,
-          )
-          .join('') || '暂无车辆档案'
-      }</div>`,
+    `<section class="lg-vehicle-choice">
+      ${tripDetails}
+      ${info(guidance)}
+      <div class="lg-choice-count">
+        <h3>可选车辆 <b>${eligible.length}</b><small> / ${options.length} 辆</small></h3>
+        ${conflicts(blocked, !!first)}
+      </div>
+      <div class="lg-candidate-grid">
+        ${eligible.map((o) => candidate(r, o, o === first, choose)).join('')}
+      </div>
+    </section>`,
   )
 }

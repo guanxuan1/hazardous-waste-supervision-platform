@@ -1,0 +1,391 @@
+/* Shared by the route inspector and candidate cards. The dialog mounts outside the fleet shell. */
+.lg-payload,
+.lg-vehicle-choice {
+  --load-ink: #101421;
+  --load-muted: #525e76;
+  --load-line: rgb(33 55 98 / 18%);
+  color: var(--load-ink);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+
+.lg-payload {
+  --this-batch: #3856df;
+  --other-batches: #9472d6;
+  --unoccupied: #e4ebfa;
+  background: #e8effc;
+  border-radius: 12px;
+  padding: 14px 16px;
+}
+
+.lg-payload-head,
+.lg-payload-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.lg-payload-name,
+.lg-payload-rate,
+.lg-payload-summary > span {
+  min-width: 0;
+  color: var(--load-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.lg-payload-name b,
+.lg-payload-rate strong {
+  display: block;
+  color: var(--load-ink);
+  font:
+    540 21px/1.1 Arial,
+    'Microsoft YaHei',
+    sans-serif;
+  letter-spacing: -0.03em;
+  margin-top: 4px;
+}
+
+.lg-payload-rate,
+.lg-payload-summary > span {
+  text-align: right;
+}
+
+.lg-payload-rate strong {
+  font-size: 25px;
+  letter-spacing: -0.045em;
+  margin-top: 1px;
+}
+
+.lg-payload-summary {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.lg-payload-truck {
+  display: block;
+  width: min(100%, 322px);
+  height: auto;
+  margin: 7px auto 10px;
+}
+
+.lg-payload .lg-space-current {
+  fill: var(--this-batch);
+  background: var(--this-batch);
+}
+
+.lg-payload .lg-space-others {
+  fill: var(--other-batches);
+  background: var(--other-batches);
+}
+
+.lg-payload .lg-space-free {
+  fill: var(--unoccupied);
+  background: repeating-linear-gradient(135deg, #a4b8da 0 1px, var(--unoccupied) 1px 4px);
+  border: 1px solid #99adcf;
+}
+
+.lg-payload .lg-space-excess {
+  background: #bd371f;
+}
+
+.lg-payload-key {
+  margin: 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.lg-payload-key dt {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--load-muted);
+  font-size: 12px;
+}
+
+.lg-payload-key i {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.lg-payload-key dd {
+  margin: 3px 0 0;
+  font-size: 14px;
+  font-weight: 560;
+  letter-spacing: -0.02em;
+}
+
+.lg-payload-key dt:has(.lg-space-excess),
+.lg-payload-key dt:has(.lg-space-excess) + dd {
+  color: #ad311e;
+}
+
+.fleet-desk .lg-work .lg-focus:has(.lg-payload) {
+  gap: 14px;
+}
+
+/* The native details disclosures stay keyboard accessible even when no vehicle is eligible. */
+dialog:has(.lg-vehicle-choice) {
+  width: min(990px, 94vw);
+  color: #101421;
+  scrollbar-width: thin;
+  scrollbar-color: #a7b4ca transparent;
+}
+
+.lg-vehicle-choice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  font-family: Arial, 'Microsoft YaHei', 'PingFang SC', sans-serif;
+}
+
+.lg-vehicle-choice .kv {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.lg-vehicle-choice .kv div {
+  min-width: 0;
+}
+
+.lg-vehicle-choice .kv b {
+  font-size: 14px;
+}
+
+.lg-vehicle-choice .lg-info {
+  padding: 10px 14px;
+  background: #edf2fd;
+  color: #344567;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.lg-choice-count {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+.lg-choice-count h3,
+.lg-choice-count .lg-conflicts {
+  grid-area: 1 / 1;
+}
+
+.lg-choice-count h3 {
+  width: fit-content;
+  font-weight: 530;
+  line-height: 38px;
+  letter-spacing: -0.025em;
+}
+
+.lg-choice-count h3 b {
+  font-size: 21px;
+  font-weight: 550;
+  margin-left: 5px;
+}
+
+.lg-vehicle-choice summary {
+  cursor: pointer;
+  width: fit-content;
+  font-size: 13px;
+}
+
+.lg-vehicle-choice summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.lg-vehicle-choice :focus-visible {
+  outline: 2px solid #3559bb;
+  outline-offset: 2px;
+}
+
+.lg-conflicts summary {
+  margin-left: auto;
+  color: #83421e;
+  line-height: 38px;
+}
+
+.lg-conflicts ul {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  border-bottom: 1px solid var(--load-line);
+}
+
+.lg-conflicts li {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid var(--load-line);
+  padding: 11px 0;
+  font-size: 14px;
+}
+
+.lg-conflicts li small {
+  display: block;
+  color: var(--load-muted);
+  margin-top: 4px;
+  font-size: 12px;
+}
+
+.lg-conflicts li span {
+  max-width: 45%;
+  font-size: 13px;
+  text-align: right;
+  color: #963d1c;
+}
+
+.lg-candidate-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 264px), 1fr));
+  gap: 12px;
+}
+
+.lg-candidate-grid:not(:has(.lg-candidate)) {
+  display: none;
+}
+
+.lg-candidate {
+  border: 1px solid var(--load-line);
+  border-radius: 12px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: border-color 0.2s;
+}
+
+.lg-candidate .lg-payload {
+  border-radius: 0;
+  background: #f3f6fc;
+  padding: 13px 14px;
+}
+
+.lg-candidate.lg-recommended,
+.lg-candidate:focus-within,
+.lg-candidate:hover {
+  border-color: #6383e6;
+}
+
+.lg-recommended .lg-payload {
+  background: #e3ebff;
+}
+
+.lg-recommended .lg-payload-name span {
+  color: #253fa7;
+}
+
+.lg-candidate-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  padding: 9px 13px 10px;
+  color: var(--load-muted);
+  font-size: 12px;
+}
+
+.lg-candidate-actions summary {
+  margin-top: 2px;
+  line-height: 23px;
+  font-size: 12px;
+}
+
+.lg-vehicle-choice .lg-candidate-actions .btn {
+  border-color: #b6c3dc;
+  border-radius: 99px;
+  color: var(--load-ink);
+  min-width: 80px;
+  min-height: 39px;
+  font-weight: 520;
+}
+
+.lg-vehicle-choice .lg-candidate-actions .btn.primary {
+  background: #111520;
+  color: #fff;
+  border-color: transparent;
+}
+
+.lg-vehicle-choice .lg-candidate-actions .btn:hover {
+  background: #dce7ff;
+}
+
+.lg-vehicle-choice .lg-candidate-actions .btn.primary:hover {
+  background: #324cba;
+}
+
+/* On a stacked map, or with just one candidate, put the figures alongside the truck. */
+.lg-focus:has(.lg-payload),
+.lg-candidate {
+  container-type: inline-size;
+}
+
+@container (min-width: 540px) {
+  .lg-payload:not(.lg-payload-summary) {
+    display: grid;
+    grid-template-columns: minmax(225px, 1fr) minmax(0, 1.18fr);
+    align-items: center;
+    gap: 12px 5%;
+  }
+
+  .lg-payload-truck {
+    grid-area: 1 / 2 / 3;
+    margin-block: 0;
+  }
+}
+
+@media (max-width: 820px) {
+  .lg-vehicle-choice .kv {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 540px) {
+  .lg-conflicts li {
+    flex-direction: column;
+    align-items: start;
+    gap: 4px;
+  }
+
+  .lg-conflicts li span {
+    max-width: none;
+    text-align: left;
+  }
+
+  .lg-vehicle-choice .kv b,
+  .lg-payload-key dd {
+    font-size: 13px;
+  }
+
+  .lg-choice-count h3 {
+    font-size: 14px;
+  }
+
+  .lg-choice-count h3 b {
+    font-size: 17px;
+  }
+
+  .lg-choice-count h3 small,
+  .lg-conflicts summary {
+    font-size: 12px;
+  }
+}
+
+@media (pointer: coarse) {
+  .lg-vehicle-choice .lg-candidate-actions .btn,
+  .lg-conflicts summary {
+    min-height: 44px;
+  }
+
+  .lg-candidate-actions summary {
+    line-height: 34px;
+  }
+}
