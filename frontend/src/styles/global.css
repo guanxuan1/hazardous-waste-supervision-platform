@@ -1,0 +1,70 @@
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities) source('../');
+@import './tokens.css';
+
+@theme inline {
+  --color-portal-ink: var(--ink);
+  --color-portal-ivory: var(--cream);
+}
+*,
+*::before,
+*::after {
+  @apply box-border;
+}
+body,
+h1,
+h2,
+p {
+  margin: 0;
+}
+::selection {
+  background: var(--accent);
+  color: var(--ink);
+}
+button,
+a {
+  color: inherit;
+  font: inherit;
+  background: none;
+  border: none;
+  padding: 0;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+button {
+  cursor: pointer;
+}
+a:focus-visible,
+button:focus-visible,
+[tabindex]:focus-visible {
+  outline: 3px solid #6caefa;
+  outline-offset: 5px;
+}
+a,
+button {
+  touch-action: manipulation;
+}
+
+.icon {
+  width: 21px;
+  height: 21px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+  transition: transform 0.36s var(--ease);
+}
+.skip {
+  position: fixed;
+  inset: 0 auto auto 0;
+  background: var(--accent);
+  z-index: 100;
+  transform: translateY(-150%);
+  padding: 15px;
+}
+.skip:focus {
+  transform: none;
+}

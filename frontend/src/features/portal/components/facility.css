@@ -1,0 +1,224 @@
+/* Pointer-revealed facility map */
+.hero {
+  height: 100vh;
+  height: 100svh;
+  min-height: 590px;
+  position: relative;
+  color: #fafbf5;
+  isolation: isolate;
+}
+.scene,
+.panorama,
+.plant,
+.blueprint,
+.blueprint svg,
+.scene::after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.scene {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  isolation: isolate;
+}
+.panorama {
+  z-index: -2;
+  will-change: transform;
+  pointer-events: none;
+}
+.plant {
+  object-fit: cover;
+  object-position: 62% 50%;
+}
+.scene::after {
+  content: '';
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(0deg, #071c15bd, transparent 30%, transparent 69%, #071c15a1),
+    linear-gradient(90deg, rgba(3, 24, 17, 0.78), rgba(5, 29, 17, 0.52) 30%, rgba(6, 33, 24, 0.03) 68%);
+}
+.blueprint {
+  --size: clamp(125px, 13vw, 235px);
+  --x: 70%;
+  --y: 57%;
+  color: var(--accent);
+  overflow: hidden;
+  background: #082b23ba;
+  opacity: 0;
+  transition: opacity 0.36s;
+  mask-image: radial-gradient(circle var(--size) at var(--x) var(--y), black 62%, transparent 100%);
+}
+.blueprint::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url('/assets/plant.png') 62% center/cover;
+  filter: grayscale(1) contrast(1.3);
+  mix-blend-mode: luminosity;
+  opacity: 0.24;
+  z-index: -1;
+}
+.blueprint.peek,
+.blueprint.all {
+  opacity: 1;
+}
+.blueprint.all {
+  mask-image: none;
+}
+.blueprint svg {
+  object-fit: cover;
+}
+.blueprint svg .traffic {
+  animation: route 1.5s linear infinite;
+  animation-play-state: paused;
+}
+.blueprint:is(.peek, .all) .traffic {
+  animation-play-state: running;
+}
+@keyframes route {
+  to {
+    stroke-dashoffset: -52;
+  }
+}
+.hero-copy {
+  padding: 0 var(--side);
+  margin-top: 3.2vh;
+  will-change: transform;
+}
+.hero-copy h1 {
+  font-weight: 730;
+  line-height: 1.2;
+  font-size: clamp(60px, 6.95vw, 144px);
+  letter-spacing: -0.02em;
+}
+.hero-en {
+  font:
+    italic 400 clamp(52px, 6.3vw, 133px) / 1.12 Georgia,
+    'Times New Roman',
+    serif;
+  color: var(--accent);
+  letter-spacing: -0.047em;
+  margin-top: 0.02em;
+}
+.intro {
+  margin-top: clamp(20px, 2.6vw, 46px);
+  font-size: clamp(16px, 1.28vw, 24px);
+  line-height: 1.8;
+  font-weight: 410;
+  letter-spacing: 0.05em;
+}
+.actions {
+  gap: clamp(24px, 2.6vw, 56px);
+  margin-top: clamp(30px, 3.2vw, 62px);
+}
+.primary {
+  height: clamp(54px, 4.2vw, 71px);
+  gap: 25px;
+  padding: 0 clamp(22px, 1.9vw, 32px);
+  font-size: clamp(16px, 1.17vw, 20px);
+}
+.primary .icon {
+  width: 23px;
+  height: 23px;
+}
+.primary:hover .icon {
+  transform: scale(1.17);
+}
+.text-link {
+  width: max-content;
+  gap: 12px;
+  font-size: clamp(16px, 1.17vw, 21px);
+  font-weight: 570;
+  position: relative;
+  padding: 6px 0;
+}
+.text-link::after {
+  height: 1px;
+  bottom: 0;
+  transform: scaleX(1);
+  opacity: 0.55;
+}
+.text-link:hover::after {
+  opacity: 1;
+}
+.hero-copy > * {
+  animation: up 0.84s var(--ease) backwards;
+}
+.hero-copy .hero-en {
+  animation-delay: 0.09s;
+}
+.hero-copy .intro {
+  animation-delay: 0.18s;
+}
+.hero-copy .actions {
+  animation-delay: 0.27s;
+}
+@keyframes up {
+  from {
+    transform: translateY(25px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+.hero-foot {
+  position: absolute;
+  inset: auto var(--side) max(32px, 5vh);
+  justify-content: space-between;
+  gap: 12px;
+}
+.browse,
+.scan {
+  gap: 12px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.browse span {
+  justify-content: center;
+  border: 1px solid #fbfff580;
+  height: 40px;
+  width: 40px;
+  border-radius: 50%;
+  transition: background 0.25s;
+}
+.browse .icon {
+  transform: rotate(90deg);
+}
+.browse:hover span,
+.scan:hover,
+.scan[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--ink);
+  border-color: var(--accent);
+}
+.scan {
+  gap: 10px;
+  border: 1px solid #fbfff580;
+  border-radius: 44px;
+  height: 43px;
+  padding: 0 18px;
+  transition: background 0.25s;
+  background: #15312161;
+  backdrop-filter: blur(8px);
+}
+
+.scene {
+  background-color: var(--ink);
+}
+.blueprint[data-hidden='true'] {
+  visibility: hidden;
+}
+.blueprint[data-hidden='true'] .traffic {
+  animation-play-state: paused;
+}
+.scan:disabled {
+  background: var(--ink);
+  color: white;
+  cursor: default;
+}
