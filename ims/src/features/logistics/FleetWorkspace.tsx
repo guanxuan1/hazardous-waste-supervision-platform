@@ -9,12 +9,24 @@ import { chapters } from './cover/sections'
 import './styles/fleet.css'
 import './styles/cover.css'
 import './styles/desk.css'
+import './styles/visual.css'
 
 type Props = { context: Operations; open: (panel: Panel) => void; children: ReactNode }
 
 export default function FleetWorkspace({ context, open, children }: Props) {
   const { page, pageId } = context
   const chapter = chapters.find((item) => item.id === page)!
+  const hasRoutes = ['dispatch', 'routes', 'tracking'].includes(page)
+  const showTrips = () => {
+    const target = desk.current?.querySelector<HTMLElement>('.gridcard')
+    if (target) {
+      target.tabIndex = -1
+      target.focus({ preventScroll: true })
+      target.scrollIntoView({
+        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+      })
+    }
+  }
   const shell = useRef<HTMLDivElement>(null)
   const desk = useRef<HTMLElement>(null)
   const mounted = useRef(false)
@@ -55,6 +67,17 @@ export default function FleetWorkspace({ context, open, children }: Props) {
               <h2>{chapter.title}</h2>
             </div>
             <div className="fleet-actions">
+              {hasRoutes &&
+                context.data.batches.some((b) =>
+                  page === 'tracking'
+                    ? ['在途', '已签收', '已处置'].includes(b.status)
+                    : ['待派车', '已派车', '在途'].includes(b.status),
+                ) && (
+                  <button type="button" className="trip-jump" onClick={showTrips}>
+                    任务视图
+                    <Icon name="ChevronDown" size={16} />
+                  </button>
+                )}
               <button
                 type="button"
                 title={context.role}

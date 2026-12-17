@@ -1,0 +1,148 @@
+@import './cards.css';
+@import './trip-gallery.css';
+@import './task-board.css';
+
+.fleet-actions .trip-jump {
+  border: 1px solid #cbd4e4;
+  background: white;
+  border-radius: 40px;
+  padding: 0 16px;
+  font-size: 14px;
+}
+.fleet-actions .trip-jump:hover {
+  background: #e6edfb;
+}
+.fleet-desk .gridcard {
+  scroll-margin-top: 90px;
+}
+.fleet-desk .view-heading,
+.fleet-desk .view-switch,
+.fleet-desk .view-switch button {
+  display: flex;
+  align-items: center;
+}
+.fleet-desk .view-heading {
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.fleet-desk .view-switch {
+  border: var(--fleet-rule);
+  padding: 3px;
+  gap: 2px;
+  border-radius: 30px;
+  background: white;
+}
+.fleet-desk .view-switch button {
+  gap: 6px;
+  height: 31px;
+  padding-inline: 14px;
+  font-size: 13px;
+  color: var(--muted);
+  border-radius: inherit;
+  white-space: nowrap;
+}
+.fleet-desk .view-switch button:hover {
+  background: #edf2fc;
+}
+.fleet-desk .view-switch button[aria-pressed='true'] {
+  background: #171924;
+  color: white;
+}
+.fleet-desk .lg-visual {
+  --stage: #3d5fc4;
+  --pale: #e8eefc;
+  --edge: 1px solid #dce2ee;
+  min-width: 0;
+}
+.lg-visual [data-tone='blue'] {
+  --stage: #335fb9;
+  --pale: #e6eeff;
+}
+.lg-visual [data-tone='amber'] {
+  --stage: #975411;
+  --pale: #fff2d9;
+}
+.lg-visual [data-tone='violet'] {
+  --stage: #6745bc;
+  --pale: #efeaff;
+}
+.lg-visual [data-tone='teal'] {
+  --stage: #08776b;
+  --pale: #ddf4ef;
+}
+.lg-visual [data-tone='slate'] {
+  --stage: #495975;
+  --pale: #e6ebf2;
+}
+.fleet-desk .lg-visual :is(b, strong, small, span) {
+  overflow-wrap: anywhere;
+}
+.fleet-desk .lg-work .lg-visual + .pager {
+  padding-top: 24px;
+}
+.fleet-desk .lg-work .lg-visual + .pager .flex:has(button:only-child) {
+  display: none;
+}
+@media (max-width: 1310px) {
+  .fleet-desk .lg-work .gridcard:has(.view-heading) {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 12px;
+  }
+  .fleet-desk .lg-work .gridcard:has(.view-heading) > .bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .fleet-desk .lg-work .gridcard:has(.view-heading) .filters {
+    grid-area: auto;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+  .fleet-desk .lg-work .gridcard:has(.view-heading) .lookup {
+    flex: 1;
+    min-width: 220px;
+  }
+}
+@media (max-width: 740px) {
+  .fleet-desk .view-heading {
+    gap: 7px;
+  }
+  .fleet-desk .view-switch button {
+    padding-inline: 10px;
+    min-height: 36px;
+  }
+  .fleet-desk .view-switch svg {
+    display: none;
+  }
+  .fleet-desk .lg-work .gridcard:has(.view-heading) .lookup {
+    min-width: 100%;
+    width: 100%;
+  }
+  .fleet-desk .lg-work .gridcard:has(.view-heading) > .bar > .flex {
+    margin-left: auto;
+  }
+  .fleet-desk .lg-work .gridcard:has(.view-heading) > .bar > .flex .btn {
+    min-height: 36px;
+    font-size: 12px;
+  }
+  .fleet-desk .lg-work .gridcard:has(.view-heading) > .bar > .flex .btn svg {
+    display: none;
+  }
+  .fleet-actions .trip-jump {
+    font-size: 13px;
+    min-height: 36px;
+    padding: 0 9px;
+    gap: 2px;
+  }
+  .fleet-desk-heading:has(.trip-jump) {
+    flex-wrap: wrap;
+  }
+  .fleet-desk-heading:has(.trip-jump) .fleet-actions {
+    margin-left: auto;
+  }
+}
+@media (pointer: coarse) {
+  .fleet-desk .view-switch button {
+    min-height: 38px;
+  }
+}

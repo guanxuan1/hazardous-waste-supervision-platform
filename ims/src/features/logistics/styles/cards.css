@@ -1,0 +1,323 @@
+.batch-deck {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(14px, 1.4vw, 26px);
+}
+.batch-card {
+  background: #fff;
+  border: var(--edge);
+  border-radius: 18px;
+  padding: clamp(16px, 1.45vw, 26px);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  transition:
+    border-color 0.22s,
+    box-shadow 0.22s;
+}
+.batch-card:hover {
+  border-color: #a8b7d7;
+  box-shadow: 0 5px 18px #182d5809;
+}
+.batch-card[aria-current],
+.queue-job[aria-current] {
+  border-color: #526dc9;
+  box-shadow: 0 0 0 1px #526dc9;
+}
+.batch-top,
+.batch-foot,
+.batch-foot > span,
+.batch-foot > div,
+.batch-destination {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.batch-top,
+.batch-foot {
+  justify-content: space-between;
+}
+.fleet-desk .lg-work .batch-card .lg-id {
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  color: #54627b;
+  font-weight: 500;
+}
+.fleet-desk .lg-work .batch-card .tag {
+  background: var(--pale);
+  color: var(--stage);
+}
+.batch-card h3 {
+  font-size: clamp(17px, 1.22vw, 23px);
+  font-weight: 600;
+  line-height: 1.32;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+}
+.batch-sub,
+.batch-destination,
+.batch-foot > span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.batch-sub {
+  margin-top: -4px;
+}
+.batch-inset {
+  background: #f1f5fc;
+  border-radius: 12px;
+  padding: 16px;
+  margin-top: 6px;
+}
+.batch-destination {
+  margin-block: 5px;
+}
+.batch-foot {
+  margin-top: auto;
+  border-top: var(--edge);
+  padding-top: 14px;
+  flex-wrap: wrap;
+}
+.batch-foot > div {
+  margin-left: auto;
+}
+.batch-foot > span {
+  font-size: 13px;
+  color: #36435d;
+}
+.fleet-desk .lg-work .batch-foot .btn.compact {
+  min-height: 34px;
+}
+.booking-period {
+  background: linear-gradient(120deg, var(--pale), #f5f7fd);
+}
+.booking-period > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--stage);
+}
+.booking-period > div:first-child > span {
+  margin-left: auto;
+  color: #424f68;
+}
+.booking-period strong {
+  display: block;
+  font-weight: 500;
+  font-size: clamp(23px, 1.8vw, 32px);
+  line-height: 1.25;
+  letter-spacing: -0.03em;
+  margin: 14px 0 9px;
+}
+.booking-period small {
+  display: block;
+  min-height: 32px;
+  line-height: 32px;
+}
+.booking-scale {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.booking-scale > div {
+  width: 100%;
+  height: 10px;
+  background: repeating-linear-gradient(90deg, #adbad0 0 1px, transparent 1px 5%);
+  border-right: 1px solid #adbad0;
+  position: relative;
+}
+.booking-scale i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 10px;
+  background: var(--stage);
+}
+.weight-pair {
+  display: flex;
+  align-items: center;
+  gap: clamp(16px, 2vw, 36px);
+  justify-content: center;
+  flex: 1;
+}
+.weight-rings {
+  position: relative;
+  width: min(45%, 138px);
+  aspect-ratio: 1;
+  flex: none;
+}
+.weight-rings svg {
+  display: block;
+  width: 100%;
+  transform: rotate(-90deg);
+}
+.weight-rings > span {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.55;
+}
+.weight-rings small {
+  font-size: 11px;
+}
+.weight-rings b {
+  font-size: clamp(12px, 1vw, 17px);
+  font-weight: 600;
+}
+.weight-values {
+  display: grid;
+  gap: 3px;
+}
+.weight-values span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: #45506a;
+}
+.weight-values span:before {
+  content: '';
+  height: 9px;
+  width: 9px;
+  border-radius: 50%;
+  background: #5465cf;
+}
+.weight-values span:last-of-type:before {
+  background: #129683;
+}
+.weight-values b {
+  font-weight: 500;
+  font-size: clamp(17px, 1.4vw, 23px);
+  line-height: 1.2;
+}
+.weight-values b + span {
+  margin-top: 15px;
+}
+@media (max-width: 1130px) {
+  .batch-deck {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 735px) {
+  .batch-deck {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .weight-pair {
+    gap: 32px;
+  }
+  .weight-rings {
+    max-width: 122px;
+  }
+}
+@media (pointer: coarse) {
+  .fleet-desk .lg-work .batch-foot .btn.compact {
+    min-height: 42px;
+  }
+}
+
+.weight-key {
+  font-size: 12px;
+  color: #596881;
+  margin: 0 0 14px;
+}
+.weigh-preview .weight-key {
+  text-align: center;
+  margin: 6px 0 16px;
+}
+.weigh-preview .weight-pair {
+  margin-top: 0;
+}
+.weigh-preview .weight-rings {
+  max-width: 124px;
+}
+.weight-rings b {
+  max-width: 57%;
+  overflow-wrap: anywhere;
+  text-align: center;
+  line-height: 1.25;
+}
+.weight-values b {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 410px) {
+  .weight-pair {
+    gap: 14px;
+    padding: 10px;
+  }
+  .weight-rings b {
+    font-size: 11px;
+  }
+}
+
+.lg-periods {
+  grid-column: 1 / -1;
+}
+.lg-periods > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+.lg-periods small {
+  font-size: 12px;
+  color: #596881;
+}
+.lg-periods [role='group'] {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.lg-periods button {
+  display: block;
+  position: relative;
+  border: 1px solid #dce2ee;
+  background: #f5f7fc;
+  color: #435573;
+  border-radius: 10px;
+  font-size: 12px;
+  padding: 10px 2px 14px;
+  line-height: 1.3;
+  overflow: hidden;
+}
+.lg-periods button::after {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  content: '';
+  height: 5px;
+  width: var(--booked);
+  background: #7f9fe7;
+}
+.lg-periods button span {
+  display: inline-block;
+}
+.lg-periods button[aria-pressed='true'] {
+  background: #253976;
+  border-color: #253976;
+  color: white;
+}
+.lg-periods button:hover {
+  border-color: #5476dc;
+}
+.lg-periods button b {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0 0 5px;
+}
+@media (max-width: 600px) {
+  .lg-periods button span {
+    display: block;
+  }
+}

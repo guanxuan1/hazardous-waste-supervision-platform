@@ -1,0 +1,190 @@
+.task-jumps {
+  display: none;
+}
+.task-lanes {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(235px, 1fr));
+  gap: 14px;
+  padding: 1px 1px 15px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  scrollbar-color: #b5c1da transparent;
+}
+.task-lane {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 16px;
+  align-self: start;
+  background: color-mix(in srgb, var(--pale) 75%, #f4f7fb);
+  scroll-snap-align: start;
+}
+.task-lane > header {
+  padding: 5px 6px;
+}
+.task-lane > header > a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--stage);
+}
+.task-lane > header a > b {
+  font-size: 14px;
+  padding: 2px 9px;
+  background: white;
+  border-radius: 32px;
+  font-weight: 600;
+}
+.task-lane > header a > svg {
+  margin-left: auto;
+}
+.task-lane > header a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.task-lane > header small {
+  display: block;
+  color: #46516b;
+  margin-top: 7px;
+  font-size: 12px;
+}
+.task-lane > p {
+  text-align: center;
+  padding: 34px 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.queue-job {
+  background: white;
+  border: 1px solid #192d4f0c;
+  border-radius: 11px;
+  padding: 15px 13px 12px;
+  font-size: 13px;
+  min-width: 0;
+}
+.queue-name {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding-bottom: 13px;
+}
+.queue-name small {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #596782;
+  letter-spacing: 0.015em;
+  font-size: 12px;
+}
+.queue-name strong {
+  display: block;
+  font-weight: 600;
+  font-size: 16px;
+  margin: 10px 0 5px;
+  line-height: 1.45;
+}
+.queue-name:hover strong {
+  color: var(--fleet-blue);
+}
+.queue-name > span {
+  color: var(--stage);
+  font-size: 13px;
+}
+.queue-stop {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.queue-job footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding-top: 10px;
+  margin-top: 12px;
+  border-top: var(--edge);
+  flex-wrap: wrap;
+}
+.queue-job footer span {
+  font-size: 12px;
+}
+.fleet-desk .lg-work .queue-job .btn.compact {
+  font-size: 12px;
+  min-height: 31px;
+  padding-inline: 10px;
+}
+.task-lane summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--stage);
+  font-size: 13px;
+  min-height: 34px;
+  justify-content: center;
+  cursor: pointer;
+}
+.task-lane summary span + span,
+.task-lane details[open] summary span:first-child {
+  display: none;
+}
+.task-lane details[open] summary span + span {
+  display: inline;
+}
+.task-lane details[open] summary svg {
+  transform: rotate(180deg);
+}
+.task-lane details .queue-job {
+  margin-top: 10px;
+}
+@media (max-width: 740px) {
+  .task-lanes {
+    grid-template-columns: repeat(5, 85%);
+    gap: 10px;
+  }
+  .fleet-desk .lg-work .queue-job .btn.compact,
+  .task-lane summary {
+    min-height: 40px;
+  }
+}
+
+@media (max-width: 1380px) {
+  .task-jumps {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 5px;
+    margin: 0 0 12px;
+  }
+  .task-jumps button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    background: var(--pale);
+    color: var(--stage);
+    border: 0;
+    border-radius: 10px;
+    min-height: 44px;
+    font-size: 13px;
+  }
+  .task-jumps b {
+    font-weight: 600;
+  }
+}
+@media (max-width: 540px) {
+  .task-jumps button {
+    flex-direction: column;
+    gap: 0;
+    padding: 5px 0;
+    font-size: 12px;
+  }
+}

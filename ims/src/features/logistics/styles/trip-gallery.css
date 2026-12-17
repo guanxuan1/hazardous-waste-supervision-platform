@@ -1,0 +1,128 @@
+.trip-tile {
+  gap: 14px;
+}
+.trip-target {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+.trip-stamp,
+.trip-stamp > span:first-child,
+.trip-lens,
+.trip-caption > span,
+.trip-driver,
+.trip-progress {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.trip-stamp {
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--muted);
+}
+.trip-stamp > span:first-child {
+  color: var(--stage);
+  background: var(--pale);
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 99px;
+}
+.trip-stamp > span:first-child:before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.trip-mini {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  aspect-ratio: 780/265.2;
+  border-radius: 11px;
+  background: #e8effb var(--street-map) center/100% 100%;
+  background-blend-mode: luminosity;
+}
+.trip-mini:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #eaf0f968;
+}
+.trip-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: #4b66db;
+}
+.trip-tile[data-tone='teal'] .trip-image {
+  color: #109b91;
+}
+.trip-lens {
+  position: absolute;
+  left: 9px;
+  top: 9px;
+  border-radius: 50px;
+  background: #ffffffea;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: 0 1px 3px #12183413;
+  transition:
+    color 0.18s,
+    background-color 0.18s;
+}
+.trip-target:hover .trip-lens,
+.trip-tile[aria-current] .trip-lens {
+  background: #294fab;
+  color: white;
+}
+.trip-caption {
+  display: grid;
+  gap: 7px;
+}
+.trip-caption > span,
+.trip-driver {
+  color: var(--muted);
+  font-size: 13px;
+}
+.trip-driver {
+  color: #303f59;
+  flex-wrap: wrap;
+}
+.trip-driver span {
+  margin-left: auto;
+  color: var(--muted);
+}
+.trip-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding-top: 13px;
+  border-top: var(--edge);
+  gap: 12px;
+}
+.trip-facts span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.trip-facts b {
+  display: block;
+  font-weight: 500;
+  font-size: clamp(16px, 1.25vw, 22px);
+  letter-spacing: -0.024em;
+  line-height: 1.28;
+  margin-top: 4px;
+  color: var(--ink);
+}
+.trip-progress {
+  font-size: 12px;
+  color: var(--muted);
+}
+.trip-progress progress {
+  min-width: 0;
+  height: 7px;
+  accent-color: var(--stage);
+  flex: 1;
+}
