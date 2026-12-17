@@ -1,0 +1,36 @@
+{
+  "order": 3,
+  "title": "收运调度",
+  "icon": "Truck",
+  "banner": "road",
+  "pages": [
+    {
+      "id": "booking",
+      "title": "收运预约"
+    },
+    {
+      "id": "forecast",
+      "title": "收运需求预测"
+    },
+    {
+      "id": "tasks",
+      "title": "收运任务管理"
+    },
+    {
+      "id": "dispatch",
+      "title": "智能派车与配载"
+    },
+    {
+      "id": "routes",
+      "title": "路径优化"
+    },
+    {
+      "id": "tracking",
+      "title": "车辆在途监控"
+    },
+    {
+      "id": "handover",
+      "title": "现场计量与交接"
+    }
+  ]
+}
