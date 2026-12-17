@@ -1,0 +1,135 @@
+import { http } from '../../../api/http/client'
+
+export const collections = [
+  'companies',
+  'sites',
+  'people',
+  'vehicles',
+  'devices',
+  'wastes',
+  'contracts',
+  'reagents',
+  'batches',
+  'alerts',
+  'checks',
+  'messages',
+  'reports',
+  'interfaces',
+  'models',
+  'rules',
+  'users',
+  'logs',
+] as const
+export type Collection = (typeof collections)[number]
+export interface Row {
+  id: string
+  name: string
+  zone: string
+  date: string
+  status: string
+}
+export interface Account extends Row {
+  account: string
+  role: string
+}
+export interface Company extends Row {
+  type: string
+}
+export interface Site extends Row {
+  company: string
+}
+export interface Batch extends Row {
+  company: string
+  site: string
+  plate: string
+  destination: string
+  waste: string
+  amount: number
+  handover: number | null
+  received: number | null
+  disposed: number | null
+}
+export interface Alert extends Row {
+  company: string
+  type: string
+  reason: string
+  level: string
+  events: Array<{ time: string }>
+}
+export type Dataset = {
+  [K in Exclude<Collection, 'users' | 'alerts' | 'companies' | 'sites' | 'batches'>]: Row[]
+} & {
+  users: Account[]
+  companies: Company[]
+  sites: Site[]
+  batches: Batch[]
+  alerts: Alert[]
+}
+export interface Snapshot {
+  version: number
+  today: string
+  data: Dataset
+}
+export interface Command {
+  version: number
+  account: string
+  role: string
+  action: string
+  key: Collection
+  id: string
+  fields: Record<string, unknown>
+}
+function record(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v)
+}
+function matchesRow(key: Collection, item: unknown): boolean {
+  if (!record(item) || !['id', 'name', 'zone', 'date', 'status'].every((k) => typeof item[k] === 'string'))
+    return false
+  switch (key) {
+    case 'users':
+      return typeof item.account === 'string' && typeof item.role === 'string'
+    case 'companies':
+      return typeof item.type === 'string'
+    case 'sites':
+      return typeof item.company === 'string'
+    case 'batches':
+      return (
+        ['company', 'site', 'plate', 'destination', 'waste'].every((k) => typeof item[k] === 'string') &&
+        Number.isFinite(item.amount) &&
+        ['handover', 'received', 'disposed'].every((k) => item[k] === null || Number.isFinite(item[k])) &&
+        Array.isArray(item.events) &&
+        Array.isArray(item.files)
+      )
+    case 'alerts':
+      return (
+        ['company', 'type', 'level', 'reason'].every((k) => typeof item[k] === 'string') &&
+        Array.isArray(item.events) &&
+        item.events.every((ev: unknown) => record(ev) && typeof ev.time === 'string')
+      )
+    default:
+      return true
+  }
+}
+export function isSnapshot(input: unknown): input is Snapshot {
+  if (
+    !record(input) ||
+    !Number.isSafeInteger(input.version) ||
+    typeof input.today !== 'string' ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(input.today)
+  )
+    return false
+  const data = input.data
+  return (
+    record(data) &&
+    collections.every((key) => {
+      const items = data[key]
+      return Array.isArray(items) && items.every((it: unknown) => matchesRow(key, it))
+    })
+  )
+}
+export function fetchSnapshot(signal: AbortSignal) {
+  return http.get('/state', isSnapshot, { signal })
+}
+export function submitCommand(command: Command) {
+  return http.post('/action', command, isSnapshot)
+}
