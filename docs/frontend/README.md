@@ -1,0 +1,27 @@
+# 门户与工作台开发
+
+两个工程使用 React 19、TypeScript 严格模式、React Router 7、Vite 6 和 Tailwind CSS 4。版本由各自的 `package.json` 与 `package-lock.json` 固定。使用 Node.js 22.12 或更高版本，在对应目录执行 `npm ci`、`npm run typecheck`、`npm run build`。已有本地用例时运行 `npm test`。
+
+## 目录和组件
+
+| 任务 | 入口 | 验收关注点 |
+| --- | --- | --- |
+| 门户 | `frontend/src/features/portal/` | 首屏照片、图层开关、流程分段、功能目录、键盘焦点、减弱动效 |
+| 工作台导航 | `ims/src/features/*/menu.json`、`router/`、`layouts/` | 一级菜单与二级路径唯一，刷新和深链定位一致，路径参数使用稳定编号 |
+| 查询与写入 | `ims/src/features/supervision/api`、`stores` | [请求契约、取消和错误处理](http-client.md) |
+| 图表与报表 | `ims/src/features/analysis/` | 指标、日期、维度、单位和导出范围一致，图表提供可键盘进入的逐日明细 |
+| 档案与办理 | [各业务模块](../../CONTRIBUTING.md) | 记录选中、审批前置状态、岗位限制、重复提交和失败后的输入保留 |
+
+新组件使用 PascalCase，页面名以 Page 结尾，Hook 以 use 开头，样式文件用小写连字符。按功能收纳 API、组件、状态和计算。跨页面数据放入 Zustand，临时筛选和开合状态尽量限定在相关组件内。优先使用语义化 HTML；复合控件采用 Radix，分析图按需加载 Recharts。未接入外部错误上报。
+
+原有档案、调度、工单等业务模块保留为 ES 模块，`OperationPage.tsx` 仅交出页面内容区。React 页面和适配模块不能同时写入同一节点。新增界面优先写 TSX。保留的表单与数据表统一通过 `components/operations/ui.js` 生成，业务文本先转义，命令统一经 `operations.ts` 调用。每个入口可以独立迁移为 TSX。迁移时保持同名且只保留一个默认导出文件。
+
+## 页面开发
+
+各业务模块在 `features/<模块>/pages` 单独维护页面。使用[页面索引](../../CONTRIBUTING.md)定位入口。菜单标题、图标、头图、顺序和页面标识由模块内的 `menu.json` 声明。新增或改名后执行 `node scripts/check-pages.mjs --write`。页面共用的组件和计算放在所属业务目录，跨页操作使用稳定编号和业务上下文。
+
+导航、顶栏、标题栏和筛选位于 `layouts`，全局搜索、帮助和岗位选择分别位于 `layouts/dialogs`。存量全局样式由 `styles/index.css` 依次引入，保留原有层叠次序。新增页面的局部样式可从本页导入，并用独立选择器或 CSS Modules 限定作用域。
+
+## 视觉与验收
+
+沿用初版深绿导航、浅色工作区、亮黄绿操作色。状态同时显示文字。门户动效关闭后仍能完整阅读；工作台确认弹窗需说明办理对象与结果。验证桌面 1440 像素和手机 390 像素下的键盘导航、空态、报错、分页、下钻与返回。共享照片、地图和品牌图形放在 `frontend/public/assets`，工作台的打包文件使用 `/ims/assets/` 前缀。
