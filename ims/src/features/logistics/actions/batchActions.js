@@ -1,3 +1,5 @@
+import { previewWeight } from '../components/WeightComparison.js'
+import { previewPeriods } from '../components/PeriodPicker.js'
 import { disposalFields } from '../../disposal/actions/disposalFields.js'
 import { tons } from '../components/shared.js'
 import { canProcess, workflow } from '../domain/stages.js'
@@ -76,10 +78,13 @@ export function openLogisticsAction(action, id, c) {
   }[action]()
   if (!fields) return c.toast('请先维护处置单位档案')
 
-  c.form(
+  const form = c.form(
     label + ' · ' + id,
     [...fields, noteField],
     (values) => c.act(action, 'batches', id, action === 'book' ? bookingPayload(values) : values),
     '确认' + label,
   )
+  if (c.feature !== 'logistics' || !form) return
+  if (action === 'handover') previewWeight(form, batch)
+  if (action === 'book') previewPeriods(form, c.data.batches)
 }
