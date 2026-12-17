@@ -1,3 +1,4 @@
+import { weighings } from '../components/HandoverCards.js'
 import { stageRows, stages } from '../domain/stages.js'
 import { stageRibbon } from '../components/StageRibbon.js'
 import { transportTable } from '../components/TransportTable.js'
@@ -13,6 +14,6 @@ export default function HandoverPage(context) {
   const shortcut = jump('在途监控', 'tracking')
   return workArea(
     stageRibbon(batches, stages.slice(2)),
-    transportTable(context, '交接清单', rows, columns, shortcut),
+    transportTable(context, '交接清单', rows, columns, shortcut, weighings(context)),
   )
 }
