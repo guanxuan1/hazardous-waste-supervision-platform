@@ -32,3 +32,5 @@ export function operations(state: Snapshot, actor: Account, route: RouteInfo, re
   return context
 }
 export type Operations = ReturnType<typeof operations>
+
+export type View = { context: Operations }

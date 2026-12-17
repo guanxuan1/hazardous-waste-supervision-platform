@@ -1,0 +1,32 @@
+{
+  "order": 6,
+  "title": "运营分析",
+  "icon": "ChartNoAxesCombined",
+  "banner": "river",
+  "pages": [
+    {
+      "id": "cockpit",
+      "title": "综合驾驶舱"
+    },
+    {
+      "id": "generation",
+      "title": "产废分析"
+    },
+    {
+      "id": "transport",
+      "title": "收运与调度分析"
+    },
+    {
+      "id": "treatment",
+      "title": "处置分析"
+    },
+    {
+      "id": "risks",
+      "title": "风险统计"
+    },
+    {
+      "id": "summary",
+      "title": "综合统计报表"
+    }
+  ]
+}
