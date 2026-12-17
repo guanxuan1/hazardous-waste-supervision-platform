@@ -1,0 +1,704 @@
+/* Dispatch workspace only. The disposal pages also use lg-work and the shared table. */
+.fleet-desk .lg-work {
+  --ink: #0d0e14;
+  --muted: #566174;
+  --line: rgb(24 44 80 / 16%);
+  --green: var(--ink);
+  --paper: #f5f7fb;
+  --fleet-wash: #e7edf9;
+  --fleet-blue: #244eb6;
+  --fleet-pad: clamp(16px, 1.8vw, 34px);
+  --fleet-rule: 1px solid var(--line);
+  color: var(--ink);
+  gap: clamp(22px, 2.35vw, 44px);
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+
+.fleet-desk .lg-work ::selection {
+  background: #c7d6f9;
+  color: var(--ink);
+}
+
+.fleet-desk .lg-work :focus-visible {
+  outline: 2px solid var(--fleet-blue);
+  outline-offset: 2px;
+}
+
+.fleet-desk .lg-work h2 {
+  font-size: clamp(20px, 1.62vw, 31px);
+  font-weight: 540;
+  line-height: 1.25;
+  letter-spacing: -0.035em;
+}
+
+.fleet-desk .lg-work .panel {
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.fleet-desk .lg-work .btn {
+  min-height: 39px;
+  padding: 0 17px;
+  border: var(--fleet-rule);
+  border-radius: 100px;
+  color: var(--ink);
+  background: #fff;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.fleet-desk .lg-work .btn.compact {
+  min-height: 33px;
+  padding-inline: 12px;
+}
+
+.fleet-desk .lg-work .btn.ghost {
+  background: transparent;
+}
+
+.fleet-desk .lg-work .btn.primary,
+.fleet-desk .lg-work .btn:hover,
+.fleet-desk .lg-work .lg-stops button:hover {
+  color: white;
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.fleet-desk .lg-work .btn.primary:hover {
+  background: var(--fleet-blue);
+  border-color: var(--fleet-blue);
+}
+
+/* One continuous strip for both the four workflow links and the forecast measures. */
+.fleet-desk .lg-work :is(.lg-ribbon, .kpis) {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+  background: #e8eef9;
+  border-block: var(--fleet-rule);
+}
+
+.fleet-desk .lg-work :is(.lg-ribbon a, .kpi) {
+  color: var(--muted);
+  background: transparent;
+  padding: var(--fleet-pad);
+  border: 0;
+  border-radius: 0;
+  font-size: 14px;
+  line-height: 1.35;
+  min-width: 0;
+}
+
+.fleet-desk .lg-work :is(.lg-ribbon a, .kpi) + * {
+  border-left: var(--fleet-rule);
+}
+
+.fleet-desk .lg-work .lg-ribbon a {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  column-gap: 8px;
+  row-gap: 0;
+  font-weight: 500;
+  color: #323d52;
+}
+
+.fleet-desk .lg-work .lg-ribbon a > span:nth-child(2) {
+  display: contents;
+}
+
+.fleet-desk .lg-work .lg-ribbon a > svg:last-child {
+  grid-area: 1 / 3;
+  display: block;
+  color: var(--ink);
+}
+
+.fleet-desk .lg-work .lg-ribbon a:hover {
+  background: #d5e1f9;
+}
+
+.fleet-desk .lg-work .lg-ribbon a:hover > svg:last-child {
+  transform: translate(3px, -3px);
+}
+
+.fleet-desk .lg-work .lg-phase {
+  width: auto;
+  height: auto;
+  background: transparent;
+}
+
+.fleet-desk .lg-work .klabel {
+  font-size: 14px;
+  color: #323d52;
+}
+
+.fleet-desk .lg-work :is(.lg-phase, .klabel) .glyph {
+  width: 18px;
+  height: 18px;
+  color: var(--ink);
+  stroke-width: 1.55;
+}
+
+.fleet-desk .lg-work :is(.lg-ribbon b, .kpi strong) {
+  grid-column: 1 / -1;
+  margin: clamp(10px, 1vw, 18px) 0 0;
+  font-size: clamp(36px, 3.65vw, 72px);
+  font-weight: 450;
+  line-height: 1;
+  letter-spacing: -0.055em;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.fleet-desk .lg-work .lg-ribbon b small {
+  font-size: 14px;
+  letter-spacing: 0;
+}
+
+.fleet-desk .lg-work .lg-info {
+  color: #45526a;
+  background: transparent;
+  border-radius: 0;
+  padding: 0;
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.fleet-desk .lg-work .kpis + .lg-info {
+  margin-top: -10px;
+}
+
+/* On wide screens, the list heading and both tool groups share a single baseline. */
+.fleet-desk .lg-work .gridcard {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  overflow: visible;
+}
+
+.fleet-desk .lg-work .gridcard > .bar,
+.fleet-desk .lg-work .filters {
+  padding: 0;
+  min-height: 0;
+}
+
+.fleet-desk .lg-work .gridcard > .bar > .flex,
+.fleet-desk .lg-work .filters {
+  gap: 8px;
+}
+
+.fleet-desk .lg-work .gridcard > .bar .btn {
+  min-height: 39px;
+}
+
+.fleet-desk .lg-work .filters :is(.lookup, select) {
+  min-height: 39px;
+  font-size: 13px;
+  border: var(--fleet-rule);
+  border-radius: 99px;
+  padding: 6px 14px;
+  background-color: #fff;
+  color: var(--ink);
+  transition: border-color 0.2s;
+}
+
+.fleet-desk .lg-work .filters .lookup {
+  color: var(--muted);
+  width: min(295px, 100%);
+}
+
+.fleet-desk .lg-work .filters .lookup input {
+  min-height: 0;
+  background: transparent;
+  outline: 0;
+  border-radius: 0;
+  font-size: inherit;
+}
+
+.fleet-desk .lg-work .lookup input::placeholder {
+  color: #616e82;
+}
+
+.fleet-desk .lg-work .filters :is(.lookup, select):hover {
+  border-color: #909bae;
+}
+
+.fleet-desk .lg-work .filters .lookup:focus-within {
+  border-color: var(--fleet-blue);
+  box-shadow: 0 0 0 2px rgb(36 78 182 / 16%);
+}
+
+.fleet-desk .lg-work .results {
+  min-width: 0;
+}
+
+.fleet-desk .lg-work .scroll,
+.fleet-desk .lg-work .lg-canvas {
+  scrollbar-color: #a7b4ca transparent;
+}
+
+.fleet-desk .lg-work .scroll {
+  border-top: var(--fleet-rule);
+}
+
+.fleet-desk .lg-work th,
+.fleet-desk .lg-work td {
+  padding-inline: clamp(10px, 0.95vw, 20px);
+  border-bottom: var(--fleet-rule);
+}
+
+.fleet-desk .lg-work th {
+  background: #eaf0f9;
+  color: #48546a;
+  font-size: 13px;
+  height: 44px;
+  font-weight: 500;
+}
+
+.fleet-desk .lg-work tbody tr {
+  background: white;
+  transition: background-color 0.18s;
+}
+
+.fleet-desk .lg-work tbody tr:is(:hover, :focus-within) {
+  background: #edf3ff;
+}
+
+.fleet-desk .lg-work td {
+  height: 63px;
+  color: #242936;
+}
+
+.fleet-desk .lg-work td:is([data-label='下周预测'], [data-label='申报量'], [data-label='交接量']) {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.fleet-desk .lg-work .lg-sub {
+  margin-top: 3px;
+  font-size: 12px;
+}
+
+.fleet-desk .lg-work .lg-id {
+  font-weight: 560;
+  color: var(--ink);
+  letter-spacing: -0.012em;
+  text-underline-offset: 4px;
+}
+
+.fleet-desk .lg-work .lg-id:hover {
+  color: var(--fleet-blue);
+}
+
+.fleet-desk .lg-work .lg-acts {
+  gap: 6px;
+}
+
+.fleet-desk .lg-work .tag {
+  font-size: 12px;
+  border-radius: 100px;
+  padding: 4px 10px;
+}
+
+.fleet-desk .lg-work .tag:not(.red, .amber, .blue) {
+  background: #edf0f8;
+  color: #35425d;
+}
+
+.fleet-desk .lg-work .tag::before {
+  content: '';
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.fleet-desk .lg-work .pager {
+  padding: 16px 0 0;
+}
+
+.fleet-desk .lg-work .pager .flex {
+  gap: 5px;
+}
+
+.fleet-desk .lg-work .pager .btn {
+  min-width: 34px;
+  min-height: 34px;
+  padding-inline: 8px;
+}
+
+@media (min-width: 1100px) {
+  .fleet-desk .lg-work .gridcard {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 8px;
+    row-gap: 20px;
+  }
+
+  .fleet-desk .lg-work .gridcard > .bar {
+    display: contents;
+  }
+
+  .fleet-desk .lg-work .gridcard > .bar > .flex {
+    grid-area: 1 / 3;
+  }
+
+  .fleet-desk .lg-work .filters {
+    grid-area: 1 / 2;
+    justify-content: flex-end;
+  }
+
+  .fleet-desk .lg-work .results {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 741px) {
+  .fleet-desk .lg-work :is(th, td):last-child {
+    position: sticky;
+    right: 0;
+    border-left: var(--fleet-rule);
+    text-align: right;
+  }
+
+  .fleet-desk .lg-work td:last-child {
+    background: inherit;
+  }
+
+  .fleet-desk .lg-work .lg-acts {
+    justify-content: flex-end;
+  }
+}
+
+/* Route planner. Tint only the street background, preserving the original SVG geometry. */
+.fleet-desk .lg-work .lg-split {
+  gap: clamp(20px, 2.6vw, 48px);
+  align-items: stretch;
+}
+
+.fleet-desk .lg-work .lg-map,
+.fleet-desk .lg-work .lg-focus {
+  gap: 18px;
+}
+
+.fleet-desk .lg-work .lg-focus {
+  padding-left: clamp(20px, 2.6vw, 48px);
+  border-left: var(--fleet-rule);
+}
+
+.fleet-desk .lg-work :is(.lg-map, .lg-focus) > .bar:first-child {
+  min-height: 39px;
+}
+
+.fleet-desk .lg-work .lg-toggle {
+  gap: 2px;
+  border: var(--fleet-rule);
+  border-radius: 99px;
+  background: #fff;
+}
+
+.fleet-desk .lg-work .lg-toggle button {
+  color: #45526a;
+  border-radius: 99px;
+  min-height: 31px;
+  padding-inline: 14px;
+}
+
+.fleet-desk .lg-work .lg-toggle button[aria-pressed='true'] {
+  background: var(--ink);
+  color: #fff;
+}
+
+.fleet-desk .lg-work .lg-toggle button[aria-pressed='false']:hover,
+.fleet-desk .lg-work .lg-zoom button:hover {
+  background: var(--fleet-wash);
+}
+
+.fleet-desk .lg-work .lg-mapframe {
+  min-height: 234px;
+  background: #dde6f9;
+  border-radius: 12px;
+}
+
+.fleet-desk .lg-work .lg-plane {
+  background-color: #dae5fd;
+  background-blend-mode: luminosity;
+}
+
+.fleet-desk .lg-work .lg-road {
+  stroke: var(--fleet-blue);
+}
+
+.fleet-desk .lg-work .lg-road + polyline {
+  stroke: #dceaff;
+}
+
+.fleet-desk .lg-work .lg-plane > svg > circle {
+  fill: var(--ink);
+}
+
+.fleet-desk .lg-work .lg-truck {
+  background: var(--ink);
+  color: white;
+  box-shadow: 0 0 0 5px rgb(31 58 129 / 16%);
+}
+
+.fleet-desk .lg-work .lg-waypoint {
+  min-width: 30px;
+  height: 30px;
+  color: var(--fleet-blue);
+  border-color: var(--fleet-blue);
+}
+
+.fleet-desk .lg-work .lg-waypoint:is(:hover, :focus-visible) {
+  background: var(--fleet-blue);
+  color: white;
+}
+
+.fleet-desk .lg-work .lg-waypoint:active {
+  transform: translate(-50%, -50%) scale(0.95);
+}
+
+.fleet-desk .lg-work .lg-zoom {
+  border: var(--fleet-rule);
+  border-radius: 99px;
+}
+
+.fleet-desk .lg-work .lg-zoom button {
+  width: 36px;
+  height: 36px;
+  outline-offset: -3px;
+}
+
+.fleet-desk .lg-work .lg-zoom button + button {
+  border-top: var(--fleet-rule);
+}
+
+.fleet-desk .lg-work .lg-mapframe > small {
+  color: #394864;
+  padding: 3px 9px;
+  border-radius: 99px;
+}
+
+.fleet-desk .lg-work .lg-play input[type='range'] {
+  accent-color: var(--ink);
+  background: transparent;
+}
+
+.fleet-desk .lg-work .lg-play output {
+  color: var(--ink);
+  font-weight: 560;
+  min-width: 40px;
+}
+
+.fleet-desk .lg-work .lg-stops {
+  font-size: 14px;
+  gap: 8px;
+}
+
+.fleet-desk .lg-work .lg-stops button {
+  border-radius: 99px;
+  color: var(--ink);
+  background: var(--fleet-wash);
+  font-size: 13px;
+  font-weight: 500;
+  padding: 6px 13px;
+}
+
+.fleet-desk .lg-work .lg-stops svg,
+.fleet-desk .lg-work .lg-caption {
+  color: var(--muted);
+}
+
+.fleet-desk .lg-work .lg-meta {
+  padding-top: 16px;
+}
+
+.fleet-desk .lg-work .lg-caption b {
+  letter-spacing: -0.02em;
+  font-weight: 540;
+}
+
+.fleet-desk .lg-work .lg-meta b {
+  font-size: clamp(16px, 1.3vw, 24px);
+}
+
+.fleet-desk .lg-work .lg-vehicle {
+  background: var(--fleet-wash);
+  border-radius: 10px;
+  color: #45526a;
+  padding: 18px;
+}
+
+.fleet-desk .lg-work .lg-vehicle > svg {
+  color: var(--ink);
+  stroke-width: 1.45;
+}
+
+.fleet-desk .lg-work .lg-vehicle b {
+  color: var(--ink);
+  font-size: clamp(17px, 1.4vw, 24px);
+  font-weight: 540;
+  letter-spacing: -0.03em;
+}
+
+.fleet-desk .lg-work .lg-meter {
+  height: 5px;
+  background: #d9e1f1;
+  margin-bottom: 0;
+}
+
+.fleet-desk .lg-work .lg-meter i {
+  background: var(--ink);
+}
+
+.fleet-desk .lg-work .lg-focus > .bar:last-child {
+  border-top: var(--fleet-rule);
+  padding-top: 16px;
+}
+
+@media (max-width: 1050px) {
+  .fleet-desk .lg-work .lg-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .fleet-desk .lg-work .lg-focus {
+    border-left: 0;
+    border-top: var(--fleet-rule);
+    padding: 20px 0 0;
+  }
+}
+
+@media (max-width: 740px) {
+  .fleet-desk .lg-work {
+    --fleet-pad: 15px;
+  }
+
+  .fleet-desk .lg-work :is(.lg-ribbon, .kpis) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .fleet-desk .lg-work :is(.lg-ribbon a, .kpi):nth-child(3) {
+    border-left: 0;
+  }
+
+  .fleet-desk .lg-work :is(.lg-ribbon a, .kpi):nth-child(n + 3) {
+    border-top: var(--fleet-rule);
+  }
+
+  .fleet-desk .lg-work :is(.lg-ribbon b, .kpi strong) {
+    font-size: clamp(29px, 8vw, 38px);
+  }
+
+  .fleet-desk .lg-work .lg-ribbon a,
+  .fleet-desk .lg-work .klabel,
+  .fleet-desk .lg-work .lg-info {
+    font-size: 13px;
+  }
+
+  .fleet-desk .lg-work .gridcard > .bar .btn,
+  .fleet-desk .lg-work .filters :is(select, .btn) {
+    padding-inline: 11px;
+  }
+
+  .fleet-desk .lg-work .filters select {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .fleet-desk .lg-work .filters .lookup input {
+    font-size: 16px;
+  }
+
+  .fleet-desk .lg-work .gridcard .scroll tr {
+    border-top: 0;
+    border-bottom: var(--fleet-rule);
+    padding: 16px;
+    gap: 12px;
+    background: white;
+  }
+
+  .fleet-desk .lg-work .gridcard .scroll td {
+    height: auto;
+    padding: 0;
+    border: 0;
+  }
+
+  .fleet-desk .lg-work .gridcard .scroll td:last-child {
+    border-top: 1px dashed var(--line);
+    padding-top: 12px;
+    margin-top: 0;
+  }
+
+  .fleet-desk .lg-work .gridcard .scroll td:last-child .btn {
+    padding-inline: 14px;
+    min-height: 40px;
+  }
+
+  .fleet-desk .lg-work .lg-id {
+    padding: 0;
+  }
+
+  .fleet-desk .lg-work .lg-map,
+  .fleet-desk .lg-work .lg-focus {
+    gap: 14px;
+  }
+
+  .fleet-desk .lg-work .lg-mapframe {
+    min-height: 210px;
+  }
+
+  .fleet-desk .lg-work .lg-plane {
+    min-width: calc(590px * var(--lg-zoom, 1));
+  }
+
+  .fleet-desk .lg-work .lg-toggle button {
+    padding-inline: 9px;
+  }
+
+  .fleet-desk .lg-work .lg-stops {
+    gap: 5px;
+    font-size: 13px;
+  }
+
+  .fleet-desk .lg-work .lg-stops button {
+    padding-inline: 9px;
+  }
+}
+
+@media (pointer: coarse) {
+  .fleet-desk .lg-work :is(.btn, .btn.compact, .lg-stops button, .lg-toggle button, .lg-zoom button),
+  .fleet-desk .lg-work .gridcard > .bar .btn,
+  .fleet-desk .lg-work .gridcard .scroll td:last-child .btn,
+  .fleet-desk .lg-work .filters :is(.lookup, select) {
+    min-height: 42px;
+  }
+
+  .fleet-desk .lg-work .pager .btn {
+    min-width: 42px;
+  }
+
+  .fleet-desk .lg-work .lg-id {
+    position: relative;
+  }
+
+  .fleet-desk .lg-work .lg-id::after {
+    content: '';
+    position: absolute;
+    inset: -9px -4px;
+  }
+
+  .fleet-desk .lg-work .lg-zoom button {
+    width: 42px;
+  }
+
+  .fleet-desk .lg-work .lg-waypoint {
+    height: 38px;
+    min-width: 38px;
+  }
+}

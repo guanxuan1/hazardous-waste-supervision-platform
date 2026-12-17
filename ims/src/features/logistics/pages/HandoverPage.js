@@ -13,6 +13,6 @@ export default function HandoverPage(context) {
   const shortcut = jump('在途监控', 'tracking')
   return workArea(
     stageRibbon(batches, stages.slice(2)),
-    transportTable(context, '现场计量与交接', rows, columns, shortcut),
+    transportTable(context, '交接清单', rows, columns, shortcut),
   )
 }

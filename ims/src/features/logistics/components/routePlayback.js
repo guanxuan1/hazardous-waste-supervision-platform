@@ -11,6 +11,10 @@ export function setupMap() {
     button = root.querySelector('[data-play]')
   let frame = 0,
     position = +slider.value
+  const centerTruck = () => {
+    canvas.scrollLeft = truck.offsetLeft - canvas.clientWidth / 2
+    canvas.scrollTop = truck.offsetTop - canvas.clientHeight / 2
+  }
   const show = (n) => {
     position = Math.min(100, n)
     const p = line.getPointAtLength((line.getTotalLength() * position) / 100)
@@ -27,6 +31,7 @@ export function setupMap() {
   slider.oninput = () => {
     stop()
     show(+slider.value)
+    centerTruck()
   }
   button.onclick = () => {
     if (frame) return stop()
@@ -35,6 +40,10 @@ export function setupMap() {
     const tick = (t) => {
       if (!root.isConnected) return
       show((t - t0) / 110)
+      // A route segment can leave the viewport on narrow screens and after zooming.
+      const x = truck.offsetLeft - canvas.scrollLeft
+      const y = truck.offsetTop - canvas.scrollTop
+      if (x < 30 || y < 30 || x > canvas.clientWidth - 56 || y > canvas.clientHeight - 30) centerTruck()
       if (position >= 100) stop()
       else frame = requestAnimationFrame(tick)
     }
@@ -42,16 +51,21 @@ export function setupMap() {
     frame = requestAnimationFrame(tick)
   }
   show(position)
-  canvas.scrollLeft = truck.offsetLeft - canvas.clientWidth / 2
+  centerTruck()
+  const viewport = new ResizeObserver(() => {
+    if (!root.isConnected) viewport.disconnect()
+    else centerTruck()
+  })
+  viewport.observe(canvas)
   let zoom = 1
   for (const control of root.querySelectorAll('[data-zoom]')) {
     control.onclick = () => {
       const factor = +control.dataset.zoom
       zoom = factor ? Math.max(1, Math.min(2.5, zoom + factor)) : 1
+      plane.style.setProperty('--lg-zoom', String(zoom))
       plane.style.width = zoom * 100 + '%'
       plane.style.height = zoom * 100 + '%'
-      canvas.scrollLeft = truck.offsetLeft - canvas.clientWidth / 2
-      canvas.scrollTop = truck.offsetTop - canvas.clientHeight / 2
+      centerTruck()
     }
   }
 }
