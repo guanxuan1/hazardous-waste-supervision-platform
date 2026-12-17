@@ -1,0 +1,9 @@
+**/target/
+**/src/test/
+*.sqlite3*
+*.db
+*.db-wal
+*.db-shm
+*.log
+.idea/
+*.iml

@@ -1,0 +1,75 @@
+package cn.waste.bootstrap;
+
+import cn.waste.regulation.domain.RuleViolation;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.core.env.Environment;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Map;
+
+/** Optional same-origin preview. Only the two built Vite distributions are eligible. */
+@RestController
+final class PreviewController {
+    static final String[] ROUTES = {"/", "/index.html", "/app.html", "/assets/**", "/ims", "/ims/",
+            "/ims/index.html", "/ims/assets/**", "/ims/lucide-LICENSE.txt"};
+    private static final Map<String,String> TYPES = Map.ofEntries(
+            Map.entry("js", "text/javascript;charset=UTF-8"), Map.entry("css", "text/css;charset=UTF-8"),
+            Map.entry("svg","image/svg+xml"), Map.entry("png","image/png"), Map.entry("webp","image/webp"),
+            Map.entry("jpg","image/jpeg"), Map.entry("woff2","font/woff2"), Map.entry("avif","image/avif"),
+            Map.entry("html","text/html;charset=UTF-8"), Map.entry("txt","text/plain;charset=UTF-8"));
+    private final Path portal;
+    private final Path ims;
+
+    PreviewController(Environment env, WasteApplication.Settings settings) throws IOException {
+        portal = distribution(env.getProperty("waste.portal"), settings);
+        ims = distribution(env.getProperty("waste.ims"), settings);
+    }
+
+    private static Path distribution(String path, WasteApplication.Settings settings) throws IOException {
+        if (path == null || path.isBlank()) return null;
+        Path root = Path.of(path);
+        if (!root.isAbsolute()) throw new IllegalArgumentException("静态预览须传入构建产物绝对路径");
+        root = root.toRealPath();
+        if (!Files.isRegularFile(root.resolve("index.html")) || !Files.isDirectory(root.resolve("assets"))
+                || root.equals(settings.root()) || settings.db().startsWith(root)
+                || Files.exists(root.resolve("pom.xml")) || Files.exists(root.resolve("package.json"))) {
+            throw new IllegalArgumentException("静态预览只允许独立的前端构建目录");
+        }
+        return root;
+    }
+
+    private static RuleViolation missing() {
+        return new RuleViolation(404, "未启用此预览或找不到页面资源");
+    }
+
+    @GetMapping("/ims")
+    ResponseEntity<Void> redirect() {
+        if (ims == null) throw missing();
+        return ResponseEntity.status(302).header("Location", "/ims/").build();
+    }
+
+    @GetMapping({"/", "/index.html", "/app.html", "/assets/**", "/ims/",
+            "/ims/index.html", "/ims/assets/**", "/ims/lucide-LICENSE.txt"})
+    ResponseEntity<Resource> preview(HttpServletRequest request) throws IOException {
+        String path = request.getServletPath();
+        boolean workspace = path.startsWith("/ims/");
+        Path root = workspace ? ims : portal;
+        if (root == null) throw missing();
+        String relative = path.substring(workspace ? 5 : 1);
+        if (relative.isEmpty()) relative = "index.html";
+        if (!relative.matches("[A-Za-z0-9_./-]+") || relative.contains("..")) throw missing();
+        String ext = relative.substring(relative.lastIndexOf('.') + 1).toLowerCase(java.util.Locale.ROOT);
+        if (!TYPES.containsKey(ext)) throw missing();
+        if (relative.startsWith("assets/") && (ext.equals("html") || ext.equals("txt"))) throw missing();
+        Path file = root.resolve(relative).normalize();
+        if (!file.startsWith(root) || !Files.isRegularFile(file) || !file.toRealPath().startsWith(root)) throw missing();
+        return ResponseEntity.ok().header("Content-Type", TYPES.get(ext)).body(new FileSystemResource(file));
+    }
+}
