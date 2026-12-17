@@ -1,0 +1,43 @@
+# Local runtime, saved data and user uploads
+/data/
+/legacy/
+/backups/
+/release/
+/logs/
+*.sqlite*
+*.db
+*.db-shm
+*.db-wal
+*.log
+*.pid
+*.zip
+.env
+.env.*
+!.env.example
+
+# Tool output
+node_modules/
+dist/
+target/
+*.tsbuildinfo
+.vite/
+playwright-report/
+test-results/
+coverage/
+__pycache__/
+*.pyc
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Per project convention, keep executable checks in the local checkout.
+/tests/
+**/tests/
+**/__tests__/
+**/src/test/
+*.test.ts
+*.test.tsx
+*.spec.ts
+*.spec.tsx

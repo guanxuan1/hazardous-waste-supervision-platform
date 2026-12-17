@@ -1,0 +1,9 @@
+**/package-lock.json
+**/dist/
+**/target/
+**/node_modules/
+legacy/
+data/
+backups/
+ims/src/components/icons/paths.json
+backend/**/state.json
