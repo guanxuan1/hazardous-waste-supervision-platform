@@ -1,1 +1,51 @@
-# hazardous-waste-supervision-platform
+# 危废监管平台 · hazardous-waste-supervision-platform
+
+本仓库包含公众门户、七模块监管工作台与 Spring Boot 服务。当前是可在本机运行的业务演示环境，使用虚构企业和样本，不接收真实凭证或个人信息。
+
+## 团队开发
+
+从[模块分工和 52 个页面入口](CONTRIBUTING.md)定位代码。每个模块独立维护菜单、页面和索引。已有页面的改动通常只需进入对应的 `pages/` 目录。
+
+[工作台与公告](ims/src/features/workspace/README.md) · [基础档案](ims/src/features/registry/README.md) · [源头溯源](ims/src/features/traceability/README.md) · [收运调度](ims/src/features/logistics/README.md) · [处置监管](ims/src/features/disposal/README.md) · [智能校验与监管](ims/src/features/supervision/README.md) · [运营分析](ims/src/features/analysis/README.md) · [平台管理](ims/src/features/platform/README.md)
+
+## 启动
+
+| 需求 | 操作 | 入口 |
+| --- | --- | --- |
+| 查看本机预览 | Windows 双击 `Start-preview.cmd`。已有构建产物时只需 Java 21 | [门户](http://127.0.0.1:8791/) · [工作台](http://127.0.0.1:8791/ims/#home) |
+| 开发调试 | 双击 `start-dev.cmd` 或运行 `node scripts/workspace.mjs dev` | [开发门户](http://127.0.0.1:5175/) · [开发工作台](http://127.0.0.1:5175/ims/#home) |
+| 重建后预览 | `node scripts/workspace.mjs preview` | [同源预览](http://127.0.0.1:8791/) |
+| 检查菜单和页面 | `node scripts/check-pages.mjs` | 无需安装依赖。修改菜单后加 `--write` 同步模块索引 |
+| 检查与构建 | `node scripts/workspace.mjs check` | 依次处理两个前端与 Maven 工程。在本地用例可用时执行测试 |
+| 查看接口健康 | 预览运行后执行 `node scripts/smoke.mjs` | [v1 健康检查](http://127.0.0.1:8791/api/v1/health) |
+
+新检出的源码需要 JDK 21、Node.js 22.12 或更新版本及 npm。首次构建需联网获取锁定依赖。工程已提供 Maven Wrapper。开发时门户监听 5175，工作台监听 5176，API 监听 18091，浏览器统一使用 5175。已完成构建且依赖未变时可用 `node scripts/workspace.mjs dev --skip-build`。保留运行窗口，按 Ctrl+C 结束。启动前检查对应端口未被其他服务占用。修改源码后应重建，直接双击预览会复用已有产物。
+
+单独演练可使用新的数据库和端口。以下命令从仓库根目录执行。
+
+```powershell
+.\Start-preview.cmd -Port 8792 -Database .\data\practice.sqlite3 -NoBrowser
+```
+
+开发脚本也可通过 `WASTE_DB` 指定库文件。默认数据库为 `data/supervision.sqlite3`，首次空库初始化，业务日固定为 2026-12-17。停止服务后备份完整 `data` 目录，恢复前确认不会覆盖后续记录。本机旧版归档和数据备份均不纳入 Git。
+
+## 工程目录
+
+| 路径 | 内容 |
+| --- | --- |
+| [frontend](frontend/) | React 门户、设施图层、业务流程与公共资源 |
+| [ims](ims/) | 工作台、路由和岗位、七大模块、共享查询与命令 |
+| [backend](backend/README.md) | Maven 模块化服务、HTTP 契约、业务规则、SQLite 存取 |
+| [prd](prd/总纲.md) | 功能范围、场景、验收条件 |
+| [docs](docs/README.md) | 架构、开发规范、API、交付、验证结果 |
+| [scripts](scripts/) · [deploy](deploy/) | 本地启动、构建、检查和容器配置 |
+
+## 推荐演示
+
+1. 进入[源头溯源](http://127.0.0.1:8791/ims/#trace/PC-2612-086)，用批次编号、联单或回执反查来源与数量差异。
+2. 在[产废申报与审批](http://127.0.0.1:8791/ims/#approval)新增申报。使用演示管理员依次完成审批、预约、派车、交接、签收和处置登记。
+3. 进入[工单复核](http://127.0.0.1:8791/ims/#review)，查看核查记录、补充证据和复核结果。进入[综合驾驶舱](http://127.0.0.1:8791/ims/#cockpit)按园区和日期核对报表。
+
+## 使用边界
+
+账号切换只模拟岗位。定位、传感器、近邻分析、回执、报送和联单均为演示能力，尚未接入生产身份认证、正式监管系统或外部模型。只在本机使用。详情见[架构迁移说明](docs/architecture.md)、[交付验证](docs/workflow/verification.md)和[容器说明](docs/workflow/deployment.md)。
