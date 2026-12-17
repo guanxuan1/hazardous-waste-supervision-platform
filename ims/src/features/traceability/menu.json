@@ -1,0 +1,36 @@
+{
+  "order": 2,
+  "title": "源头溯源",
+  "icon": "ScanLine",
+  "banner": "meter",
+  "pages": [
+    {
+      "id": "reagents",
+      "title": "试剂管理"
+    },
+    {
+      "id": "profiles",
+      "title": "产废画像"
+    },
+    {
+      "id": "monitor",
+      "title": "产废监测"
+    },
+    {
+      "id": "approval",
+      "title": "产废申报与审批"
+    },
+    {
+      "id": "batches",
+      "title": "产废批次管理"
+    },
+    {
+      "id": "manifests",
+      "title": "电子联单关联"
+    },
+    {
+      "id": "trace",
+      "title": "全过程追溯"
+    }
+  ]
+}

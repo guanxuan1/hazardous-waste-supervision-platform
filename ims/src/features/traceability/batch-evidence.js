@@ -1,0 +1,60 @@
+import { csv, delta, esc, fmt, form, icon, pct } from '../../components/operations/ui.js'
+import { field, note } from '../shared/record-controls.js'
+
+export function addEvidence(b, c) {
+  const f = form(
+    '添加原始凭证',
+    [
+      field('attachment', '选择文件', 'file', '', {
+        full: true,
+        accept: '.pdf,.jpg,.jpeg,.png',
+        hint: 'PDF、PNG 或 JPEG，大小不超过 1 MB。仅使用虚构演示文件。',
+      }),
+      note('原件类型与提交依据'),
+    ],
+    async (v) => {
+      const file = f.elements.attachment.files[0]
+      if (file.size > 1048576) throw Error('文件超过 1 MB')
+      const dataURL = await new Promise((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(reader.result)
+        reader.onerror = () => reject(Error('读取失败'))
+        reader.readAsDataURL(file)
+      })
+      await c.act('upload', 'batches', b.id, { name: file.name, note: v.note, dataURL })
+    },
+    '上传凭证',
+  )
+}
+
+export function quantities(b) {
+  return `<div class="steps">${[
+    ['申报', b.amount],
+    ['交接', b.handover],
+    ['签收', b.received],
+    ['处置', b.disposed],
+  ]
+    .map(
+      ([k, v]) =>
+        `<div class="${v == null ? 'pending' : ''}"><small>${k}</small><strong>${v == null ? '待登记' : fmt(v) + ' 吨'}</strong></div>`,
+    )
+    .join('')}</div>
+ ${delta(b) == null ? '<small>交接或签收记录不全，暂无法校验。</small>' : `<p class="hint ${delta(b) !== 0 ? 'warning' : ''}">${icon('Scale')}交接量 − 签收量 = ${fmt(delta(b))} 吨　绝对偏差率 ${pct(b)}</p>`}`
+}
+
+export function attachments(b) {
+  return (b.files || [])
+    .map(
+      (f) =>
+        `<a class="file" download href="/api/v1/file/${encodeURIComponent(f.id)}">${icon('FileDown')}<span>${esc(f.name)}　${esc(f.note)}<small>${esc(f.time)}　SHA-256　${esc(f.sha256)}</small></span></a>`,
+    )
+    .join('')
+}
+
+export function exportEvidence(b) {
+  csv(b.id, [
+    ['批次', '操作', '时间', '岗位', '记录'],
+    ...(b.events || []).map((r) => [b.id, r.action, r.time, r.role, r.note]),
+    ...(b.files || []).map((r) => [b.id, '附件', r.time, r.role, r.name + ' ' + r.sha256]),
+  ])
+}
