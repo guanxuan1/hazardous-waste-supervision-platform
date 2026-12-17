@@ -1,3 +1,4 @@
+import { appointments } from '../components/BookingCards.js'
 import { stageRows, stages } from '../domain/stages.js'
 import { stageRibbon } from '../components/StageRibbon.js'
 import { transportTable } from '../components/TransportTable.js'
@@ -10,6 +11,6 @@ export default function BookingPage(context) {
   const shortcut = jump('去申报', 'approval', '', 'primary')
   return workArea(
     stageRibbon(batches, stages.slice(0, 4)),
-    transportTable(context, '收运预约', rows, columns, shortcut),
+    transportTable(context, '收运预约', rows, columns, shortcut, appointments(context)),
   )
 }
