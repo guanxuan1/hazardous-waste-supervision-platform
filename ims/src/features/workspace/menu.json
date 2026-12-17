@@ -1,0 +1,16 @@
+{
+  "order": 0,
+  "title": "工作台",
+  "icon": "Home",
+  "banner": "plant",
+  "pages": [
+    {
+      "id": "home",
+      "title": "监管工作台"
+    },
+    {
+      "id": "notices",
+      "title": "系统公告"
+    }
+  ]
+}
