@@ -25,3 +25,9 @@
 ## 视觉与验收
 
 门户及通用工作台沿用初版深绿导航、浅色工作区和亮黄绿操作色。收运调度的独立布局由 `features/logistics/FleetWorkspace.tsx` 按需加载。横向导航沿用 `menu.json` 排序，短标题和摘要在 `cover/sections.ts` 定义。`cover` 管理首屏排版和动效，`styles/desk.css` 只作用于收运业务区。注意验证与处置监管共用的批次操作、表单及弹窗。状态同时显示文字。门户动效关闭后仍能完整阅读；工作台确认弹窗需说明办理对象与结果。验证桌面 1440 像素和手机 390 像素下的键盘导航、空态、报错、分页、下钻与返回。共享照片、地图和品牌图形放在 `frontend/public/assets`，工作台的打包文件使用 `/ims/assets/` 前缀。
+
+### 收运数据视图
+
+收运各页通过 `features/logistics/components/BatchTable.js` 向共用表格传入可选的 `visual` 配置。`components/operations/table.js` 负责搜索、筛选、视图选择、分页及 CSV 导出。`render(part, filtered)` 的第一个参数是当前页，第二个参数是所有命中记录，用于统一图表刻度。展示偏好按 `lg-view:<页面ID>` 保存在本标签页，浏览器禁用会话存储时当前页面仍可切换。
+
+任务看板、路线图册、需求对比图、预约卡和计量卡由对应页面独立接入。批次操作复用 `actionFor`，地图和卡片共用 `previewTrip`，车辆图复用配载方案的在执行批次。预约与交接预览只更新界面，提交仍由原有表单和业务命令完成。处置监管等未传 `visual` 的页面保留原表格。
