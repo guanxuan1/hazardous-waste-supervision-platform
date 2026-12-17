@@ -1,6 +1,6 @@
-import { type CSSProperties, useMemo, useReducer } from 'react'
+import { lazy, Suspense, type CSSProperties, useMemo, useReducer } from 'react'
 import type { RouteInfo } from '../router/navigation'
-import { FeaturePage } from '../router/FeaturePage'
+import { FeaturePage, PageBoundary } from '../router/FeaturePage'
 import { useWorkspace } from '../features/supervision/stores/workspace'
 import type { Snapshot, Account } from '../features/supervision/api/supervision.api'
 import { operations } from '../features/supervision/operations'
@@ -10,6 +10,8 @@ import { useWorkspacePanel } from './hooks/useWorkspacePanel'
 import { WorkspaceHeader } from './components/WorkspaceHeader'
 import { PageHeading } from './components/PageHeading'
 import { Refresh } from './components/ScopeControls'
+
+const FleetWorkspace = lazy(() => import('../features/logistics/FleetWorkspace'))
 
 export function Workspace({
   route,
@@ -29,21 +31,42 @@ export function Workspace({
   const { panel, open } = useWorkspacePanel(route)
   const [revision, refresh] = useReducer((x: number) => x + 1, 0)
   const context = useMemo(() => operations(state, current, route, refresh), [state, current, route, revision])
+  const content = (
+    <div className="workspace arrive" key={page}>
+      {error && (
+        <div className="hint warning mb-3" role="alert">
+          {error} <Refresh />
+        </div>
+      )}
+      <FeaturePage context={context} />
+    </div>
+  )
   return (
     <>
-      <WorkspaceHeader context={context} current={current} open={open} />
-      <Navigation route={route} help={() => open('help')} />
-      <main style={bannerStyle}>
-        <PageHeading context={context} />
-        <div className="workspace arrive" key={page}>
-          {error && (
-            <div className="hint warning mb-3" role="alert">
-              {error} <Refresh />
-            </div>
-          )}
-          <FeaturePage context={context} />
-        </div>
-      </main>
+      {route.feature === 'logistics' ? (
+        <PageBoundary key={route.feature}>
+          <Suspense
+            fallback={
+              <div className="startup" role="status">
+                正在加载收运调度…
+              </div>
+            }
+          >
+            <FleetWorkspace context={context} open={open}>
+              {content}
+            </FleetWorkspace>
+          </Suspense>
+        </PageBoundary>
+      ) : (
+        <>
+          <WorkspaceHeader context={context} current={current} open={open} />
+          <Navigation route={route} help={() => open('help')} />
+          <main style={bannerStyle}>
+            <PageHeading context={context} />
+            {content}
+          </main>
+        </>
+      )}
       {panel && <ShellDialogs panel={panel} context={context} close={() => open(null)} />}
     </>
   )

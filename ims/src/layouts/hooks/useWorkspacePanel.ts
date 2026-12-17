@@ -14,7 +14,7 @@ export function useWorkspacePanel(route: RouteInfo) {
       document.body.classList.remove('drawerOpen')
     }
     dismiss()
-    window.scrollTo(0, 0)
+    if (route.feature !== 'logistics') window.scrollTo(0, 0)
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') document.body.classList.remove('drawerOpen')
       if (

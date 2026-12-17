@@ -22,7 +22,7 @@ function loadPage(page: string) {
 }
 const pages = Object.fromEntries(Object.keys(titles).map((page) => [page, loadPage(page)]))
 
-class PageBoundary extends Component<{ children: ReactNode }> {
+export class PageBoundary extends Component<{ children: ReactNode }> {
   state = { failed: false }
   static getDerivedStateFromError() {
     return { failed: true }
@@ -32,6 +32,9 @@ class PageBoundary extends Component<{ children: ReactNode }> {
     return (
       <div className="panel stack" role="alert">
         页面加载失败，请刷新重试。
+        <a className="btn ghost" href="#home">
+          返回监管工作台
+        </a>
         <button className="btn" onClick={() => location.reload()}>
           刷新页面
         </button>
