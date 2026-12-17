@@ -1,0 +1,40 @@
+{
+  "order": 7,
+  "title": "平台管理",
+  "icon": "Settings",
+  "banner": "meter",
+  "pages": [
+    {
+      "id": "messages",
+      "title": "政企协同"
+    },
+    {
+      "id": "reports",
+      "title": "数据报送"
+    },
+    {
+      "id": "maintenance",
+      "title": "设备运维"
+    },
+    {
+      "id": "interfaces",
+      "title": "接口管理"
+    },
+    {
+      "id": "models",
+      "title": "模型管理"
+    },
+    {
+      "id": "rules",
+      "title": "校验规则配置"
+    },
+    {
+      "id": "users",
+      "title": "用户与权限"
+    },
+    {
+      "id": "logs",
+      "title": "系统审计日志"
+    }
+  ]
+}
