@@ -34,6 +34,7 @@ async function run(cwd, cmd, args) {
   if (exit !== 0) throw new Error(cwd + ' ' + cmd + ' failed (' + exit + ')')
 }
 async function build() {
+  await import('./check-pages.mjs')
   for (const project of projects) {
     await run(project, 'npm', ['ci', '--no-audit', '--no-fund'])
     if (mode === 'check') {
