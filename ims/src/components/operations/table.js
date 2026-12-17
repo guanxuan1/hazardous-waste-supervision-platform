@@ -1,0 +1,110 @@
+import { $, clean, esc, btn, icon } from './controls.js'
+import { csv } from './download.js'
+const views = new Map()
+let index = 0
+export function resetTables(clear = false) {
+  index = 0
+  if (clear) views.clear()
+}
+export function table({
+  rows,
+  columns,
+  search = '输入关键词',
+  filters = [],
+  actions = '',
+  title = '记录列表',
+  size = 10,
+}) {
+  const id = 'list-' + ++index
+  const cache = views.get(id) ?? { p: 1, q: '', filter: {} }
+  views.set(id, cache)
+  const options = filters
+    .map(([k, h]) => {
+      const vals = [...new Set(rows.map((r) => r[k]).filter(Boolean))]
+      if (!vals.some((v) => String(v) === cache.filter[k])) delete cache.filter[k]
+      return `<select aria-label="${esc(h)}" data-filter="${k}"><option value="">${esc(h)}</option>${vals.map((v) => `<option ${String(v) === cache.filter[k] ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>`
+    })
+    .join('')
+  function filtered() {
+    const q = cache.q.toLowerCase().trim()
+    return rows.filter(
+      (r) =>
+        Object.entries(cache.filter).every(([k, v]) => !v || String(r[k]) === v) &&
+        (!q || JSON.stringify(r).toLowerCase().includes(q)),
+    )
+  }
+  function contents() {
+    const list = filtered(),
+      count = Math.max(1, Math.ceil(list.length / size))
+    cache.p = Math.min(cache.p, count)
+    const part = list.slice((cache.p - 1) * size, cache.p * size)
+    const pager = [...new Set([1, cache.p - 1, cache.p, cache.p + 1, count])]
+      .filter((i) => i > 0 && i <= count)
+      .sort((a, b) => a - b)
+    return `<div class="scroll"><table><thead><tr>${columns.map(([t]) => '<th>' + esc(t) + '</th>').join('')}</tr></thead><tbody>${part.map((r) => '<tr>' + columns.map(([header, k]) => '<td data-label="' + esc(header) + '">' + (typeof k === 'function' ? (k(r) ?? '') : esc(r[k] ?? '—')) + '</td>').join('') + '</tr>').join('')}</tbody></table>${!list.length ? '<div class="empty">未找到符合条件的记录</div>' : ''}</div>
+   <div class="pager bar"><small>共 ${list.length} 条</small><div class="flex">${pager
+     .map(
+       (n, i) =>
+         (i && pager[i - 1] < n - 1 ? '…' : '') +
+         btn(
+           n,
+           () => {
+             cache.p = n
+             update()
+           },
+           n === cache.p ? 'primary compact' : 'compact',
+         ),
+     )
+     .join('')}</div></div>`
+  }
+  function update() {
+    const node = $('#' + id + ' .results')
+    if (node) node.innerHTML = contents()
+    clean()
+  }
+  function download() {
+    const cleanText = (s) => {
+      const el = document.createElement('template')
+      el.innerHTML = s
+      return el.content.textContent.trim()
+    }
+    const use = columns.filter(([n]) => n !== '操作')
+    csv(title, [
+      use.map(([t]) => t),
+      ...filtered().map((r) => use.map(([, k]) => (typeof k === 'function' ? cleanText(k(r)) : r[k]))),
+    ])
+    clean()
+  }
+  queueMicrotask(() => {
+    const node = $('#' + id)
+    if (!node) return
+    $('input[type=search]', node).oninput = (e) => {
+      cache.q = e.target.value
+      cache.p = 1
+      update()
+    }
+    node.querySelectorAll('[data-filter]').forEach(
+      (s) =>
+        (s.onchange = () => {
+          cache.filter[s.dataset.filter] = s.value
+          cache.p = 1
+          update()
+        }),
+    )
+  })
+  return `<section class="panel gridcard" id="${id}"><div class="bar"><h2>${esc(title)}</h2><div class="flex">${btn(icon('Download', 16) + '导出', download)}${actions}</div></div>
+ <div class="flex filters"><label class="lookup">${icon('Search', 16)}<input type="search" aria-label="${esc(search)}" placeholder="${esc(search)}" value="${esc(cache.q)}"></label>${options}${btn(
+   '重置',
+   () => {
+     cache.q = ''
+     cache.p = 1
+     cache.filter = {}
+     $('#' + id)
+       .querySelectorAll('.filters input,.filters select')
+       .forEach((el) => (el.value = ''))
+     update()
+   },
+   'ghost',
+ )}</div>
+ <div class="results">${contents()}</div></section>`
+}
