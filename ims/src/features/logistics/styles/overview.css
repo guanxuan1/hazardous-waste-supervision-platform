@@ -1,0 +1,158 @@
+.lg-work,
+.lg-work > *,
+.lg-split > * {
+  min-width: 0;
+}
+.lg-work {
+  font-variant-numeric: tabular-nums;
+}
+.lg-acts,
+.lg-stops,
+.lg-play,
+.lg-toggle,
+.lg-info,
+.lg-vehicle,
+.lg-ticket,
+.lg-ribbon a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.lg-acts {
+  gap: 4px;
+  white-space: nowrap;
+}
+.lg-ribbon,
+.lg-facilities {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.lg-ribbon a,
+.lg-facilities button {
+  color: var(--ink);
+  background: white;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  padding: 18px 20px;
+  text-decoration: none;
+  transition:
+    background-color 0.25s,
+    border-color 0.25s;
+  text-align: left;
+  font-size: 14px;
+}
+.lg-ribbon a:hover,
+.lg-facilities button:hover {
+  background: #f7fff4;
+  border-color: #a3c7af;
+}
+.lg-ribbon a > svg:last-child {
+  margin-left: auto;
+  color: #678473;
+  transition: transform 0.25s;
+}
+.lg-ribbon a:hover > svg:last-child {
+  transform: translate(2px, -2px);
+}
+.lg-ribbon b {
+  display: block;
+  font-size: 26px;
+  line-height: 1.3;
+  font-weight: 620;
+}
+.lg-ribbon b small {
+  font-size: 13px;
+  font-weight: 400;
+}
+.lg-phase {
+  display: grid;
+  place-content: center;
+  color: var(--green);
+  background: #edf5ed;
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  flex-shrink: 0;
+}
+.lg-info {
+  background: #edf5ec;
+  color: #446150;
+  font-size: 14px;
+  line-height: 1.7;
+  padding: 12px 15px;
+  border-radius: 8px;
+  align-items: flex-start;
+}
+.lg-info svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+.lg-fleet {
+  display: grid;
+  gap: 12px;
+}
+.lg-fleet > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 10px;
+}
+.lg-fleet > div > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lg-fleet > div > .btn,
+.lg-fleet .tag {
+  flex-shrink: 0;
+}
+.lg-fleet small,
+.lg-sub {
+  display: block;
+  color: var(--muted);
+  margin-top: 4px;
+  font-size: 13px;
+}
+.lg-fleet .lg-issue {
+  color: #ad5218;
+}
+.lg-id {
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 560;
+  color: var(--green);
+  padding: 5px 0;
+}
+.lg-id:hover {
+  text-decoration: underline;
+}
+.lg-facilities {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 232px), 1fr));
+}
+.lg-facilities span {
+  color: #536b5d;
+}
+.lg-facilities b {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 600;
+}
+.lg-meter {
+  display: block;
+  height: 7px;
+  background: #e6eee4;
+  border-radius: 9px;
+  overflow: hidden;
+  margin: 12px 0;
+}
+.lg-meter i {
+  display: block;
+  height: 100%;
+  background: #37865b;
+  border-radius: 9px;
+  transform-origin: left;
+  animation: lg-grow 0.55s ease both;
+}

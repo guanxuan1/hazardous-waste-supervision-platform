@@ -1,0 +1,98 @@
+.mobileShortcut {
+  display: none;
+}
+@media (max-width: 960px) {
+  .mobileShortcut {
+    display: flex;
+    justify-content: space-between;
+    padding: 0 8px 10px;
+  }
+}
+@media (max-width: 740px) {
+  .gridcard .scroll table,
+  .gridcard .scroll tbody {
+    display: block;
+    width: 100%;
+    white-space: normal;
+  }
+  .gridcard .scroll thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .gridcard .scroll tr {
+    display: grid;
+    gap: 6px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 14px;
+    background: #fff;
+    border-top: 6px solid var(--paper);
+  }
+  .gridcard .scroll td {
+    padding: 0;
+    display: block;
+    height: auto;
+    min-width: 0;
+    border: none;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+  .gridcard .scroll td:before {
+    content: attr(data-label);
+    color: var(--muted);
+    display: block;
+    font-size: 12px;
+    margin-bottom: 2px;
+  }
+  .gridcard .scroll td:last-child,
+  .gridcard .scroll td[data-label='触发条件'],
+  .gridcard .scroll td[data-label='预约时段'] {
+    grid-column: 1/-1;
+  }
+  .gridcard .scroll td:last-child {
+    border-top: 1px solid var(--line);
+    margin-top: 4px;
+    padding-top: 6px;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .gridcard .scroll td:last-child:before {
+    margin-right: auto;
+  }
+  .gridcard .scroll td:last-child[data-label='操作']:before {
+    content: '';
+  }
+  .gridcard .scroll td .btn {
+    white-space: normal;
+    text-align: left;
+    padding: 0;
+    min-height: 0;
+    justify-content: start;
+  }
+  .gridcard .scroll td:last-child .btn {
+    padding: 4px 7px;
+    min-height: 38px;
+  }
+  .gridcard .scroll .cellText {
+    white-space: normal;
+    max-width: 100%;
+  }
+  .gridcard .scroll td .flex,
+  .gridcard .scroll .lg-acts {
+    white-space: normal;
+    flex-wrap: wrap;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,0 +1,19 @@
+.readingPlot {
+  padding: 15px 16px 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  min-width: 0;
+}
+.readingPlot svg {
+  display: block;
+  width: 100%;
+  max-height: 272px;
+}
+.readingPlot text {
+  font-size: 13px;
+  fill: #63796f;
+}
+.readingPlot circle:hover {
+  stroke: #bbe786;
+  stroke-width: 4px;
+}

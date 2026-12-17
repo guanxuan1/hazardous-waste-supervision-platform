@@ -1,0 +1,16 @@
+.reportCharts {
+  grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr);
+}
+.rank {
+  font-size: 14px;
+}
+.rank i {
+  display: block;
+  height: 5px;
+  background: #528b68;
+  border-radius: 3px;
+  margin-top: 6px;
+}
+.rank:hover {
+  color: #528b68;
+}

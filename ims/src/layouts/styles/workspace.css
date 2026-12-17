@@ -1,0 +1,59 @@
+main {
+  margin-left: var(--side);
+}
+.heroBar {
+  min-height: clamp(108px, 7.25vw, 135px);
+  padding: 20px var(--x);
+  color: white;
+  background:
+    linear-gradient(90deg, #071f13de, rgba(9, 36, 26, 0.09) 58%, #071b13bb),
+    var(--photo) center 46% / cover #173626;
+}
+.caption {
+  gap: 8px;
+  font-size: 14px;
+  color: #ebf4ea;
+  margin-top: 9px;
+}
+.caption a:hover {
+  text-decoration: underline;
+}
+.scope label {
+  background: #0b281edb;
+  padding: 0 11px;
+  height: 39px;
+  border: 1px solid #ffffff80;
+  border-radius: 7px;
+  gap: 4px;
+}
+.scope select,
+.scope input {
+  background: none !important;
+  color: white !important;
+  border: 0 !important;
+  padding: 0;
+  min-height: 36px;
+  font-size: 14px;
+  color-scheme: dark;
+}
+.scope select option {
+  background: #112d23;
+}
+.workspace {
+  padding: var(--gap) var(--x) 46px;
+  max-width: 2160px;
+  margin: auto;
+}
+.arrive {
+  animation: reveal 0.36s cubic-bezier(0.2, 0.75, 0.3, 1) both;
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(9px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

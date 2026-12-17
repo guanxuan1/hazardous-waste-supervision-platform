@@ -1,0 +1,60 @@
+.kv {
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+.kv div {
+  min-width: 120px;
+  flex: 1;
+}
+.kv b {
+  font-size: 15px;
+  font-weight: 540;
+  display: block;
+  margin-top: 4px;
+}
+.steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.steps > div {
+  border-top: 3px solid #5b9b68;
+  padding: 10px 12px;
+  background: #f2f7ef;
+  border-radius: 4px;
+}
+.steps .pending {
+  border-color: #c9d4ca;
+  background: #f4f6f4;
+  color: var(--muted);
+}
+.steps strong {
+  display: block;
+  margin-top: 4px;
+  font-size: 16px;
+}
+.timeline {
+  border-left: 1px solid #a7c7ae;
+  margin: 4px 6px;
+}
+.timeline article {
+  position: relative;
+  padding: 0 0 18px 20px;
+}
+.timeline article:before {
+  content: '';
+  display: block;
+  width: 11px;
+  height: 11px;
+  position: absolute;
+  left: -6px;
+  top: 6px;
+  background: #31865e;
+  border-radius: 50%;
+}
+.timeline p {
+  font-size: 14px;
+  color: #576e61;
+  margin-top: 4px;
+}

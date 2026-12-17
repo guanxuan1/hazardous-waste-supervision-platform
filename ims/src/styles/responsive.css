@@ -1,0 +1,336 @@
+@media (min-width: 961px) {
+  .compactNav {
+    --side: 76px;
+  }
+  .compactNav .brand {
+    overflow: hidden;
+  }
+  .compactNav .brand div,
+  .compactNav .navTop span,
+  .compactNav .navItem span,
+  .compactNav .navItem svg:last-child,
+  .compactNav .navBottom span,
+  .compactNav .sub {
+    display: none;
+  }
+  .compactNav .navTop {
+    padding: 10px 5px;
+  }
+  .compactNav .navItem {
+    justify-content: center;
+  }
+}
+@media (max-width: 1430px) {
+  .trend {
+    width: 29%;
+    right: 5%;
+    bottom: 12%;
+  }
+  .kpi {
+    padding: 14px;
+  }
+  .kpi small {
+    font-size: 12px;
+  }
+  .kpi strong {
+    font-size: 27px;
+  }
+  .double {
+    grid-template-columns: minmax(0, 1.75fr) minmax(345px, 1fr);
+  }
+  .legend {
+    gap: 10px;
+  }
+  .todo em {
+    min-width: 65px;
+    margin-left: 2px;
+  }
+  .todo {
+    margin: 0 14px;
+  }
+  .todo span {
+    font-size: 14px;
+  }
+}
+@media (max-width: 1270px) {
+  .searcher span,
+  .searcher kbd {
+    display: none;
+  }
+  .searcher {
+    width: 38px;
+    justify-content: center;
+    padding: 0;
+  }
+  .trend {
+    display: none;
+  }
+  .boardMap > .bar {
+    padding: 9px 15px;
+  }
+  .legend span:last-of-type {
+    display: none;
+  }
+  .top nav {
+    gap: 19px;
+  }
+  .topTools {
+    gap: 14px;
+  }
+  .stats .kpi {
+    padding: 13px;
+  }
+  .stats .klabel {
+    font-size: 14px;
+    gap: 4px;
+  }
+  .heroBar {
+    gap: 15px;
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 1100px) {
+  .double {
+    grid-template-columns: 1fr;
+  }
+  .todos {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto 1fr 1fr;
+  }
+  .todos > .bar {
+    grid-column: 1/-1;
+  }
+  .stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .trend {
+    display: block;
+  }
+  .top nav a,
+  .actor {
+    font-size: 14px;
+  }
+  .actor {
+    padding-left: 12px;
+  }
+}
+@media (max-width: 960px) {
+  :root {
+    --side: 0px;
+    --top: 62px;
+  }
+  .mobileOnly {
+    display: block;
+  }
+  .top {
+    gap: 10px;
+    padding: 0 16px;
+  }
+  .brand {
+    padding: 0;
+    width: auto;
+  }
+  .brand img {
+    width: 34px;
+  }
+  .brand small {
+    font-size: 8px;
+    letter-spacing: 1.25px;
+  }
+  .top nav {
+    display: none;
+  }
+  #rail {
+    display: none;
+    width: 252px;
+    z-index: 30;
+  }
+  .drawerOpen #rail {
+    display: flex;
+  }
+  .drawerOpen .backdrop {
+    position: fixed;
+    inset: 0;
+    background: #0c201a73;
+    z-index: 14;
+  }
+  .drawerOpen {
+    overflow: hidden;
+  }
+  .drawerOpen .sub a {
+    padding-block: 11px;
+  }
+  .btn,
+  input,
+  select,
+  .scope label,
+  .ib {
+    min-height: 42px;
+  }
+}
+@media (max-width: 740px) {
+  :root {
+    --x: 13px;
+    --gap: 13px;
+  }
+  .actor span,
+  .actor > .glyph,
+  .brand small,
+  .bell {
+    display: none;
+  }
+  .actor {
+    padding-left: 0;
+    border: none;
+  }
+  .topTools {
+    gap: 10px;
+  }
+  .brand {
+    font-size: 17px;
+    gap: 5px;
+  }
+  .top {
+    padding: 0 12px;
+    gap: 5px;
+  }
+  .heroBar {
+    padding: 17px var(--x);
+    min-height: 105px;
+    gap: 13px;
+  }
+  .caption {
+    font-size: 12px;
+    gap: 4px;
+    margin-top: 6px;
+  }
+  .scope {
+    width: 100%;
+    gap: 7px;
+  }
+  .scope label {
+    padding: 0 5px;
+  }
+  .scope input,
+  .scope select {
+    font-size: 13px;
+    min-width: 0;
+  }
+  .scope label .glyph {
+    display: none;
+  }
+  .scope .btn {
+    padding: 0 9px;
+    gap: 5px;
+    min-height: 42px;
+    font-size: 13px;
+  }
+  .kpis,
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  .stats .kpi:first-child {
+    grid-column: 1/-1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .stats .kpi:first-child strong {
+    margin: 0;
+  }
+  .stats .kpi:first-child small {
+    margin: 0 0 0 auto;
+  }
+  .trend {
+    display: none;
+  }
+  .kpi,
+  .panel:not(.gridcard, .todos, .boardMap) {
+    padding: 14px;
+  }
+  .klabel {
+    font-size: 14px;
+  }
+  .kpi strong {
+    font-size: 23px;
+  }
+  .boardMap > .bar,
+  .todos > .bar,
+  .gridcard > .bar {
+    padding: 12px 14px;
+  }
+  .legend span {
+    display: none;
+  }
+  .geo {
+    min-height: 200px;
+  }
+  .todos {
+    display: block;
+  }
+  .todo {
+    width: calc(100% - 28px);
+    min-height: 63px;
+  }
+  h2 {
+    font-size: 17px;
+  }
+  .tabs {
+    order: 4;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    gap: 3px;
+    justify-content: space-between;
+  }
+  .tabs .btn {
+    font-size: 13px;
+  }
+  .filters {
+    padding: 0 13px 12px;
+    gap: 6px;
+  }
+  .filters select {
+    max-width: 47%;
+  }
+  .lookup {
+    width: 100% !important;
+  }
+  .filters input {
+    min-height: 26px;
+  }
+  .formFields,
+  .tiles {
+    grid-template-columns: 1fr;
+    gap: 13px;
+  }
+  .steps {
+    grid-template-columns: 1fr 1fr;
+  }
+  .modalBody {
+    padding: 16px;
+  }
+  .modalTop {
+    padding: 9px 13px;
+  }
+  .workspace .btn:not(.ghost) {
+    padding-inline: 11px;
+  }
+  .pager {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .pager .flex {
+    gap: 5px;
+  }
+  .toasts {
+    width: 92%;
+  }
+  .stats .klabel {
+    font-size: 13px;
+  }
+  .hint {
+    align-items: start;
+  }
+}

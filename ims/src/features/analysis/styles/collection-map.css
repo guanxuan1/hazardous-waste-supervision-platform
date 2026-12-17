@@ -1,0 +1,135 @@
+.legend {
+  font-size: 13px;
+  color: #50695d;
+  gap: 15px;
+}
+.legend span {
+  gap: 6px;
+}
+.legend i {
+  height: 9px;
+  width: 9px;
+  border-radius: 50%;
+  background: #1a4636;
+}
+.legend span:nth-child(2) i {
+  border-radius: 2px;
+  background: #cf7539;
+}
+.geo {
+  position: relative;
+  flex: 1;
+  min-height: 248px;
+  overflow: hidden;
+  aspect-ratio: 900/306;
+  width: 100%;
+}
+.geo img {
+  position: absolute;
+  inset: 0;
+  object-fit: cover;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.55s ease;
+}
+.boardMap {
+  position: relative;
+}
+.boardMap > .ib {
+  position: absolute;
+  right: 12px;
+  top: 78px;
+  background: white;
+}
+.fleetMap {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.pin {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border: 2px solid white;
+  background: #184638;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  transition: box-shadow 0.2s;
+}
+.pin:after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+  border-radius: inherit;
+}
+.pin.dest {
+  width: 18px;
+  height: 18px;
+  background: #cf7539;
+  border-radius: 4px;
+}
+.pin:hover,
+.pin:focus-visible {
+  box-shadow: 0 0 0 6px #138a453a;
+  z-index: 3;
+}
+.pin.truckPin {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  background: #103722;
+  color: var(--lime);
+  z-index: 2;
+}
+.truckPin b {
+  position: absolute;
+  top: calc(100% + 5px);
+  color: var(--ink);
+  font-size: 13px;
+  background: white;
+  border: 1px solid #abc6ae;
+  border-radius: 5px;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+.truckPin:nth-of-type(even) b {
+  top: auto;
+  bottom: calc(100% + 5px);
+}
+.march {
+  animation: dash 3s linear infinite;
+}
+@keyframes dash {
+  to {
+    stroke-dashoffset: -80;
+  }
+}
+dialog:has(.geo) {
+  width: min(1200px, 94vw);
+}
+.modalBody .geo {
+  flex: auto;
+}
+.geo img {
+  object-fit: fill;
+}
+.geo small,
+.geo .ib {
+  position: absolute;
+  background: #fffffff0;
+  border-radius: 5px;
+}
+.geo small {
+  left: 12px;
+  bottom: 10px;
+  padding: 1px 6px;
+  font-size: 12px;
+  pointer-events: none;
+}
+.geo .ib {
+  top: 12px;
+  right: 12px;
+}

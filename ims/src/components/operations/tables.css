@@ -1,0 +1,148 @@
+.tabs {
+  margin-right: auto;
+  gap: 16px;
+  padding-left: 18px;
+}
+.tabs .btn {
+  color: var(--muted);
+  border-radius: 0;
+}
+.tabs .on {
+  font-weight: 650;
+  border-bottom: 3px solid var(--green);
+  color: var(--ink);
+}
+label.lookup,
+input,
+select,
+textarea {
+  max-width: 100%;
+  min-height: 38px;
+  background: white;
+  padding: 6px 11px;
+  border: 1px solid #cedbd1;
+  border-radius: 6px;
+  font-size: 14px;
+}
+.lookup {
+  width: min(325px, 100%);
+  color: #64796d;
+}
+.lookup input {
+  padding: 0 !important;
+  min-height: 0;
+  border: 0;
+  outline: none;
+  width: 100%;
+  color: var(--ink);
+}
+.lookup:focus-within {
+  border-color: #579977;
+  box-shadow: 0 0 0 2px #52977926;
+}
+.filters {
+  padding: 5px 20px 16px;
+}
+.scroll {
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #c4d3c6 #f6faf5;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+  font-size: 14px;
+  text-align: left;
+}
+th,
+td {
+  border-bottom: 1px solid #edf1ec;
+  padding: 9px 15px;
+  height: 48px;
+  vertical-align: middle;
+}
+th {
+  background: #f3f7f2;
+  height: 41px;
+  color: #51675b;
+  font-size: 13.5px;
+  font-weight: 550;
+}
+td:first-child,
+th:first-child {
+  padding-left: 20px;
+}
+td:last-child,
+th:last-child {
+  padding-right: 20px;
+}
+tbody tr {
+  background: #fff;
+}
+tbody tr:hover {
+  background: #f8fbf5;
+}
+td .btn {
+  font-size: 14px;
+  min-height: 30px;
+}
+td .flex {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+.cellText {
+  max-width: 240px;
+  display: block;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.cellText.wideCell {
+  max-width: 380px;
+}
+.pager {
+  padding: 14px 20px;
+}
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  background: #e5f3e9;
+  color: #19623e;
+  border-radius: 6px;
+  padding: 3px 9px;
+  line-height: 1.5;
+  font-weight: 500;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.tag.red {
+  background: #ffeee7;
+  color: #ae3c24;
+}
+.tag.amber {
+  background: #fff2da;
+  color: #98520d;
+}
+.tag.blue {
+  background: #e6f0fa;
+  color: #285886;
+}
+.empty {
+  text-align: center;
+  color: var(--muted);
+  padding: 34px;
+}
+.hint {
+  background: #eef5eb;
+  color: #405d4e;
+  border-radius: 8px;
+  padding: 13px 16px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.hint.warning {
+  color: #924923;
+  background: #fff3df;
+}
