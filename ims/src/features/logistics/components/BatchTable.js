@@ -30,12 +30,18 @@ export const list = (
     ['status', '全部状态'],
     ['zone', '全部园区'],
   ],
+  visual,
 ) =>
   c.table({
     title,
     rows,
+    visual: visual && {
+      ...visual,
+      key: 'lg-view:' + c.page,
+      render: (part, all) => '<div class="lg-visual">' + visual.render(part, all) + '</div>',
+    },
     actions,
     filters,
-    search: '搜索编号、企业、车牌或废物',
+    search: c.page === 'forecast' ? '搜索点位、企业或废物代码' : '搜索编号、企业、车牌或废物',
     columns: columns.map(([label, k]) => [label, typeof k === 'string' ? (r) => esc(r[k] || '—') : k]),
   })

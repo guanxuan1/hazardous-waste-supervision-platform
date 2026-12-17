@@ -2,7 +2,7 @@ import { btn } from '../../../components/operations/ui.js'
 import { links, tons } from './shared.js'
 import { actionFor, batchColumn, companyColumn, list, statusColumn, wasteColumn } from './BatchTable.js'
 
-export function transportTable(c, title, rows, tripColumns, shortcut) {
+export function transportTable(c, title, rows, tripColumns, shortcut, visual) {
   const columns = [
     batchColumn(c),
     companyColumn,
@@ -21,5 +21,5 @@ export function transportTable(c, title, rows, tripColumns, shortcut) {
         ),
     ],
   ]
-  return list(c, title, rows, columns, shortcut)
+  return list(c, title, rows, columns, shortcut, undefined, visual)
 }
