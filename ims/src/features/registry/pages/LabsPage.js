@@ -51,7 +51,7 @@ function edit(c, r) {
   )
 }
 export default function LabsPage(c) {
-  const all = forecastBySite(c.data, c.today)
+  const all = forecastBySite(c)
   const rows = priority(
     all.map((r) => {
       const versions = c.data.dossiers

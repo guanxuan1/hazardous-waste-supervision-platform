@@ -1,6 +1,7 @@
 param(
     [ValidateRange(1, 65535)] [int]$Port = 8791,
     [string]$Database = '',
+    [ValidateSet('portal','forecast')] [string]$Landing = 'portal',
     [switch]$NoBrowser
 )
 $ErrorActionPreference = 'Stop'
@@ -31,7 +32,8 @@ function Test-WastePreview {
 function Show-WastePortal {
     Write-Host "Portal $base"
     Write-Host ("Workspace " + $base + "ims/#registry")
-    if (!$NoBrowser) { Start-Process -FilePath $base }
+    $url = if ($Landing -eq 'forecast') { $base + 'ims/#forecast' } else { $base }
+    if (!$NoBrowser) { Start-Process -FilePath $url }
 }
 
 if (Test-WastePreview) { Show-WastePortal; exit 0 }

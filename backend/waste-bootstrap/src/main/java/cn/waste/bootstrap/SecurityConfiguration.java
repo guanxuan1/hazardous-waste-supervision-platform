@@ -23,7 +23,8 @@ class SecurityConfiguration {
     private static final String ACTION = "/api/v1/action";
     private static final String[] COMMANDS = {ACTION, "/api/v1/account/login", "/api/v1/account/logout",
             "/api/v1/account/update", "/api/v1/account/employees"};
-    private static final String[] QUERIES = {"/api/v1/state", "/api/v1/health", "/api/v1/file/*", "/api/v1/account"};
+    private static final String[] QUERIES = {"/api/v1/state", "/api/v1/health", "/api/v1/file/*", "/api/v1/account",
+            "/api/v1/trace", "/api/v1/models/forecast", "/api/v1/models/dispatch"};
     private static final Pattern HOST = Pattern.compile("(?i)(?:127\\.0\\.0\\.1|localhost)(?::\\d{1,5})?");
     private static final Pattern ORIGIN = Pattern.compile("(?i)https?://" + HOST.pattern());
 

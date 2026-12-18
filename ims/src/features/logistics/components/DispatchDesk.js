@@ -6,7 +6,7 @@ import { vehicleView } from './VehicleView.js'
 import { tripList } from './TripList.js'
 import { jump, workArea } from './shared.js'
 
-export function renderDispatch(c, controls) {
+export function renderDispatch(c, controls, output) {
   const rows = trips(c, controls.focusId)
   const { view, selected, switchTo, toggle, clear } = controls
   const current = rows[0]
@@ -19,15 +19,14 @@ export function renderDispatch(c, controls) {
   if (view === 'plan') {
     const chosen = rows.filter((r) => selected.has(r.id))
     const planning = batchPlanner(c, chosen, {
+      output,
       back: () => switchTo('detail', true),
       remove: toggle,
       apply: async (groups) => {
-        const assignments = groups.flatMap(({ rows, vehicle, metric }) =>
-          rows.map((r) => ({ id: r.id, plate: vehicle.plate, driver: vehicle.driver, metric })),
-        )
-        await c.act('assignMany', 'batches', '', { assignments })
+        const ids = [...selected].sort()
+        await c.act('adoptPlan', 'batches', '', { ids, metric: groups[0].metric })
         clear()
-        pick(assignments[0].id)
+        pick(ids[0])
       },
     })
     return workArea(planning)

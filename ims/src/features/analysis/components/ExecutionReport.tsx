@@ -3,13 +3,12 @@ import type { View } from '../../supervision/operations'
 import { fmt, csv } from '../../../components/operations/ui.js'
 import { Icon } from '../../../components/icons/Icon'
 import { type ReportItem, total } from '../metrics'
-import { forecastBySite } from '../../logistics/domain/forecast.js'
 
 export function ExecutionReport({ context: c, history }: View & { history: ReportItem[] }) {
   const [byTruck, choose] = useState(true)
   const batches = history.flatMap((day) => day.list)
   const alerts = history.flatMap((day) => day.issues)
-  const forecasts = forecastBySite(c.data, c.today)
+  const forecasts = c.forecast.rows
   const assigned = batches.filter((r) => (byTruck ? r.plate : r.site))
   const key = (r: (typeof batches)[number]) => (byTruck ? r.plate : r.company + ' · ' + r.site)
   const groups = Array.from(new Set(assigned.map(key)), (name) => {
@@ -23,7 +22,7 @@ export function ExecutionReport({ context: c, history }: View & { history: Repor
       .reduce((n, r) => n + (r.handover ?? r.amount), 0)
     const issues = alerts.filter((a) => rows.some((r) => Reflect.get(a, 'batch') === r.id))
     const received = rows.filter((r) => r.received != null)
-    const frequency = point?.frequency ? point.frequency + ' 车次 / 周' : point?.project?.rhythm || '待核对'
+    const frequency = point?.recommendation || '待核对'
     return {
       name,
       rows,

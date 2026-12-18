@@ -31,7 +31,7 @@ export function vehiclePlans(r, c) {
       const driver = c.data.people.find((p) => p.role === '驾驶员' && p.name === v.driver)
       const travelDay = (r.slot || c.today).slice(0, 10)
       if (!v.driver) problems.push('未绑定司机')
-      else if (driver?.status === '停用' || (driver?.expiry && driver.expiry < travelDay))
+      else if (!driver || driver.status !== '正常' || !driver.expiry || driver.expiry < travelDay)
         problems.push('驾驶员资质失效')
       if (!v.expiry || v.expiry < travelDay || v.expiry < c.today) problems.push('资质过期')
       if (

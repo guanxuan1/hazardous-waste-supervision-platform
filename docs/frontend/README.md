@@ -55,8 +55,8 @@
 
 `#dispatch` 可带批次编号，`#dispatch/in-transit` 默认选中在途。旧 `#routes` 与 `#tracking` 只作兼容跳转，菜单只登记 `DispatchPage.tsx`。工作台由 `DispatchSession` 管理三个视图和勾选集合，角色切换后清除勾选。`domain/tripState.js` 负责展示状态、告警归类和路线所需的配载信息。状态筛选器支持一条记录同时属于运输阶段和异常集合。表格与卡片共用勾选状态，导出跳过选择框。
 
-`RouteBoard` 按当前阶段组织数据和操作，`RouteMap` 负责方案比较和轨迹。`batchPlan` 按可用车辆、资质与任务条件分车，有限回溯不保证全局最优。`BatchPlanner` 只在确认后调用整批命令。`VehicleView` 按车辆展示在执行批次和历史记录，点击批次回到详情。
+`RouteBoard` 按当前阶段组织数据和操作，`RouteMap` 负责方案比较和轨迹。`#dispatch/optimize` 预选待派车任务。`requestPlan` 读取模型方案，`batchPlan` 按编号关联当前版本的车辆和批次。`BatchPlanner` 与园区沙盘只在确认后提交 `adoptPlan`。`VehicleView` 按车辆展示在执行批次和历史记录，点击批次回到详情。
 
 ### 实验室与废水业务
 
-`registry/pages/LabsPage.js` 与收运周计划共用 `logistics/domain/forecast.js` 的点位测算结果。园区沙盘使用已有路网与 `batchPlan`，不复制派车校验。司机节点记录在原批次，异常统一在监管工单中处理。`shared/water/` 提供企业及中心共用的单据表单与操作。水量核对区分单月库存、处理去向和单笔联单量差。跨月收运与接收分别入账，不以月总量之差判定单笔异常。
+`registry/pages/LabsPage.js` 与收运周计划共用 `logistics/domain/forecast.js` 关联的服务端 forecast 结果，运营报表读取同一版本。全过程追溯通过 `trace-model.js` 打开按编号反查或批次校验。园区沙盘使用已有路网与 `batchPlan`，不复制派车校验。司机节点记录在原批次，异常统一在监管工单中处理。`shared/water/` 提供企业及中心共用的单据表单与操作。水量核对区分单月库存、处理去向和单笔联单量差。跨月收运与接收分别入账，不以月总量之差判定单笔异常。

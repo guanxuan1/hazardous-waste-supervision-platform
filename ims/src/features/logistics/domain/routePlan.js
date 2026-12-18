@@ -18,6 +18,25 @@ export function routePlan(r, c, partners, metric = r.routeMetric === 'mins' ? 'm
     (r.plate && ['已派车', '在途'].includes(r.status)
       ? activeLoads(c.data.batches, r.plate, r.id).filter((b) => signature(r) === signature(b))
       : [])
+  const saved = r.plannedRoute || r.dispatchDecision
+  if (
+    saved &&
+    saved.metric === metric &&
+    saved.trip.plate === r.plate &&
+    (['已签收', '已处置'].includes(r.status) ||
+      (saved.trip.order.length === sameCar.length + 1 &&
+        sameCar.every((b) => saved.trip.order.includes(b.id))))
+  ) {
+    const stops = saved.trip.order.map((id) => c.data.batches.find((b) => b.id === id))
+    const order = [...stops.map((b) => b.company), r.destination]
+    return {
+      ...saved.trip,
+      stops,
+      order,
+      mins: saved.trip.mins - saved.trip.service,
+      summary: modes[metric] + ' · ' + order.join(' → '),
+    }
+  }
   // Plan backwards from the destination; choose the nearest unvisited stop.
   const left = [r, ...sameCar],
     nodes = [final],

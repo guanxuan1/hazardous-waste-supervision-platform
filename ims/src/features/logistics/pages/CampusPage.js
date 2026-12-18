@@ -1,6 +1,7 @@
 import { btn, clean, esc, event, icon, kv, link, sum } from '../../../components/operations/ui.js'
 import { ribbon } from '../../shared/record-cards.js'
 import { info, workArea, tons } from '../components/shared.js'
+import { requestPlan } from '../domain/requestPlan'
 import { batchPlan } from '../domain/batchPlan.js'
 import { forecastBySite } from '../domain/forecast.js'
 import { routePlan, sitePoint, tripPercent } from '../domain/routePlan.js'
@@ -54,7 +55,7 @@ export default function CampusPage(c) {
     pending = d.batches.filter((r) => r.status === '待派车')
   const selected = new Set(pending.filter((r) => !c.pageId || r.id === c.pageId).map((r) => r.id))
   const grouped = new Map()
-  for (const row of forecastBySite(d, c.today)) {
+  for (const row of forecastBySite(c)) {
     const node = sitePoint(row)
     if (!grouped.has(node)) grouped.set(node, [])
     grouped.get(node).push({ ...d.sites.find((s) => s.id === row.id), ...row })
@@ -106,47 +107,68 @@ export default function CampusPage(c) {
     }).join('')
   }
   let metric = 0
-  function show() {
-    const { plans, blocked } = batchPlan(
-      c,
-      pending.filter((r) => selected.has(r.id)),
-    )
+  let query
+  function show(rows, output) {
+    const { plans, blocked } = batchPlan(c, rows, output)
+    if (!plans[metric].feasible && plans[1 - metric].feasible) metric = 1 - metric
     const chosen = plans[metric]
     const confirm = () =>
       confirmPlan(c, chosen, {
-        apply: (groups) =>
-          c.act('assignMany', 'batches', '', {
-            assignments: groups.flatMap((g) =>
-              g.rows.map((r) => ({
-                id: r.id,
-                plate: g.vehicle.plate,
-                driver: g.vehicle.driver,
-                metric: g.metric,
-              })),
-            ),
+        apply: () =>
+          c.act('adoptPlan', 'batches', '', {
+            ids: rows.map((r) => r.id).sort(),
+            metric: chosen.metric,
           }),
       })
     return `<div class="campus-strategies">${plans
       .map(
         (p, i) =>
-          `<button type="button" aria-pressed="${metric === i}" ${event(() => {
-            metric = i
-            refresh()
-          })}>${i ? '用时最短' : '里程最短'}<b>${p.km.toFixed(1)} km</b>${p.mins} 分钟</button>`,
+          `<button type="button" ${p.feasible ? '' : 'disabled'} aria-pressed="${metric === i}" ${event(
+            () => {
+              metric = i
+              paint(rows, output)
+            },
+          )}>${i ? '用时最短' : '里程最短'}<b>${p.km.toFixed(1)} km</b>${p.mins} 分钟</button>`,
       )
       .join('')}</div>
      ${chosen.groups.map((g) => `<div class="campus-trip"><b>${esc(g.vehicle.plate)} · ${tons(sum(g.trip.stops, 'amount'))} / ${tons(g.vehicle.capacity)}</b><span>${esc(g.trip.order.join(' → '))}</span></div>`).join('')}
      ${blocked.map(({ row, reason }) => `<p class="hint warning">${esc(row.id + ' · ' + reason)}</p>`).join('')}
-     ${!selected.size ? '请选择下方预约' : !blocked.length && c.can('调度员') ? btn('确认方案 · 派车 ' + selected.size + ' 批', confirm, 'primary') : ''}
+     ${chosen.limited ? '<p class="hint warning">已达到搜索上限，仅展示搜索范围内的结果。</p>' : ''}
+     ${chosen.feasible && !blocked.length && c.can('调度员') ? btn('确认方案 · 派车 ' + selected.size + ' 批', confirm, 'primary') : ''}
      <template>${chosen.groups.map((g) => path(g.trip, true)).join('')}</template>`
   }
-  function refresh() {
-    const grid = document.querySelector('.fleet-shell[data-page="campus"] .campus-grid')
-    if (!grid) return
+  let grid
+  function paint(rows, output) {
+    if (!grid?.isConnected) return
     const panel = grid.querySelector('.campus-options')
-    panel.innerHTML = show()
+    panel.innerHTML = show(rows, output)
     grid.querySelector('.campus-draft').innerHTML = panel.querySelector('template').innerHTML
     clean(panel)
+  }
+  async function refresh() {
+    grid ??= document.querySelector('.fleet-shell[data-page="campus"] .campus-grid')
+    if (!grid?.isConnected) return
+    query?.abort()
+    const ctrl = (query = new AbortController())
+    const rows = pending.filter((r) => selected.has(r.id))
+    grid.querySelector('.campus-draft').replaceChildren()
+    const panel = grid.querySelector('.campus-options')
+    panel.textContent = rows.length ? '正在计算建议方案…' : '请选择下方预约'
+    if (!rows.length) return
+    try {
+      const output = await requestPlan(
+        rows
+          .map((r) => r.id)
+          .sort()
+          .join(','),
+        ctrl.signal,
+      )
+      if (ctrl.signal.aborted || !panel.isConnected) return
+      if (output.version !== c.version) throw Error('数据已更新，请刷新后重新计算')
+      paint(rows, output)
+    } catch (err) {
+      if (!ctrl.signal.aborted && panel.isConnected) panel.textContent = err.message
+    }
   }
   queueMicrotask(refresh)
   const layers = ['暂存点', '周预测', '预警数', '执行车辆', '执行路线', '预演路线']

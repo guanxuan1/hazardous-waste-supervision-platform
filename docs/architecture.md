@@ -65,3 +65,7 @@ flowchart TD
 `dossiers` 复用 records、sequence、revisions、attachments 和现有事务。读取旧库时缺失集合返回空数组，首次新增时按集合写入或更新编号计数，无需建表或重新导入样本。回退前在服务停止时备份完整数据目录，旧版本会忽略新增集合，保留数据库以便重新部署新版，不能用空库覆盖。前端及服务端需配套升级。
 
 `Dossiers` 分发单据操作，`WaterRecords` 管理报备、合同、年度计划、收水联单、月报与检测，`FieldWork` 负责改造版本、周计划与司机反馈。危废仍走 `BatchWorkflow`，废水通过独立编号、上游编号和企业名称关联。运营统计按数据源分别核算。共用工单和日志保留来源编号。
+
+### 实验室危废预测与配载
+
+`LabForecast` 在按当前会话过滤后的数据上生成预测，工作区与查询接口共用一套计算。周计划由 `FieldWork` 在写事务内重算并保存。批量配载和园区沙盘都调用 `LoadOptimizer`。调度员确认后 `DispatchPlan` 校验版本并重算，复用原派车约束。`BatchTrace` 对授权批次整理 12 个证据节点，`TraceChecks` 核对多源计量和账实偏差。详见[算法、限制与验证](lab-models.md)。

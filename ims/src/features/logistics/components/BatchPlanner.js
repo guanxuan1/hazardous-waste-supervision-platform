@@ -25,25 +25,25 @@ function conflicts(blocked, controls) {
 }
 
 function comparison(plans, selected, select) {
-  const same = plans[0].groups.every(
-    ({ trip }, i) => trip.nodes.join() === plans[1].groups[i].trip.nodes.join(),
-  )
+  const same =
+    plans[0].groups.length === plans[1].groups.length &&
+    plans[0].groups.every(({ trip }, i) => trip.nodes.join() === plans[1].groups[i]?.trip.nodes.join())
   return `<div class="bp-compare" role="group" aria-label="选择路线策略">
     ${plans
       .map(
         (
-          { metric, km, mins },
+          { metric, km, mins, feasible, newVehicles },
           i,
         ) => `<button type="button" aria-label="${modes[metric]}" aria-description="${km.toFixed(1)} 公里，${mins} 分钟"
-          aria-pressed="${selected.metric === metric}" ${event((e) => select(e, i))}>
-      <span><i></i>${modes[metric]}</span>
+          ${feasible ? '' : 'disabled'} aria-pressed="${selected.metric === metric}" ${event((e) => select(e, i))}>
+      <span><i></i>${modes[metric]} <small>${feasible ? `新增${newVehicles}辆` : '无可行解'}</small></span>
       <span><b>${km.toFixed(1)}</b> 公里</span>
       <span><b>${mins}</b> 分钟</span>
     </button>`,
       )
       .join('')}
   </div>
-  <p class="bp-note">${icon('Info', 15)} 按模拟路网累计各车行程，含已配载站点，不含装卸时间。${same ? '两种策略的路线相同。' : ''}</p>`
+  <p class="bp-note">${icon('Info', 15)} 先最少新增车辆，再优化增量里程或用时。显示涉及车辆从首站到处置点的合计，按模拟路网、每批作业 10 分钟估算。${same ? '两种策略的路线相同。' : ''}</p>`
 }
 
 function itinerary({ vehicle, trip, rows }, controls) {
@@ -54,13 +54,14 @@ function itinerary({ vehicle, trip, rows }, controls) {
   const stops = trip.stops.map(
     (row, index) => `<li>
     <i>${index + 1}</i>
-    <div><b>${esc(row.company)}</b><small>${esc(row.id)} · ${tons(row.amount)}</small></div>
+    <div><b>${esc(row.company)}</b><small>${esc(trip.eta[index])} · ${esc(row.id)} · ${tons(row.amount)}</small></div>
     ${jobIds.has(row.id) ? remove(row, controls) : '<span>已配载</span>'}
   </li>`,
   )
   return `<article class="bp-trip">
     <div>
       ${vehicleLoad(added, vehicle, existing, '本次 ' + rows.length + ' 批')}
+      <p>预计作业 ${trip.service} 分钟 · ${trip.volumeChecked ? '已核容积' : '容积未核'}</p>
       <p>${icon('CalendarDays', 15)} ${esc(slot)}</p>
       <p>${icon('Package', 15)} ${esc(waste)} · ${esc(code)}</p>
     </div>
@@ -110,9 +111,10 @@ export function batchPlanner(c, rows, controls) {
     ${btn('返回列表勾选', controls.back, 'primary')}
   </div>`
 
-  const { plans, blocked } = batchPlan(c, rows)
+  const { plans, blocked } = batchPlan(c, rows, controls.output)
   const saved = new Set(rows.map((row) => row.routeMetric).filter(Boolean))
   let selected = saved.size === 1 && saved.has('mins') ? plans[1] : plans[0]
+  if (!selected.feasible) selected = plans.find((p) => p.feasible) || selected
   const renderTrips = () => selected.groups.map((group) => itinerary(group, controls)).join('')
   function select(e, i) {
     if (selected === plans[i]) return
@@ -136,11 +138,22 @@ export function batchPlanner(c, rows, controls) {
       <div class="flex">${btn('调整勾选', controls.back, 'ghost')}${action}</div>
     </div>
     ${conflicts(blocked, controls)}
+    ${plans.some((p) => p.limited) ? '<p class="bp-note">已达到搜索上限，仅展示搜索范围内的结果。</p>' : ''}
+    <details class="bp-note"><summary>查看候选车辆与排除依据</summary>
+      ${controls.output.candidates
+        .map(
+          (x) => `<p><b>${esc(x.id)}</b> · 候选 ${esc(x.plates.join('、') || '无')}<br>
+      ${Object.entries(controls.output.excluded[x.id])
+        .map(([plate, why]) => esc(plate + ' ' + why))
+        .join('，')}</p>`,
+        )
+        .join('')}
+    </details>
     ${
       selected.groups.length
         ? `
     ${comparison(plans, selected, select)}
-    <h3>车辆安排 <small>${selected.groups.length} 辆${blocked.length ? ' · 仅预览已匹配的任务' : ''}</small></h3>
+    <h3>车辆安排</h3>
     <div class="bp-trips" aria-live="polite">${renderTrips()}</div>`
         : ''
     }
