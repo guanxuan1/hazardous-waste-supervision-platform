@@ -1,0 +1,327 @@
+.fleet-shell:not([data-feature='logistics']) {
+  .fleet-desk .lg-work .record-card .tag:not(.red, .amber, .blue) {
+    color: var(--stage);
+    background: var(--pale);
+  }
+  .fleet-desk .lg-work .gridcard .filters {
+    row-gap: 8px;
+  }
+  .fleet-desk .lg-work .gridcard .filters .lookup {
+    min-width: min(215px, 100%);
+  }
+  .fleet-desk .lg-work .gridcard .filters .lookup input {
+    width: 100%;
+    min-width: 0;
+  }
+  .fleet-desk .lg-work .panel.stack {
+    border: var(--fleet-rule);
+    border-radius: 18px;
+    padding: var(--fleet-pad);
+  }
+  .fleet-desk .lg-work #monitorSite {
+    max-width: 100%;
+    border-radius: 22px;
+  }
+  .fleet-desk .lg-work .gridcard .scroll td > .flex {
+    justify-content: flex-end;
+  }
+}
+.record-card .batch-foot > div,
+.record-card .batch-foot .flex {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.record-card .batch-foot > span {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.record-card .batch-destination span {
+  margin-left: auto;
+  text-align: right;
+}
+.record-card .batch-top {
+  min-height: 26px;
+}
+.record-card .batch-sub {
+  overflow-wrap: anywhere;
+}
+.record-feature,
+.trace-journey {
+  background: linear-gradient(125deg, var(--pale), #f5f7fd);
+  border-radius: 12px;
+  margin-top: 6px;
+  padding: 16px;
+  min-height: 130px;
+}
+.record-feature {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.record-feature > div {
+  min-width: 0;
+}
+.record-feature span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: var(--stage);
+}
+.record-feature strong {
+  display: block;
+  margin: 12px 0 7px;
+  font-size: clamp(22px, 1.8vw, 32px);
+  line-height: 1.25;
+  font-weight: 500;
+  letter-spacing: -0.025em;
+}
+.record-feature small {
+  display: block;
+  color: #48546b;
+  font-size: 13px;
+}
+.record-dial,
+.record-campus {
+  width: 28%;
+  max-width: 112px;
+  flex: none;
+  color: var(--stage);
+}
+.record-campus {
+  width: 35%;
+  transition: transform 0.4s;
+}
+.record-card:hover .record-campus {
+  transform: translateY(-4px);
+}
+.record-campus g {
+  animation: record-rise 0.65s cubic-bezier(0.19, 0.74, 0.26, 1) both;
+  transform-box: fill-box;
+  transform-origin: bottom;
+}
+.record-campus g:nth-of-type(2) {
+  animation-delay: 0.06s;
+}
+.record-campus g:nth-of-type(3) {
+  animation-delay: 0.12s;
+}
+@keyframes record-rise {
+  from {
+    scale: 1 0.15;
+    opacity: 0.15;
+  }
+}
+.record-dial circle + circle {
+  animation: record-fill 0.8s ease-out;
+}
+@keyframes record-fill {
+  from {
+    stroke-dasharray: 0 100;
+  }
+}
+.record-portfolio {
+  padding-block: 10px;
+  min-height: 134px;
+}
+.record-metrics {
+  display: flex;
+  gap: clamp(14px, 1.6vw, 40px);
+  margin-top: 15px;
+}
+.record-metrics b {
+  font-size: clamp(23px, 2vw, 36px);
+  line-height: 1.1;
+  font-weight: 500;
+  display: block;
+  margin-bottom: 5px;
+}
+.record-metrics small {
+  white-space: nowrap;
+}
+.record-metrics a {
+  display: block;
+  border-bottom: 1px solid transparent;
+}
+.record-metrics a:hover,
+.record-metrics a:focus-visible,
+.record-card .record-contract:hover {
+  color: var(--stage);
+  border-color: currentColor;
+}
+.record-contract {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-bottom: 1px solid transparent;
+}
+.record-scope {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+.record-scope strong {
+  font-size: 18px;
+  overflow-wrap: anywhere;
+  font-weight: 500;
+  margin-right: auto;
+}
+.record-facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 6px 0;
+  gap: 16px;
+}
+.record-facts dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+.record-facts dd {
+  font-size: 14px;
+  font-weight: 500;
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+.record-meter {
+  height: 5px;
+  background: #e9eef7;
+  border-radius: 10px;
+}
+.record-meter i {
+  display: block;
+  background: var(--stage);
+  height: 100%;
+  border-radius: inherit;
+  animation: record-draw 0.65s both;
+  transform-origin: left;
+}
+@keyframes record-draw {
+  from {
+    transform: scaleX(0);
+  }
+}
+.trace-journey {
+  padding: 15px 8px 12px;
+}
+.trace-track {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.trace-track button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  gap: 4px;
+  line-height: 1.35;
+  font-size: 12px;
+  color: #667186;
+  min-width: 0;
+}
+.trace-track button:not(:first-child)::before {
+  content: '';
+  position: absolute;
+  top: 17px;
+  right: calc(50% + 18px);
+  width: calc(100% - 36px);
+  height: 1px;
+  background: repeating-linear-gradient(90deg, #aab6cd 0 3px, transparent 3px 6px);
+}
+.trace-track button[data-done='true']::before {
+  background: currentColor;
+  animation: record-draw 0.62s both;
+  transform-origin: left;
+}
+.trace-track button i {
+  display: grid;
+  place-items: center;
+  border: 1px solid #cbd3e4;
+  width: 34px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fff9;
+  transition:
+    transform 0.23s,
+    background 0.23s;
+}
+.trace-track button[data-done='true'] {
+  color: var(--stage);
+}
+.trace-track button[data-done='true'] i {
+  border-color: currentColor;
+}
+.trace-track button[aria-pressed='true'] i,
+.trace-track button:hover i {
+  color: white;
+  background: var(--stage);
+  border-color: var(--stage);
+  transform: translateY(-2px);
+}
+.trace-track b {
+  color: #1c263a;
+  font-size: 13px;
+  font-weight: 550;
+}
+.trace-track button[data-done='false'] b {
+  color: #637087;
+  font-weight: 400;
+}
+.trace-journey output {
+  display: block;
+  margin: 10px 9px 0;
+  border-top: 1px solid #2435561c;
+  padding-top: 9px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  color: #36445c;
+}
+@media (max-width: 740px) {
+  .record-card .batch-foot > div {
+    margin-left: auto;
+  }
+  .record-card .batch-foot .flex {
+    gap: 4px;
+  }
+  .record-feature {
+    padding: 12px;
+    min-height: 115px;
+  }
+  .record-card .batch-destination {
+    flex-wrap: wrap;
+  }
+  .fleet-shell:not([data-feature='logistics']) {
+    .fleet-desk .lg-work .gridcard .filters .lookup {
+      flex: 1 1 100%;
+      min-width: 100%;
+    }
+    .fleet-desk .lg-work .panel.stack > .bar > .flex {
+      width: 100%;
+    }
+    .fleet-desk .lg-work .panel.stack > .bar {
+      flex-wrap: wrap;
+    }
+    .fleet-desk .lg-work #monitorSite {
+      width: 100%;
+    }
+    .fleet-desk .lg-work .gridcard .filters select {
+      min-width: 0;
+      flex: 1 1 auto;
+      max-width: 100%;
+    }
+  }
+}
+@media (max-width: 365px) {
+  .record-campus {
+    width: 27%;
+  }
+  .record-metrics {
+    gap: 11px;
+  }
+  .trace-track b {
+    font-size: 11px;
+  }
+  .trace-journey {
+    padding-inline: 4px;
+  }
+}
