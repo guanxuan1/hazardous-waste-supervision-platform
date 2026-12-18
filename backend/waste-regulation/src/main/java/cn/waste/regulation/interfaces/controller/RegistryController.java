@@ -8,6 +8,7 @@ import cn.waste.regulation.application.query.ReadRegistry;
 import cn.waste.regulation.interfaces.dto.ActionRequest;
 import cn.waste.regulation.interfaces.dto.StateResponse;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
@@ -38,6 +39,26 @@ public class RegistryController {
     public Result<StateResponse> state(@CookieValue(value=AccountController.COOKIE, required=false) String token) {
         var actor = sessions.find(token);
         return Result.success(actor == null ? preview : StateResponse.from(query.state(), actor));
+    }
+
+    @GetMapping("/models/forecast")
+    public Result<Map<String,Object>> forecast(
+            @CookieValue(value=AccountController.COOKIE, required=false) String token) {
+        return Result.success(query.forecast(sessions.find(token)));
+    }
+
+    @GetMapping("/models/dispatch")
+    public Result<Map<String,Object>> dispatch(
+            @CookieValue(value=AccountController.COOKIE, required=false) String token,
+            @RequestParam(required=false) List<String> ids) {
+        return Result.success(query.optimize(sessions.find(token), ids == null ? List.of() : ids));
+    }
+
+    @GetMapping("/trace")
+    public Result<Map<String,Object>> trace(
+            @CookieValue(value=AccountController.COOKIE, required=false) String token,
+            @RequestParam(defaultValue="") String ref) {
+        return Result.success(query.trace(sessions.find(token), ref));
     }
 
     @PostMapping(value="/action", consumes=MediaType.APPLICATION_JSON_VALUE)

@@ -2,6 +2,13 @@ package cn.waste.regulation.application.query;
 
 import cn.waste.regulation.domain.model.Evidence;
 import cn.waste.regulation.domain.model.Registry;
+import cn.waste.regulation.domain.model.Actor;
+import cn.waste.regulation.domain.AccessPolicy;
+import cn.waste.regulation.domain.BatchTrace;
+import cn.waste.regulation.domain.LabForecast;
+import cn.waste.regulation.domain.LoadOptimizer;
+import java.util.List;
+import java.util.Map;
 import cn.waste.regulation.domain.repository.RegistryRepository;
 import static cn.waste.regulation.domain.Values.require;
 
@@ -12,6 +19,22 @@ public record ReadRegistry(RegistryRepository repository) {
 
     public Registry state() {
         return repository.read();
+    }
+
+    private Registry visible(Actor actor) {
+        return AccessPolicy.view(actor == null ? preview() : state(), actor);
+    }
+
+    public Map<String,Object> trace(Actor actor, String ref) {
+        return BatchTrace.lookup(visible(actor), ref);
+    }
+
+    public Map<String,Object> forecast(Actor actor) {
+        return LabForecast.run(visible(actor));
+    }
+
+    public Map<String,Object> optimize(Actor actor, List<String> ids) {
+        return LoadOptimizer.run(visible(actor), ids);
     }
 
     public Evidence download(String id) {
