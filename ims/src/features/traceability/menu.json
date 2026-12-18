@@ -3,7 +3,12 @@
   "title": "源头溯源",
   "icon": "ScanLine",
   "banner": "meter",
+  "landing": "traceability",
   "pages": [
+    {
+      "id": "traceability",
+      "title": "溯源总览"
+    },
     {
       "id": "reagents",
       "title": "试剂管理"
@@ -31,6 +36,10 @@
     {
       "id": "trace",
       "title": "全过程追溯"
+    },
+    {
+      "id": "water",
+      "title": "零散废水申报"
     }
   ]
 }
