@@ -13,7 +13,7 @@ export default function HandoverPage(context) {
   ]
   const shortcut = jump('在途监控', 'dispatch/in-transit')
   return workArea(
-    stageRibbon(batches, stages.slice(2)),
+    stageRibbon(context, stages.slice(2)),
     transportTable(context, '交接清单', rows, columns, shortcut, weighings(context)),
   )
 }

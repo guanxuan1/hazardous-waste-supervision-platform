@@ -10,7 +10,7 @@ export default function BookingPage(context) {
   const columns = [['预约时段', 'slot']]
   const shortcut = jump('去申报', 'approval', '', 'primary')
   return workArea(
-    stageRibbon(batches, stages.slice(0, 4)),
+    stageRibbon(context, stages.slice(0, 4)),
     transportTable(context, '收运预约', rows, columns, shortcut, appointments(context)),
   )
 }
