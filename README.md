@@ -4,7 +4,7 @@
 
 ## 团队开发
 
-从[模块分工和 50 个页面入口](CONTRIBUTING.md)定位代码。每个模块独立维护菜单、页面和索引。已有页面的改动通常只需进入对应的 `pages/` 目录。
+从[模块分工和 64 个页面入口](CONTRIBUTING.md)定位代码。每个模块独立维护菜单、页面和索引。已有页面的改动通常只需进入对应的 `pages/` 目录。参阅[三份方案功能核对与演示路径](prd/建设方案功能对照.md)。
 
 [工作台与公告](ims/src/features/workspace/README.md) · [基础档案](ims/src/features/registry/README.md) · [源头溯源](ims/src/features/traceability/README.md) · [收运调度](ims/src/features/logistics/README.md) · [处置监管](ims/src/features/disposal/README.md) · [智能校验与监管](ims/src/features/supervision/README.md) · [运营分析](ims/src/features/analysis/README.md) · [平台管理](ims/src/features/platform/README.md)
 
@@ -12,8 +12,8 @@
 
 | 需求 | 操作 | 入口 |
 | --- | --- | --- |
-| 查看本机预览 | Windows 双击 `Start-preview.cmd`。已有构建产物时只需 Java 21 | [门户](http://127.0.0.1:8791/) · [工作台](http://127.0.0.1:8791/ims/#home) |
-| 开发调试 | 双击 `start-dev.cmd` 或运行 `node scripts/workspace.mjs dev` | [开发门户](http://127.0.0.1:5175/) · [开发工作台](http://127.0.0.1:5175/ims/#home) |
+| 查看本机预览 | Windows 双击 `Start-preview.cmd`。已有构建产物时只需 Java 21 | [门户](http://127.0.0.1:8791/) · [工作台](http://127.0.0.1:8791/ims/#registry) |
+| 开发调试 | 双击 `start-dev.cmd` 或运行 `node scripts/workspace.mjs dev` | [开发门户](http://127.0.0.1:5175/) · [开发工作台](http://127.0.0.1:5175/ims/#registry) |
 | 重建后预览 | `node scripts/workspace.mjs preview` | [同源预览](http://127.0.0.1:8791/) |
 | 检查菜单和页面 | `node scripts/check-pages.mjs` | 无需安装依赖。修改菜单后加 `--write` 同步模块索引 |
 | 检查与构建 | `node scripts/workspace.mjs check` | 依次处理两个前端与 Maven 工程。在本地用例可用时执行测试 |
@@ -33,7 +33,7 @@
 
 | 路径 | 内容 |
 | --- | --- |
-| [frontend](frontend/) | React 门户、设施图层、业务流程与公共资源 |
+| [frontend](frontend/) | React 与 Three.js 模块画廊、业务流程与公共资源 |
 | [ims](ims/) | 工作台、路由和岗位、七大模块、共享查询与命令 |
 | [backend](backend/README.md) | Maven 模块化服务、HTTP 契约、业务规则、SQLite 存取 |
 | [prd](prd/总纲.md) | 功能范围、场景、验收条件 |
@@ -48,4 +48,11 @@
 
 ## 使用边界
 
-账号切换只模拟岗位。定位、传感器、近邻分析、回执、报送和联单均为演示能力，尚未接入生产身份认证、正式监管系统或外部模型。只在本机使用。详情见[架构迁移说明](docs/architecture.md)、[交付验证](docs/workflow/verification.md)和[容器说明](docs/workflow/deployment.md)。
+首页从平台标志开场。向下滚动、上滑或按方向键，依次浏览平台介绍和七张模块卡片。点击“跳过开场”或直接访问 `/#modules` 可进入画廊。点选卡片或按回车进入模块。底部模块名可直接跳转，右上角“业务流程”可直达申报、交接、签收与回执。无法使用 WebGL 2 或系统开启减弱动效时，入口会自动改用静态卡片。
+
+门户与工作区共用右上角登录按钮。访客可连续浏览脱敏演示样本，登录后按岗位和所属单位读取业务数据。点击姓名进入个人中心。
+
+- 启用企业首次使用企业档案全称与登记的认证联系电话。建议立即修改密码。登录账号可单独修改，档案名称不变。
+- 企业改密后在个人中心的“员工账号”添加工作人员。填写姓名和电话，选择岗位并设置初始密码。员工使用分配的账号登录，自行修改密码。
+- 平台岗位使用原有账号。未设置密码的岗位在启动时分配随机临时口令，由本机管理员查看用户目录下的口令文件并分别分发。Windows 默认在 `%LOCALAPPDATA%\WasteSupervision\platform-*.txt`，可用 `WASTE_INITIAL_DIR` 指定仅管理员可访问的目录。每次服务启动刷新尚未改密的临时口令。请勿将文件放入仓库、站点或对外共享。
+- 每个业务区可以用滚轮连续浏览，也可以通过侧栏和地址定位。平台仅限本机演示，联系电话取自企业档案，尚未接入外部认证、正式监管系统或外部模型。详情见[架构说明](docs/architecture.md)、[交付验证](docs/workflow/verification.md)和[容器说明](docs/workflow/deployment.md)。

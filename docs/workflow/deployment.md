@@ -2,6 +2,8 @@
 
 门户、监管工作台和版本化 API 由一个 Java 21 进程提供。Compose 只在宿主机回环地址发布端口，适用于本机演示。演示账号与业务凭证不能用于正式监管。不要将该服务转发到公网。
 
+首次启动会增量创建账号表。容器中未改密平台岗位的临时口令在 `/var/lib/waste/private`，由运行服务的用户读取，重启后会更新。保管数据卷时须同时保护口令文件。
+
 ## 启动
 
 在已安装 Docker Engine、BuildKit 和 Compose v2 的环境中，切换到含 `compose.yaml` 的 `waste-supervision` 目录。Windows 上的 Docker Desktop 需启用 Linux 容器。首次构建会拉取 Node、Temurin 镜像，并下载 npm、Maven 和系统依赖。
@@ -12,7 +14,7 @@ docker compose up -d --build --wait
 docker compose ps
 ```
 
-默认打开 [公众门户](http://127.0.0.1:8791/) 或 [监管工作台](http://127.0.0.1:8791/ims/#home)。[健康检查](http://127.0.0.1:8791/api/v1/health) 返回的 `code` 应为字符串 `"0"`，`data.app` 应为 `waste-supervision`。还可依次访问 `/ims/#trace`、`/ims/#dispatch` 和 `/ims/#alerts`，从工作台返回门户，核对地图与图标能否加载。
+默认打开 [公众门户](http://127.0.0.1:8791/) 或 [监管工作台](http://127.0.0.1:8791/ims/#registry)。[健康检查](http://127.0.0.1:8791/api/v1/health) 返回的 `code` 应为字符串 `"0"`，`data.app` 应为 `waste-supervision`。还可依次访问 `/ims/#trace`、`/ims/#dispatch` 和 `/ims/#alerts`，从工作台返回门户，核对地图与图标能否加载。
 
 本机其他预览若已使用 8791，可在同一 PowerShell 窗口为 Compose 更换宿主端口，再访问 `http://127.0.0.1:8792/`。容器内端口和监听参数无需变更。
 
