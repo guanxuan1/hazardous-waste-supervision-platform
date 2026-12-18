@@ -3,6 +3,7 @@ type Menu = {
   title: string
   icon: string
   banner: string
+  landing?: string
   pages: { id: string; title: string }[]
 }
 type Section = [name: string, icon: string, pages: Record<string, string>]
@@ -12,12 +13,16 @@ const catalog = Object.entries(files)
   .map(([path, menu]) => ({ ...menu, feature: path.split('/').at(-2)! }))
   .sort((a, b) => a.order - b.order)
 const sidebar = catalog.filter(({ feature }) => feature !== 'workspace')
+export const landings = sidebar.map(({ landing, pages }) => landing ?? pages[0].id)
 
 export const menus: Section[] = sidebar.map(({ title, icon, pages }) => [
   title,
   icon,
   Object.fromEntries(pages.map((p) => [p.id, p.title])),
 ])
+
+// Follow the sidebar, with the separate public announcements after the seven business groups.
+export const pageOrder = [...menus.flatMap(([, , entries]) => Object.keys(entries)), 'notices']
 
 const routes = new Map(
   catalog.flatMap((menu) =>
@@ -31,16 +36,21 @@ export const titles: Readonly<Record<string, string>> = Object.freeze(
   Object.fromEntries(Array.from(routes, ([id, info]) => [id, info.title])),
 )
 
-export function identify(pathname: string) {
+export function identify(pathname: string, search = '') {
   const [requested, rawId] = pathname.replace(/^\//, '').split('/')
   // Keep bookmarks issued before route planning and tracking shared a workbench.
   const key = ['routes', 'tracking'].includes(requested) ? 'dispatch' : requested
   const transitOnly = key === 'dispatch' && (rawId === 'in-transit' || (requested === 'tracking' && !rawId))
-  const page = routes.has(key) ? key : 'home'
-  const pageId = !transitOnly && rawId && /^[a-zA-Z0-9_-]+$/.test(rawId) ? rawId : ''
+  const fallback = !routes.has(key)
+  const page = fallback ? landings[0] : key
+  const pageId = !fallback && !transitOnly && rawId && /^[a-zA-Z0-9_-]+$/.test(rawId) ? rawId : ''
   const { section, feature, banner } = routes.get(page)!
   // A focused task only changes the map. Keep the list and its filters mounted.
-  const viewKey = page + '/' + (page === 'dispatch' ? String(transitOnly) : pageId)
-  return { page, pageId, section, feature, banner, transitOnly, viewKey }
+  const params = new URLSearchParams(search)
+  const metric = params.get('metric') ?? ''
+  const group = params.get('group') ?? ''
+  const viewKey = page + '/' + (page === 'dispatch' ? String(transitOnly) : pageId) + search
+  const hash = '#' + page + (transitOnly ? '/in-transit' : pageId ? '/' + pageId : '') + search
+  return { page, pageId, section, feature, banner, transitOnly, viewKey, fallback, metric, group, hash }
 }
 export type RouteInfo = ReturnType<typeof identify>
