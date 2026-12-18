@@ -10,7 +10,13 @@ export interface DialogProps {
   context: Operations
   close: () => void
 }
-export function ShellDialogs({ panel, context, close }: DialogProps & { panel: Panel }) {
+export function ShellDialogs(props: DialogProps & { panel: Panel }) {
+  if (props.panel === 'account') return <Accounts close={props.close} />
+  return <WorkspaceDialog {...props} panel={props.panel} />
+}
+
+type WorkspacePanel = Exclude<Panel, 'account'>
+function WorkspaceDialog({ panel, context, close }: DialogProps & { panel: WorkspacePanel }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const dialog = ref.current
@@ -22,8 +28,7 @@ export function ShellDialogs({ panel, context, close }: DialogProps & { panel: P
     ref.current?.close()
     close()
   }
-  const screens: Record<Panel, [string, ReactNode]> = {
-    account: ['切换演示岗位', <Accounts context={context} close={done} />],
+  const screens: Record<WorkspacePanel, [string, ReactNode]> = {
     search: ['全局搜索', <Search context={context} close={done} />],
     help: ['使用帮助', <Help today={context.today} />],
   }

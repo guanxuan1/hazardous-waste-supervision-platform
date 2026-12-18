@@ -12,7 +12,8 @@ export function Help({ today }: { today: string }) {
   return (
     <>
       <p>
-        按 <kbd>/</kbd> 搜索功能或凭证编号，按 Esc 关闭弹窗。右上角可切换演示岗位。
+        按 <kbd>/</kbd> 搜索功能或凭证编号，按 Esc
+        关闭弹窗。访客浏览脱敏演示样本。企业首次登录请使用企业全称和档案登记的认证联系电话。点击右上角姓名可查看个人资料、修改密码或退出登录。企业主账号改密后可新增员工。
       </p>
       <div className="guide">
         {guide.map(([page, text], i) => (

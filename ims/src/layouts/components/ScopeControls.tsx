@@ -4,7 +4,12 @@ import type { Operations } from '../../features/supervision/operations'
 export function Refresh() {
   const { loading, pending, load } = useWorkspace()
   return (
-    <button className="btn lime" onClick={load} disabled={loading || pending}>
+    <button
+      className="btn lime"
+      aria-label={loading ? '更新中' : '刷新'}
+      onClick={load}
+      disabled={loading || pending}
+    >
       <Icon name="RefreshCw" size={16} />
       {loading ? '更新中' : '刷新'}
     </button>
@@ -29,22 +34,20 @@ export function ScopeControls({ context: c }: { context: Operations }) {
           ))}
         </select>
       </label>
-      {c.page !== 'home' && (
-        <label>
-          <select
-            name="span"
-            value={scope.span}
-            aria-label="统计周期"
-            onChange={(e) => filter({ span: Number(e.currentTarget.value) })}
-          >
-            {[1, 7, 14, 30].map((n) => (
-              <option key={n} value={n}>
-                {n === 1 ? '单日' : '近 ' + n + ' 日'}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
+      <label>
+        <select
+          name="span"
+          value={scope.span}
+          aria-label="统计周期"
+          onChange={(e) => filter({ span: Number(e.currentTarget.value) })}
+        >
+          {[1, 7, 14, 30].map((n) => (
+            <option key={n} value={n}>
+              {n === 1 ? '单日' : '近 ' + n + ' 日'}
+            </option>
+          ))}
+        </select>
+      </label>
       <label>
         <input
           type="date"
