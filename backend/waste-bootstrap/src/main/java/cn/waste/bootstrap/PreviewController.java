@@ -23,7 +23,7 @@ final class PreviewController {
             Map.entry("js", "text/javascript;charset=UTF-8"), Map.entry("css", "text/css;charset=UTF-8"),
             Map.entry("svg","image/svg+xml"), Map.entry("png","image/png"), Map.entry("webp","image/webp"),
             Map.entry("jpg","image/jpeg"), Map.entry("woff2","font/woff2"), Map.entry("avif","image/avif"),
-            Map.entry("html","text/html;charset=UTF-8"), Map.entry("txt","text/plain;charset=UTF-8"));
+            Map.entry("raw","application/octet-stream"), Map.entry("html","text/html;charset=UTF-8"), Map.entry("txt","text/plain;charset=UTF-8"));
     private final Path portal;
     private final Path ims;
 
@@ -67,6 +67,7 @@ final class PreviewController {
         if (!relative.matches("[A-Za-z0-9_./-]+") || relative.contains("..")) throw missing();
         String ext = relative.substring(relative.lastIndexOf('.') + 1).toLowerCase(java.util.Locale.ROOT);
         if (!TYPES.containsKey(ext)) throw missing();
+        if (ext.equals("raw") && (workspace || !relative.matches("assets/active/(spine|chainlink|flower)[.]raw"))) throw missing();
         if (relative.startsWith("assets/") && (ext.equals("html") || ext.equals("txt"))) throw missing();
         Path file = root.resolve(relative).normalize();
         if (!file.startsWith(root) || !Files.isRegularFile(file) || !file.toRealPath().startsWith(root)) throw missing();

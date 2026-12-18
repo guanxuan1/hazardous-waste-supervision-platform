@@ -14,6 +14,16 @@ for (const path of ['/', '/ims/']) {
   assert.ok(files.length >= 2, path + ' missing assets')
   for (const [, url] of files) await (await get(url)).arrayBuffer()
 }
+for (const model of ['spine', 'chainlink', 'flower']) {
+  const file = await get('/assets/active/' + model + '.raw')
+  const data = await file.arrayBuffer()
+  const [points, indices] = new Uint32Array(data, 0, 2)
+  assert(points > 0 && data.byteLength === 8 + 4 * ((indices ? 8 : 6) * points + indices), model)
+}
+for (const weight of [400, 700]) {
+  const font = await get('/assets/active/NB-' + weight + '.woff2')
+  assert((await font.arrayBuffer()).byteLength > 0)
+}
 assert.ok((await (await get('/app.html')).text()).includes('/ims/'))
 const health = await (await get('/api/v1/health')).json()
 assert.equal(health.code, '0')
