@@ -43,5 +43,9 @@ export const list = (
     actions,
     filters,
     search: c.page === 'forecast' ? '搜索点位、企业或废物代码' : '搜索编号、企业、车牌或废物',
-    columns: columns.map(([label, k]) => [label, typeof k === 'string' ? (r) => esc(r[k] || '—') : k]),
+    columns: columns.map(([label, k, opts]) => [
+      label,
+      typeof k === 'string' ? (r) => esc(r[k] || '—') : k,
+      opts,
+    ]),
   })

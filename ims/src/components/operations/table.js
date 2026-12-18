@@ -18,6 +18,14 @@ export function table({
 }) {
   const id = 'list-' + ++index
   const cache = views.get(id) ?? { p: 1, q: '', filter: {} }
+  if (!views.has(id)) {
+    for (const [key, , spec] of filters) if (spec?.initial) cache.filter[key] = spec.initial
+  }
+  // A newly focused record is promoted to the start of its result set.
+  if (visual?.focus && cache.focus !== visual.focus) {
+    cache.p = 1
+    cache.focus = visual.focus
+  }
   views.set(id, cache)
   // Both presentations read the same filtered records and export the same columns.
   const pageSize = () => (cache.graphic && visual ? (visual.size ?? size) : size)
@@ -36,17 +44,20 @@ export function table({
   </div>`
     : ''
   const options = filters
-    .map(([k, h]) => {
-      const vals = [...new Set(rows.map((r) => r[k]).filter(Boolean))]
+    .map(([k, h, spec]) => {
+      const vals = spec?.values ?? [...new Set(rows.map((r) => r[k]).filter(Boolean))]
       if (!vals.some((v) => String(v) === cache.filter[k])) delete cache.filter[k]
       return `<select aria-label="${esc(h)}" data-filter="${k}"><option value="">${esc(h)}</option>${vals.map((v) => `<option ${String(v) === cache.filter[k] ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>`
     })
     .join('')
+  const matchers = new Map(filters.map(([key, , spec]) => [key, spec?.match]))
   function filtered() {
     const q = cache.q.toLowerCase().trim()
     return rows.filter(
       (r) =>
-        Object.entries(cache.filter).every(([k, v]) => !v || String(r[k]) === v) &&
+        Object.entries(cache.filter).every(
+          ([k, v]) => !v || (matchers.get(k) ? matchers.get(k)(r, v) : String(r[k]) === v),
+        ) &&
         (!q || JSON.stringify(r).toLowerCase().includes(q)),
     )
   }
@@ -99,7 +110,7 @@ export function table({
       el.innerHTML = s
       return el.content.textContent.trim()
     }
-    const use = columns.filter(([n]) => n !== '操作')
+    const use = columns.filter(([n, , opts]) => n !== '操作' && opts?.export !== false)
     csv(title, [
       use.map(([t]) => t),
       ...filtered().map((r) => use.map(([, k]) => (typeof k === 'function' ? cleanText(k(r)) : r[k]))),
