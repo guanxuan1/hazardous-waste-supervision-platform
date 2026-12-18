@@ -45,7 +45,7 @@ export class PageBoundary extends Component<{ children: ReactNode }> {
 export function FeaturePage({ context }: Props) {
   const Page = pages[context.page]
   return (
-    <PageBoundary key={context.page + '/' + context.pageId}>
+    <PageBoundary key={context.viewKey}>
       <Suspense
         fallback={
           <div className="panel muted" role="status" data-page-loading>

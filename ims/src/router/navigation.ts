@@ -32,10 +32,15 @@ export const titles: Readonly<Record<string, string>> = Object.freeze(
 )
 
 export function identify(pathname: string) {
-  const [key, rawId] = pathname.replace(/^\//, '').split('/')
+  const [requested, rawId] = pathname.replace(/^\//, '').split('/')
+  // Keep bookmarks issued before route planning and tracking shared a workbench.
+  const key = ['routes', 'tracking'].includes(requested) ? 'dispatch' : requested
+  const transitOnly = key === 'dispatch' && (rawId === 'in-transit' || (requested === 'tracking' && !rawId))
   const page = routes.has(key) ? key : 'home'
-  const pageId = rawId && /^[a-zA-Z0-9_-]+$/.test(rawId) ? rawId : ''
+  const pageId = !transitOnly && rawId && /^[a-zA-Z0-9_-]+$/.test(rawId) ? rawId : ''
   const { section, feature, banner } = routes.get(page)!
-  return { page, pageId, section, feature, banner }
+  // A focused task only changes the map. Keep the list and its filters mounted.
+  const viewKey = page + '/' + (page === 'dispatch' ? String(transitOnly) : pageId)
+  return { page, pageId, section, feature, banner, transitOnly, viewKey }
 }
 export type RouteInfo = ReturnType<typeof identify>

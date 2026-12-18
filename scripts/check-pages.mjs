@@ -48,8 +48,10 @@ for (const dir of readdirSync(features, { withFileTypes: true })) {
     files.delete(file)
     const code = read(join(pages, file))
     assert(/\bexport\s+default\b/.test(code), file + ' 缺少默认导出')
+    // Only pages/ modules are route entries. Common hosts such as OperationPage are valid.
+    const imports = Array.from(code.matchAll(/from\s*['"]([^'"]+)['"]/g), ([, target]) => target)
     assert(
-      !/from\s*['"][^'"]*Page(?:\.(?:js|tsx))?['"]/.test(code),
+      !imports.some((target) => /(?:^\.\/|\/pages\/)[^/]+Page(?:\.(?:js|tsx))?$/.test(target)),
       file + ' 应提取共用组件，避免依赖其他页面',
     )
     lines.push(`| ${title} | [#${id}](http://127.0.0.1:8791/ims/#${id}) | [${file}](pages/${file}) |`)

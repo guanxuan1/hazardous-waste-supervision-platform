@@ -11,10 +11,8 @@ export function OperationPage({ context, render }: { context: Operations; render
   useLayoutEffect(() => {
     const node = host.current
     if (!node) return
-    const { page, pageId } = context
-    const key = page + '/' + pageId
-    resetTables(route.current !== key)
-    route.current = key
+    resetTables(route.current !== context.viewKey)
+    route.current = context.viewKey
     node.innerHTML = render(context)
     for (const table of node.querySelectorAll('table')) {
       const headers = Array.from(table.querySelectorAll('thead th'), (el) => el.textContent)
