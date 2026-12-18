@@ -12,12 +12,22 @@ export default defineConfig(({ mode }) => {
     },
     '/api': {
       target: env.WASTE_API_ORIGIN || 'http://127.0.0.1:18091',
-      changeOrigin: true,
+      changeOrigin: false,
     },
   }
 
   return {
     plugins: [react(), tailwindcss()],
+    // Cache Three's shared geometry and math separately from the portal shaders and renderer.
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id: string) {
+            if (id.endsWith('/three/build/three.core.js')) return 'three-core'
+          },
+        },
+      },
+    },
     cacheDir: mode === 'test' ? 'node_modules/.vite-test' : 'node_modules/.vite',
     server: { host: '127.0.0.1', port: 5175, strictPort: true, proxy },
     preview: { host: '127.0.0.1', port: 4175, strictPort: true, proxy },
