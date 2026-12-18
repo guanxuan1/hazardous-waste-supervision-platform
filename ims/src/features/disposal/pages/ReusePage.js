@@ -2,7 +2,7 @@ import { fmt, kpis, sum } from '../../../components/operations/ui.js'
 import { batchColumn, companyColumn, wasteColumn } from '../../logistics/components/BatchTable.js'
 import { jump, tons, workArea } from '../../logistics/components/shared.js'
 import { disposalLedger } from '../domain/ledger.js'
-import { disposalTable } from '../components/DisposalTable.js'
+import { disposalTable, disposalTarget } from '../components/DisposalTable.js'
 import { facilityCards } from '../components/FacilityCards.js'
 
 export default function ReusePage(context) {
@@ -20,12 +20,20 @@ export default function ReusePage(context) {
     ['回执编号', 'receipt'],
   ]
   return workArea(
-    kpis([
-      ['资源化利用批次', reuse.length, '批', 'Layers'],
-      ['利用量', fmt(quantity), '吨', 'Recycle'],
-      ['占累计处置量', total ? ((quantity * 100) / total).toFixed(1) : '—', '%', 'ChartPie'],
-      ['利用单位', new Set(reuse.map((r) => r.destination)).size, '家', 'Building2'],
-    ]),
+    kpis(
+      [
+        ['资源化利用批次', reuse.length, '批', 'Layers'],
+        ['利用量', fmt(quantity), '吨', 'Recycle'],
+        ['占累计处置量', total ? ((quantity * 100) / total).toFixed(1) : '—', '%', 'ChartPie'],
+        ['利用单位', new Set(reuse.map((r) => r.destination)).size, '家', 'Building2'],
+      ],
+      [
+        {},
+        { match: (r) => r.disposed != null },
+        disposalTarget(context, 'disposal', '累计处置量'),
+        { group: 'destination' },
+      ],
+    ),
     facilityCards(
       context,
       reuse,

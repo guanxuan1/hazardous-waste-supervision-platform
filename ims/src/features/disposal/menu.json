@@ -3,7 +3,12 @@
   "title": "处置监管",
   "icon": "Recycle",
   "banner": "plant",
+  "landing": "disposalOverview",
   "pages": [
+    {
+      "id": "disposalOverview",
+      "title": "处置总览"
+    },
     {
       "id": "receive",
       "title": "末端接收"
@@ -27,6 +32,10 @@
     {
       "id": "destinations",
       "title": "最终去向查询"
+    },
+    {
+      "id": "outfall",
+      "title": "收水与处理排放"
     }
   ]
 }
