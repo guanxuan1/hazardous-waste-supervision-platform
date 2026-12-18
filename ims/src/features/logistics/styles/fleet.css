@@ -1,12 +1,10 @@
-/* Avoid restoring the previous table's scroll position when the next page chunk arrives. */
-:root:has(.fleet-shell) {
-  overflow-anchor: none;
+/* Shared work area below the persistent header and beside the module navigation. */
+:root {
+  scroll-padding-top: var(--top);
+  --street-map: url('/assets/streets.svg');
 }
 .fleet-shell {
-  --fleet-inset: clamp(22px, 2.85vw, 78px);
-  --fleet-header: clamp(72px, 6.35vw, 108px);
-  --fleet-cloud: #cad6ea;
-  --ink: #0a0b11;
+  --ink: #10151b;
   --green: #141724;
   --line: #cbd1dd;
   --muted: #536074;
@@ -16,349 +14,76 @@
   font-family: Arial, 'Microsoft YaHei', 'PingFang SC', sans-serif;
   font-size: 15px;
 }
-.fleet-shell,
-.fleet-desk {
-  outline: 0;
-}
-.fleet-shell main {
-  margin: 0;
-}
 .fleet-shell :focus-visible {
   outline-color: #3559bb;
 }
-.fleet-header,
-.fleet-mark,
-.fleet-header nav,
-.fleet-tools,
-.fleet-tools button,
-.fleet-actions,
-.fleet-actions button,
-.fleet-dir-head,
-.fleet-dir-foot,
-.fleet-dir-foot button,
-.fleet-return {
-  display: flex;
-  align-items: center;
-}
-.fleet-header {
-  position: fixed;
-  inset: 0 0 auto;
-  height: var(--fleet-header);
-  padding: 0 var(--fleet-inset);
-  z-index: 20;
-  justify-content: space-between;
-  font-size: clamp(14px, 1vw, 18px);
-  color: #090a10;
-  transition:
-    background 0.32s,
-    height 0.32s,
-    box-shadow 0.3s;
-}
-.fleet-scrolled .fleet-header {
-  background: rgb(245 247 251 / 93%);
-  backdrop-filter: blur(16px);
-  box-shadow: 0 1px rgb(0 0 0 / 0.1);
-  height: 68px;
-}
-.fleet-mark {
-  font-size: clamp(19px, 1.42vw, 28px);
-  letter-spacing: -0.045em;
-  font-weight: 750;
-  line-height: 1;
-  gap: 9px;
-}
-.fleet-mark svg {
-  width: 1.68em;
-}
-.fleet-header nav {
-  margin-left: auto;
-  justify-content: space-between;
-  width: min(60vw, 1200px);
-}
-.fleet-header nav a {
-  position: relative;
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  letter-spacing: 0.02em;
-}
-.fleet-header nav a[aria-current]:before {
-  content: '';
-  position: absolute;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  left: -12px;
-  background: currentColor;
-}
-.fleet-header nav a:after,
-.fleet-dir-head a:after {
-  content: '';
-  position: absolute;
-  inset: auto 0 8px;
-  height: 1px;
-  background: currentColor;
-  transform-origin: right;
-  transform: scaleX(0);
-  transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.3, 1);
-}
-.fleet-header nav a:hover:after,
-.fleet-dir-head a:hover:after {
-  transform-origin: left;
-  transform: scaleX(1);
-}
-.fleet-tools {
-  margin-left: 4.3vw;
-  gap: 8px;
-}
-.fleet-tools button,
-.fleet-dir-head button {
-  justify-content: center;
-  min-width: 44px;
-  height: 44px;
-  gap: 10px;
-}
-.fleet-tools i {
-  width: 21px;
-  height: 8px;
-  border-block: 1.5px solid;
-  transition: height 0.25s;
-}
-.fleet-tools button:hover i {
-  height: 13px;
-}
-.fleet-directory {
-  color: var(--ink);
-  background: #e6edf9;
-  width: min(1080px, 94vw);
-  border-radius: 6px;
-  max-width: none;
-  padding: 0 clamp(20px, 3vw, 50px);
-  scrollbar-width: thin;
-}
-.fleet-directory::backdrop {
-  background: #15213d55;
-  backdrop-filter: blur(9px);
-}
-.fleet-dir-head,
-.fleet-dir-foot {
-  gap: clamp(16px, 2.8vw, 60px);
-  font-size: 15px;
-  min-height: 72px;
-}
-.fleet-dir-head {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background: inherit;
-  border-bottom: 1px solid #0003;
-}
-.fleet-dir-head a,
-.fleet-dir-foot button {
-  position: relative;
-  line-height: 44px;
-}
-.fleet-dir-head button {
-  margin-left: auto;
-  display: grid;
-  align-items: center;
-}
-.fleet-directory #rail {
-  display: grid;
-  position: static;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 24px;
-  width: auto;
-  padding: 28px 0;
-  background: none;
-  border: none;
-  overflow: visible;
-}
-.fleet-directory h2 {
-  font-size: 17px;
-  font-weight: 600;
-  margin-bottom: 9px;
-}
-.fleet-directory .sub {
-  display: block;
-  margin: 0;
-  padding: 0;
-  border: none;
-  animation: none;
-}
-.fleet-directory .sub a {
-  display: block;
-  padding: 6px 0;
-  color: #374156;
-  width: fit-content;
-  background: none;
-}
-.fleet-directory .sub a:before {
-  display: none;
-}
-.fleet-directory .sub a:hover,
-.fleet-directory [aria-current] {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-  color: black;
-}
-.fleet-dir-foot {
-  border-top: 1px solid #0003;
-}
-.fleet-dir-foot button,
-.fleet-return {
-  gap: 7px;
-}
 .fleet-desk {
-  min-height: 100svh;
+  container: desk / inline-size;
+  min-height: calc(100svh - var(--top));
   position: relative;
-  padding: 100px min(3.5vw, 100px) 50px;
+  padding: clamp(20px, 2vw, 36px) var(--x) 50px;
   max-width: 2280px;
   margin: auto;
 }
-.fleet-desk-heading {
-  display: flex;
-  gap: 15px;
-  align-items: flex-end;
-  justify-content: space-between;
-  padding-bottom: 30px;
-}
-.fleet-return {
-  font-size: 14px;
-  color: #414e63;
-  min-height: 40px;
-  margin-bottom: 4px;
-}
-.fleet-return svg {
-  transform: rotate(-45deg);
-}
-.fleet-desk-heading h2 {
-  font-size: clamp(34px, 3.6vw, 72px);
-  letter-spacing: -0.05em;
-  line-height: 1.18;
-  font-weight: 440;
-}
+.fleet-desk-heading,
 .fleet-actions {
-  gap: 18px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
 }
-.fleet-actions button {
-  gap: 8px;
-  min-height: 44px;
-  font-size: 14px;
+.fleet-desk-heading {
+  justify-content: space-between;
+  padding-bottom: clamp(18px, 1.55vw, 28px);
+}
+.fleet-desk-heading h1 {
+  font-weight: 600;
+  font-size: clamp(27px, 2.35vw, 44px);
+  letter-spacing: -0.035em;
+  line-height: 1.28;
 }
 .fleet-actions button.lime {
-  padding-inline: 22px;
+  min-height: 38px;
+  padding-inline: 18px;
   color: white;
-  background: #13131b;
-  border-color: #13131b;
+  background: #123e31;
+  border-color: transparent;
   border-radius: 40px;
+  font-size: 14px;
+  gap: 7px;
 }
 .fleet-actions button.lime:hover {
-  background: #333848;
+  background: #206147;
 }
 .fleet-desk .workspace {
   padding: 0;
-  animation: none;
-}
-.fleet-desk .workspace [data-page-loading] {
-  background: transparent;
-  border: 0;
-  padding-left: 0;
-}
-@media (max-width: 1050px) {
-  .fleet-header nav {
-    width: 61vw;
-  }
-  .fleet-tools {
-    margin-left: 2vw;
-    gap: 2px;
-  }
-  .fleet-tools span {
-    display: none;
-  }
-  .fleet-directory #rail {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-@media (max-width: 915px) {
-  .fleet-header nav {
-    display: none;
-  }
-  .fleet-tools span {
-    display: inline;
-  }
-  .fleet-tools {
-    gap: 12px;
-  }
-  .fleet-directory .sub a {
-    min-height: 44px;
-    display: flex;
-    align-items: center;
-  }
 }
 @media (max-width: 740px) {
-  .fleet-directory #rail {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 24px 12px;
-  }
-  .fleet-dir-head {
-    gap: 14px;
-    font-size: 13px;
-    min-height: 60px;
-  }
-  .fleet-dir-head button {
-    min-width: 30px;
-  }
-  .fleet-directory h2 {
-    font-size: 15px;
-  }
-  .fleet-directory .sub a {
-    font-size: 13px;
-  }
-  .fleet-desk {
-    padding: 74px 16px 40px;
-  }
   .fleet-desk-heading {
-    gap: 6px;
-    padding-bottom: 20px;
+    gap: 7px;
   }
-  .fleet-actions {
-    gap: 0;
-  }
-  .fleet-actions button {
-    min-width: 42px;
-    justify-content: center;
+  .fleet-desk-heading h1 {
+    font-size: clamp(19px, 5.45vw, 28px);
   }
   .fleet-actions button.lime {
-    padding: 0 13px;
-    gap: 4px;
+    padding: 0 12px;
+    min-height: 40px;
+    gap: 5px;
   }
-  .fleet-actions button span {
-    display: none;
-  }
-  .fleet-desk-heading h2 {
-    font-size: clamp(21px, 6.2vw, 34px);
-    line-height: 1.6;
-  }
-  .fleet-scrolled .fleet-header {
-    height: 60px;
-  }
-  .fleet-return {
-    margin-bottom: 0;
+  .dispatch-shell .fleet-actions button.lime {
+    font-size: 0;
+    width: 40px;
+    padding: 0;
+    gap: 0;
+    justify-content: center;
   }
 }
 @media (max-width: 365px) {
-  .fleet-dir-head {
-    gap: 9px;
-    font-size: 12px;
-  }
-  .fleet-directory {
-    padding: 0 14px;
-  }
-  .fleet-actions button.lime svg {
+  .fleet-shell:not(.dispatch-shell) .fleet-actions button.lime svg {
     display: none;
   }
 }
+
 @media (prefers-reduced-motion: reduce) {
   .fleet-shell *,
   .fleet-shell *:before,
@@ -368,22 +93,8 @@
   }
 }
 
-@media (max-width: 915px) {
-  .fleet-directory #rail section:has([aria-current]) {
-    order: -1;
-    grid-column: 1/-1;
-    border-bottom: 1px solid #0003;
-    padding-bottom: 16px;
-  }
-  .fleet-directory #rail section:has([aria-current]) .sub {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 12px;
-  }
-}
-
 /* Shared dialogs mount outside the workspace element. Limit these changes to this module. */
-body:has(.fleet-shell) dialog:not(.fleet-directory) {
+body.ims dialog {
   --green: #141724;
   --ink: #12141c;
   --line: #d2d9e4;
@@ -392,36 +103,36 @@ body:has(.fleet-shell) dialog:not(.fleet-directory) {
   color: var(--ink);
   border-radius: 12px;
 }
-body:has(.fleet-shell) dialog::backdrop {
+body.ims dialog::backdrop {
   background: rgb(19 34 63 / 34%);
 }
-body:has(.fleet-shell) dialog .modalTop {
+body.ims dialog .modalTop {
   background: #e7edf9;
 }
-body:has(.fleet-shell) dialog :is(.btn.ghost, .ib, .lg-info, .lg-caption) {
+body.ims dialog :is(.btn.ghost, .ib, .lg-info, .lg-caption) {
   color: var(--ink);
 }
-body:has(.fleet-shell) dialog :is(.lg-info, .btn.hit, .file) {
+body.ims dialog :is(.lg-info, .btn.hit, .file) {
   background: #eff3fb;
 }
-body:has(.fleet-shell) dialog :is(.btn:not(.primary, .danger), .ib):hover {
+body.ims dialog :is(.btn:not(.primary, .danger), .ib):hover {
   background: #e5ecfa;
   border-color: #b8c4dc;
   color: #111827;
 }
-body:has(.fleet-shell) dialog :is(.btn.primary, .lg-ticket, .lg-vehicle) {
+body.ims dialog :is(.btn.primary, .lg-ticket, .lg-vehicle) {
   background: #161822;
   border-color: transparent;
 }
-body:has(.fleet-shell) dialog .btn.primary:hover {
+body.ims dialog .btn.primary:hover {
   background: #343d57;
 }
-body:has(.fleet-shell) dialog :focus-visible {
+body.ims dialog :focus-visible {
   outline-color: #3559bb;
 }
-body:has(.fleet-shell) dialog .lg-meter i {
+body.ims dialog .lg-meter i {
   background: #223f8e;
 }
-body:has(.fleet-shell) .toasts div {
+body.ims .toasts div {
   background: #141724;
 }

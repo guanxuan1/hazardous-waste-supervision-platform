@@ -1,0 +1,316 @@
+/* Dispatch keeps its blue route grammar. The stage tint follows each live task's status. */
+[data-feature='logistics'],
+body.ims dialog {
+  --lg-tint: rgb(149 207 255 / 10%);
+  --lg-inset: linear-gradient(125deg, rgb(118 179 218 / 9%), rgb(92 100 156 / 5%)), rgb(6 15 22 / 58%);
+  --lg-ease: cubic-bezier(0.17, 0.4, 0.02, 0.99);
+}
+
+[data-feature='logistics']:not(:where([data-page='weekly'], [data-page='driver'])) .lg-work {
+  --fleet-blue: var(--at-blue);
+  --fleet-wash: var(--at-raised);
+  --edge: 1px solid var(--at-line);
+
+  & :is(.lg-visual, :where(.lg-visual) [data-tone], .van-card) {
+    --stage: var(--at-blue);
+    --pale: color-mix(in srgb, var(--stage) 12%, transparent);
+    --edge: 1px solid var(--at-line);
+  }
+  & [data-tone='amber'] { --stage: var(--at-warn) }
+  & [data-tone='violet'] { --stage: var(--at-violet) }
+  & :is([data-tone='teal'], .van-card[data-state='在途']) { --stage: var(--at-accent) }
+  & [data-tone='slate'] { --stage: #c5d3df }
+  & .van-card[data-state='离线'] { --stage: var(--at-danger) }
+
+  & :is(.batch-card, .queue-job, .van-card, .bp-trip, .bp-empty, .campus-options,
+        .campus-map, .campus-jobs label, .demand-view) {
+    --glint: var(--stage, var(--at-blue));
+    background:
+      radial-gradient(ellipse at 100% 0, color-mix(in srgb, var(--glint) 7%, transparent), transparent 70%),
+      linear-gradient(125deg, rgb(23 42 51 / 88%), rgb(11 22 29 / 92%));
+    border-color: var(--at-line);
+    box-shadow: inset 0 1px rgb(228 250 255 / 7%), 0 8px 20px rgb(0 8 12 / 13%);
+    transition: border-color 320ms var(--lg-ease), box-shadow 360ms var(--lg-ease);
+  }
+  & :is(.batch-card, .queue-job, .van-card, .bp-trip, .campus-jobs label):is(:hover, :focus-within) {
+    border-color: color-mix(in srgb, var(--glint) 57%, var(--at-line));
+    box-shadow: inset 0 1px rgb(232 255 255 / 16%), inset 0 0 28px color-mix(in srgb, var(--glint) 8%, transparent);
+  }
+  & :is(.batch-card, .queue-job)[aria-current], & .dispatch-list .trip-tile:has(.dispatch-pick:checked),
+  & .campus-jobs label:has(:checked) {
+    border-color: var(--at-accent);
+    box-shadow: inset 0 0 25px rgb(136 255 245 / 10%), 0 0 0 1px rgb(136 255 245 / 30%);
+  }
+  & :is(.task-lanes, .task-lane-cards, .lg-canvas, .campus-map, .campus-options,
+        .van-jobs, .demand-scroll) {
+    scrollbar-color: #416170 transparent;
+  }
+  & :is(.lg-id, .booking-period, .queue-name small, .task-lane header small, .task-lane header b,
+        .queue-stop, .queue-job footer span, .lg-caption b, .lg-play output, .trip-facts b, .trip-stamp,
+        .trip-progress, .trip-driver, .dispatch-current h1, .dispatch-signed strong, .lg-route-estimate, .van-rest b,
+        .demand-amounts strong, .demand-value, .demand-axis, .bp-compare b, .campus-strategies b,
+        .campus-point, .dispatch-live b) {
+    font-family: var(--at-mono);
+  }
+  & :is(.batch-foot > span, .queue-name small, .task-lane header small, .trip-driver,
+        .dispatch-current > span, .dispatch-current i, .dispatch-current h1 span) {
+    color: var(--at-muted);
+  }
+  & .batch-card .lg-id { color: var(--at-muted) }
+  & .batch-card .lg-id:is(:hover, :focus-visible) { color: var(--stage) }
+  & .batch-card[data-tone] .tag, & .van-card header span {
+    background: var(--pale);
+    color: var(--stage);
+  }
+
+  /* Booking windows stay proportional to their arrival times. */
+  & .booking-period {
+    background: linear-gradient(110deg, var(--pale), transparent 90%), var(--lg-inset);
+    box-shadow: inset 0 0 0 1px var(--pale);
+    background-size: 150% 100%, auto;
+  }
+  & .booking-period > div:first-child > span { color: var(--at-muted) }
+  & .booking-period b { color: var(--at-ink) }
+  & .booking-scale > div {
+    background: repeating-linear-gradient(90deg, #557184 0 1px, transparent 1px 5%);
+    border-color: #557184;
+  }
+  & .booking-scale i {
+    background: linear-gradient(90deg, var(--stage), color-mix(in srgb, var(--stage) 72%, white));
+    box-shadow: 0 0 11px color-mix(in srgb, var(--stage) 26%, transparent);
+  }
+
+  /* The task columns keep fixed headers and independent scroll containers. */
+  & .task-lane {
+    background: linear-gradient(180deg, var(--pale), transparent 44%), rgb(7 15 22 / 76%);
+    box-shadow: inset 0 2px var(--stage), inset 0 0 0 1px var(--pale);
+  }
+  & .task-lane > header a > b, & .task-jumps button {
+    background: var(--pale);
+    box-shadow: inset 0 0 0 1px var(--pale);
+  }
+  & .queue-job { background-color: var(--at-panel) }
+  & .queue-name:is(:hover, :focus-visible) strong { color: var(--stage) }
+
+  /* The projected and unassigned series share a scale but keep distinct colour keys. */
+  & .demand-view {
+    --demand-color: var(--at-blue);
+    --demand-accent: var(--at-violet);
+    border: var(--fleet-rule);
+    border-radius: 16px;
+  }
+  & .demand-summary {
+    background: linear-gradient(125deg, var(--lg-tint), rgb(184 173 255 / 7%));
+    border-radius: inherit;
+  }
+  & .demand-lines i { border-color: var(--at-line) }
+  & .demand-lines i:first-child { border-color: #536b79 }
+  & .demand-site { color: var(--at-ink) }
+  & .demand-site:is(:hover, :focus-visible) { background-color: rgb(149 207 255 / 6%) }
+  & .demand-site[aria-pressed='true'] {
+    background: linear-gradient(180deg, transparent, var(--lg-tint));
+    box-shadow: inset 0 -2px var(--at-blue);
+  }
+  & .demand-column {
+    background: linear-gradient(180deg, var(--demand-color), color-mix(in srgb, var(--demand-color) 34%, transparent));
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 65%);
+  }
+  & .demand-column .demand-value { color: var(--demand-color) }
+  & .demand-site:is(:hover, :focus-visible, [aria-pressed='true']) .demand-column {
+    box-shadow: 0 0 16px color-mix(in srgb, var(--demand-color) 21%, transparent);
+  }
+  & .demand-move button:is(:hover, :focus-visible) {
+    border-color: var(--at-blue);
+    color: var(--at-blue);
+  }
+}
+
+/* Dispatch view selector sits outside lg-work, above the active batch. */
+[data-feature='logistics'] .dispatch-switch {
+  background: rgb(12 24 31 / 88%);
+  border-color: var(--at-line);
+  & button { color: var(--at-muted) }
+  & button:is(:hover, :focus-visible) { background: var(--at-raised); color: var(--at-ink) }
+  & button[aria-pressed='true'] { background: var(--at-blue); color: var(--at-bg) }
+  & b { color: var(--at-accent); background: var(--at-panel); font-family: var(--at-mono) }
+}
+
+[data-feature='logistics'] .lg-work {
+  & :is(.dispatch-pick, .dispatch-live progress, .campus-jobs input, .ext-tip input[type='checkbox'],
+        .lg-play input[type='range']) { accent-color: var(--at-accent) }
+  & .dispatch-list .trip-stamp > b { color: var(--at-danger) }
+  & :is(.dispatch-notice, .bp-blocked) {
+    color: var(--at-warn);
+    background: rgb(255 172 86 / 10%);
+    box-shadow: inset 0 0 0 1px rgb(255 172 86 / 23%);
+  }
+  & :is(.dispatch-live b, .dispatch-signed) { color: var(--at-accent) }
+  & .dispatch-signed { background: rgb(136 255 245 / 8%) }
+  & :is(.dispatch-signed, .bp-blocked) > div { border-color: color-mix(in srgb, currentColor 24%, transparent) }
+  & :is(.dispatch-companion, .lg-route-difference, .lg-route-action) { color: var(--at-blue) }
+  & .dispatch-companion:hover { color: var(--at-ink) }
+  & :is(.bp-empty, .lg-batch-planner) {
+    --bp-line: var(--fleet-rule);
+    --bp-blue: var(--at-blue);
+    --bp-dim: var(--at-muted);
+  }
+  & :is(.bp-compare, .lg-strategies, .campus-strategies) button {
+    color: var(--at-muted);
+    border-color: var(--at-line);
+    background: rgb(13 27 35 / 77%);
+  }
+  & :is(.bp-compare, .lg-strategies, .campus-strategies) button:is(:hover, :focus-visible) {
+    color: var(--at-ink);
+    border-color: var(--at-blue);
+  }
+  & :is(.bp-compare, .lg-strategies, .campus-strategies) button[aria-pressed='true'] {
+    color: var(--at-blue);
+    border-color: var(--at-blue);
+    background: linear-gradient(135deg, rgb(149 207 255 / 16%), var(--lg-tint));
+    box-shadow: inset 0 0 20px rgb(149 207 255 / 6%);
+  }
+  & .campus-strategies button span { color: inherit }
+  & .bp-compare i { background: var(--at-bg) }
+  & .bp-trip li:not(:last-child)::before { border-color: #58748a }
+  & .bp-trip li > i { background: var(--lg-tint) }
+  & .bp-trip li > .glyph { color: var(--at-warn) }
+  & .bp-trip li > span { color: var(--at-violet); background: rgb(184 173 255 / 12%) }
+  & .bp-remove:hover { color: var(--at-danger); background: rgb(255 146 142 / 12%) }
+  /* Let each truck choose its compact layout from the space in the card rather than the entire desk. */
+  & .bp-trip > div, & .van-card { container-type: inline-size }
+  & .van-rest { background: var(--lg-inset); color: var(--at-blue) }
+  & .van-card summary:is(:hover, :focus-visible) { color: var(--at-accent) }
+}
+
+/* All maps reuse one road network. Keep fixed coordinates and the playback geometry unchanged. */
+[data-feature='logistics'] .lg-work {
+  & :is(.lg-mapframe, .trip-mini, .campus-canvas) {
+    background-color: var(--at-panel);
+    background-blend-mode: normal;
+    box-shadow: inset 0 0 0 1px var(--at-line);
+  }
+  & .trip-mini::before { background: rgb(6 12 15 / 15%) }
+  & .trip-tile .trip-image { color: var(--at-blue) }
+  & :is(.lg-trail, .campus-road) { filter: drop-shadow(0 0 4px rgb(111 217 255 / 54%)) }
+  & .campus-road { stroke: var(--at-blue) }
+  & .campus-preview { stroke: var(--at-warn) }
+  & .campus-options { gap: 9px }
+  & .campus-options .campus-trip { gap: 6px; padding-block: 6px 9px }
+  /* Stagger the floating registration labels above nearby stations. */
+  & .campus-vehicle.v-0 { translate: 4% -145% }
+  & .campus-vehicle.v-0 ~ .v-0 { translate: 60% -214% }
+  & .campus-vehicle.v-2 { translate: -31% -230% }
+  & :is(.lg-zoom, .lg-mapframe > small, .trip-lens, .campus-point small) {
+    color: var(--at-ink);
+    background: rgb(7 18 24 / 92%);
+    box-shadow: inset 0 0 0 1px rgb(172 217 236 / 24%), 0 3px 12px rgb(0 0 0 / 23%);
+    backdrop-filter: blur(9px);
+  }
+  & .lg-zoom button { background: transparent; color: var(--at-ink) }
+  & .lg-zoom button:is(:hover, :focus-visible), & .lg-stops button:is(:hover, :focus-visible) {
+    background: var(--at-raised);
+    color: var(--at-accent);
+  }
+  & .lg-stops b::before { background: var(--at-accent) }
+  & .lg-stops b:last-child::before { background: var(--at-warn) }
+  & :is(.campus-point, .lg-truck, .lg-waypoint) {
+    --pin: var(--at-blue);
+    background: #0a1d2b;
+    color: var(--pin);
+    border-color: var(--pin);
+    box-shadow: 0 0 0 4px rgb(3 13 22 / 45%), 0 0 14px color-mix(in srgb, var(--pin) 42%, transparent);
+  }
+  & :is(.campus-vehicle, .lg-truck) {
+    --pin: var(--at-accent);
+    color: var(--at-bg);
+    background: var(--pin);
+    border-color: var(--at-bg);
+  }
+  & .campus-point b { background: var(--at-danger); color: var(--at-bg) }
+  & :is(.campus-point, .lg-waypoint):is(:hover, :focus-visible),
+  & .trip-target:is(:hover, :focus-visible) .trip-lens, & .trip-tile[aria-current] .trip-lens {
+    color: var(--at-bg);
+    background: var(--at-ink);
+    border-color: var(--at-blue);
+    box-shadow: 0 0 14px rgb(149 207 255 / 66%);
+  }
+}
+
+/* The same gauges and vehicle graphics also appear inside dialogs mounted outside the workspace. */
+:is([data-feature='logistics'] .lg-work, body.ims dialog) {
+  & .weight-pair { background: var(--lg-inset) }
+  & :is(.weight-key, .weight-values span, .lg-periods small) { color: var(--at-muted) }
+  & .weight-values span::before { background: var(--at-blue) }
+  & .weight-values span:last-of-type::before { background: var(--at-accent) }
+  & :is(.weight-rings b, .weight-values b, .lg-periods button, .lg-payload-name b, .lg-payload-rate strong, .lg-payload-key dd) {
+    font-family: var(--at-mono);
+  }
+  & :is(.lg-payload, .lg-vehicle-choice) {
+    --load-ink: var(--at-ink);
+    --load-muted: var(--at-muted);
+    --load-line: var(--at-line);
+    --load-hatch: #557889;
+    --this-batch: var(--at-accent);
+    --other-batches: #a497ff;
+    --unoccupied: #213846;
+  }
+  & .lg-payload {
+    background: var(--lg-inset);
+    box-shadow: inset 0 0 0 1px var(--load-line);
+  }
+  & .lg-space-free {
+    background: repeating-linear-gradient(135deg, var(--load-hatch) 0 1px, var(--unoccupied) 1px 4px);
+    border-color: var(--load-hatch);
+  }
+  & .lg-space-excess { background: var(--at-danger) }
+  & .lg-payload-key dt:has(.lg-space-excess), & .lg-payload-key dt:has(.lg-space-excess) + dd {
+    color: var(--at-danger);
+  }
+}
+
+body.ims dialog {
+  & .bp-confirm > div { border-color: var(--at-line) }
+  & .lg-periods button {
+    background: var(--at-panel);
+    color: var(--at-muted);
+    border-color: var(--at-line);
+  }
+  & .lg-periods button:is(:hover, :focus-visible, [aria-pressed='true']) {
+    color: var(--at-accent);
+    background: var(--at-raised);
+    border-color: var(--at-accent);
+  }
+  & .lg-periods button::after { background: var(--at-blue) }
+  & .lg-vehicle-choice { font-family: inherit }
+  & .lg-vehicle-choice :focus-visible { outline-color: var(--at-accent) }
+  & .lg-vehicle-choice .lg-info { color: var(--at-muted); background: var(--lg-tint) }
+  & .lg-candidate:is(.lg-recommended, :focus-within, :hover) { border-color: var(--at-blue) }
+  & .lg-recommended .lg-payload { background: var(--lg-tint) }
+  & .lg-recommended .lg-payload-name span { color: var(--at-blue) }
+  & .lg-conflicts :is(summary, li span) { color: var(--at-warn) }
+}
+
+/* Light follows focus without moving hit targets or changing any quantities. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-feature='logistics'] .lg-work {
+    & .booking-period { transition: background-position 620ms var(--lg-ease) }
+    & .batch-card:is(:hover, :focus-within) .booking-period { background-position: 100% 0, center }
+    & :is(.weight-rings svg, .trip-image, .lg-payload-truck) { transition: filter 400ms var(--lg-ease) }
+    & :is(.batch-card, .van-card):is(:hover, :focus-within) :is(.weight-rings svg, .trip-image, .lg-payload-truck) {
+      filter: drop-shadow(0 0 6px rgb(112 226 252 / 25%));
+    }
+    & :is(.queue-name small, .task-lane header a, .van-jobs button) .glyph {
+      transition: transform 340ms var(--lg-ease);
+    }
+    & :is(.queue-name, .task-lane header a, .van-jobs button):is(:hover, :focus-visible) .glyph {
+      transform: translate(2px, -2px);
+    }
+    & .demand-column { transition: box-shadow 260ms }
+    & .campus-map:is(:hover, :focus-within) .campus-preview {
+      animation: lg-preview-route 1.45s linear infinite;
+    }
+  }
+}
+@keyframes lg-preview-route {
+  to { stroke-dashoffset: -26 }
+}

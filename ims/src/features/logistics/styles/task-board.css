@@ -2,7 +2,7 @@
 .fleet-desk:has(.task-lanes) {
   display: flex;
   flex-direction: column;
-  block-size: 100svh;
+  block-size: calc(100svh - var(--top));
   min-block-size: min-content;
   padding-block-end: 18px;
 }
@@ -15,17 +15,17 @@
   width: 100%;
   margin-block: 0;
 }
-.fleet-desk .lg-work .gridcard:has(.task-lanes) {
+.fleet-shell[data-page='tasks'] .lg-work .gridcard[data-graphic] {
   flex: 1;
   grid-template-rows: auto auto 1fr;
   align-items: stretch;
 }
-@media (min-width: 1311px) {
-  .fleet-desk .lg-work .gridcard:has(.task-lanes) {
+@container desk (width > 1160px) {
+  .fleet-shell[data-page='tasks'] .lg-work .gridcard[data-graphic] {
     grid-template-rows: auto 1fr;
   }
-  .fleet-desk .lg-work .gridcard:has(.task-lanes) > .filters,
-  .fleet-desk .lg-work .gridcard:has(.task-lanes) > .bar > * {
+  .fleet-shell[data-page='tasks'] .lg-work .gridcard[data-graphic] > .filters,
+  .fleet-shell[data-page='tasks'] .lg-work .gridcard[data-graphic] > .bar > * {
     align-self: center;
   }
 }
@@ -40,7 +40,7 @@
   display: grid;
   flex: 1;
   min-block-size: 240px;
-  grid-template-columns: repeat(5, minmax(235px, 1fr));
+  grid-template-columns: repeat(5, minmax(202px, 1fr));
   grid-template-rows: minmax(0, 1fr);
   gap: 14px;
   padding: 3px;
@@ -102,7 +102,6 @@
   /* Card content contributes to scroll height only. */
   contain: size;
   overflow: hidden auto;
-  overscroll-behavior-y: contain;
   scrollbar-width: thin;
   scrollbar-color: #b5c1da transparent;
   scrollbar-gutter: stable;
@@ -193,7 +192,21 @@
   }
 }
 
-@media (max-width: 1380px) {
+@container desk (width <= 1235px) {
+  .task-lanes {
+    gap: 9px;
+  }
+  .task-lane {
+    padding: 7px;
+  }
+  .queue-name strong {
+    font-size: 15px;
+  }
+  .queue-job {
+    padding: 12px 10px;
+  }
+}
+@container desk (width < 1052px) {
   .task-jumps {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));

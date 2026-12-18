@@ -73,22 +73,28 @@
 .fleet-desk .lg-work .lg-visual + .pager .flex:has(button:only-child) {
   display: none;
 }
-@media (max-width: 1310px) {
-  .fleet-desk .lg-work .gridcard:has(.view-heading) {
+@container desk (width > 1160px) {
+  .fleet-desk .lg-work .filters .lookup {
+    flex: 1 1 215px;
+    max-width: 295px;
+  }
+}
+@container desk (width <= 1160px) {
+  .fleet-desk .lg-work .gridcard.has-visual {
     grid-template-columns: minmax(0, 1fr);
     row-gap: 12px;
   }
-  .fleet-desk .lg-work .gridcard:has(.view-heading) > .bar {
+  .fleet-desk .lg-work .gridcard.has-visual > .bar {
     display: flex;
     flex-wrap: wrap;
     gap: 10px;
   }
-  .fleet-desk .lg-work .gridcard:has(.view-heading) .filters {
+  .fleet-desk .lg-work .gridcard.has-visual .filters {
     grid-area: auto;
     justify-content: flex-start;
     flex-wrap: wrap;
   }
-  .fleet-desk .lg-work .gridcard:has(.view-heading) .lookup {
+  .fleet-desk .lg-work .gridcard.has-visual .lookup {
     flex: 1;
     min-width: 220px;
   }
@@ -104,18 +110,18 @@
   .fleet-desk .view-switch svg {
     display: none;
   }
-  .fleet-desk .lg-work .gridcard:has(.view-heading) .lookup {
+  .fleet-desk .lg-work .gridcard.has-visual .lookup {
     min-width: 100%;
     width: 100%;
   }
-  .fleet-desk .lg-work .gridcard:has(.view-heading) > .bar > .flex {
+  .fleet-desk .lg-work .gridcard.has-visual > .bar > .flex {
     margin-left: auto;
   }
-  .fleet-desk .lg-work .gridcard:has(.view-heading) > .bar > .flex .btn {
+  .fleet-desk .lg-work .gridcard.has-visual > .bar > .flex .btn {
     min-height: 36px;
     font-size: 12px;
   }
-  .fleet-desk .lg-work .gridcard:has(.view-heading) > .bar > .flex .btn svg {
+  .fleet-desk .lg-work .gridcard.has-visual > .bar > .flex .btn svg {
     display: none;
   }
 }
