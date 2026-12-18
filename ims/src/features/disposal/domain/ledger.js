@@ -1,7 +1,13 @@
 import { stageRows } from '../../logistics/domain/stages.js'
 
-export function disposalLedger({ data, pageId }) {
-  const { batches } = data
+export function facilityFor({ data, pageId }) {
+  return data.companies.find((r) => r.id === pageId && r.type === '处置单位')
+}
+
+export function disposalLedger(c) {
+  const { data, pageId } = c
+  const facility = facilityFor(c)
+  const batches = facility ? data.batches.filter((r) => r.destination === facility.name) : data.batches
   const seen = stageRows(batches, ['已签收', '已处置'], pageId)
   const done = seen.filter((batch) => batch.status === '已处置')
   const stock = seen.filter((batch) => batch.status === '已签收')
