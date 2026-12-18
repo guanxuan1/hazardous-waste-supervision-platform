@@ -5,7 +5,7 @@
 ```mermaid
 flowchart TD
   U[同源浏览器] --> P["/ 互动门户"]
-  P --> I["/ims/#home 监管工作台"]
+  P --> I["/ims/#registry 统一工作区"]
   I --> Z[Zustand 工作区]
   Z --> A[功能 API 与 Axios]
   A -->|/api/v1| S[Spring Security 和 MVC]
@@ -28,22 +28,40 @@ flowchart TD
 
 | 初版职责 | 现在的维护位置 |
 | --- | --- |
-| 门户页面、动画和主导航 | `frontend/src/views/home`、`features/portal`、`components/layout`。专题、行业数据、企业名称未从参考工程引入 |
+| 门户页面、动画和主导航 | `frontend/src/views/home`、`features/portal`、`components/layout`。Three.js 画廊与工作区共用配色和字体。模型在门户内使用，业务记录由工作区按账号加载 |
 | `app.js` 导航、岗位、全局检索 | `ims/src/App.tsx`、`router/navigation.ts`、`layouts`、`features/supervision/stores` |
-| 工作台首页与报表 | `ims/src/features/workspace` 与 `ims/src/features/analysis`。统计指标、范围计算和 Recharts 可交互趋势图独立维护 |
+| 系统公告与报表 | `ims/src/features/workspace` 与 `ims/src/features/analysis`。统计指标、范围计算和 Recharts 可交互趋势图独立维护 |
 | 既有表单、地图、业务表格 | `ims/src/components/operations` 和 `features` 下的 JavaScript 业务模块。由 React 容器管理挂载、刷新和清理 |
 | Python HTTP、业务事务、样本 | `backend/waste-bootstrap`、`waste-regulation`、`waste-contracts`。新服务无需启动 Python |
 | 原 `/app.html#trace/编号` | `frontend/public/app.html` 保留查询串和散列，跳到 `/ims/#trace/编号`。原未版本化 API 客户端需切换到 v1 |
 
+## 模块画廊与构建资源
+
+`/` 从平台标志开场，`/#about` 介绍从产废申报到处置回执的业务流程。两段均可直接进入画廊，`/#modules/booking` 等路径可定位指定卡片。点击卡片进入 `/ims/#booking` 等原业务地址。画廊使用用户提供的 Active-Theory 源码改编，保留材质、粒子、相机与指针效果。模型、纹理和字体位于 `frontend/public/assets/active`。本地预览在门户目录仅允许读取 `spine.raw`、`chainlink.raw`、`flower.raw` 三个几何资源。`scripts/smoke.mjs` 会检查模型数据长度和字体可用性。工作区无需加载 WebGL 场景。
+
+门户开场与画廊共用一个 WebGL 上下文和动画循环。切换时才合成两个场景。对话框打开时降低背景帧率，循环按当前打开状态恢复，避免组件卸载后丢失关闭通知。
+
 ## 页面和业务边界
 
-[工作台页面索引](../CONTRIBUTING.md)列出了每个模块的入口和共用逻辑。导航只预读各模块的 `menu.json`。路径通过菜单白名单匹配，`FeaturePage.tsx` 按路由加载已经登记的页面，未匹配的路径回到首页。顶部导航和公告独立于七组侧栏菜单。
+[工作台页面索引](../CONTRIBUTING.md)列出了每个模块的入口和共用逻辑。导航使用各模块的 `menu.json`。路径通过菜单白名单匹配，`FeaturePage.tsx` 一次注册全部页面，未匹配的路径和旧 `#home` 回到 `#registry`。七模块与公告共用一个持续挂载的 `Workspace`，左栏按 `section` 展开，`landing` 指向模块默认内容。公告和帮助位于侧栏底部。
 
-首页、公告、运营分析和收运任务工作台使用 React 入口。工作台通过 `DispatchSession` 管理视图、当前批次与跨页勾选，和其他 41 个操作页共用 HTML 渲染组件，由 `OperationPage.tsx` 在限定的内容区域挂载和清理，弹窗、事件、表格和文件导出各有独立实现。后续可以逐页迁移到 TSX，保留原链接与操作上下文。
+业务区按侧栏顺序连续挂载，公告排在最后。`usePageFlow` 跟踪视口和区块尺寸，滚动时更新当前项与地址，不替换业务 DOM。侧栏点击、深链及前进后退可直接定位。每区保留独立表单事件和表格状态，统计图在接近视口时绘制。业务页可在哈希路径后用 `metric` 和 `group` 指定已登记的指标和分组。页面从当前数据快照计算明细，表格和图形视图共享该结果。切换指标时清空旧的表格筛选，刷新链接后可重新定位。表单从当前账号读取办理人姓名，办理命令由服务端核对会话、角色、所属企业及记录版本。
+
+公告、运营分析中的七页和收运任务工作台使用 React 入口。工作台通过 `DispatchSession` 管理视图、当前批次与跨页勾选，和其他 55 个操作页共用 HTML 渲染组件，由 `OperationPage.tsx` 在限定的内容区域挂载和清理，弹窗、事件、表格和文件导出各有独立实现。后续可以逐页迁移到 TSX，保留原链接与操作上下文。
+
+门户和工作区共用个人中心。会话 Cookie 只携带随机令牌，服务端根据账号编号和凭据版本解析当前身份。企业凭据绑定企业编号，员工继承企业，平台岗位关联原有用户档案。`SqliteAccounts` 在启动时增量创建凭据和审计表。`AccountService` 校验密码并约束可分配岗位，`AccessPolicy` 限制工作快照、附件和写操作。访客固定浏览脱敏的内置样本。外部统一身份和运营商号码核验尚未接入。
+
+基础档案、源头溯源、处置监管、智能校验与监管、运营分析和平台管理直接展示总览。收运调度默认打开收运预约。处置总览使用 `#disposalOverview`，保留 `#disposal` 作为处置记录。运营总览和报表共用 `useReport`、`ScopeControls` 和企业明细组件。其余三组复用操作页与表格的筛选、分页和导出。
 
 ## 设计边界
 
 - 同一个批次的签收、偏差预警、处置、更正及归档会共同改变记录。它们在同一业务域、同一次提交中执行。功能菜单和后端事务边界各自划分。
 - 本地演示沿用 SQLite 以直接读取现有记录、版本、附件和审计链。参考项目中的 MySQL、Redis、统一身份、模型推理与监控平台未启用。切换生产库前需定义机构归属、并发模型、迁移校验及回退方案。
-- 现有快照 API 适合小规模虚构数据，工作台在本地筛选、分页和导出。实际多机构使用前需改为服务端分权、按范围查询和分页。
+- 现有快照 API 适合小规模虚构数据，工作台在本地筛选、分页和导出。服务端按账号过滤后返回快照，生产大数据量场景仍需按范围查询和分页。
 - 初版保留在本机 `legacy/python-preview/`，与 Git、Docker 上下文及发布包隔离。当前运行库在 `data/`，静态站点无权直接读取该目录。
+
+## 独立业务单据与旧库兼容
+
+`dossiers` 复用 records、sequence、revisions、attachments 和现有事务。读取旧库时缺失集合返回空数组，首次新增时按集合写入或更新编号计数，无需建表或重新导入样本。回退前在服务停止时备份完整数据目录，旧版本会忽略新增集合，保留数据库以便重新部署新版，不能用空库覆盖。前端及服务端需配套升级。
+
+`Dossiers` 分发单据操作，`WaterRecords` 管理报备、合同、年度计划、收水联单、月报与检测，`FieldWork` 负责改造版本、周计划与司机反馈。危废仍走 `BatchWorkflow`，废水通过独立编号、上游编号和企业名称关联。运营统计按数据源分别核算。共用工单和日志保留来源编号。
