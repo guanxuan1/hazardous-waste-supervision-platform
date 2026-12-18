@@ -33,7 +33,7 @@ export function mapPanel(c, scope) {
     const tracks = routes
       .map(
         (path, i) =>
-          `<polyline points="${path.join(' ')}" stroke="white" stroke-width="8"/><polyline points="${path.join(' ')}" stroke="${i ? '#578d66' : '#0b7a50'}" stroke-width="5"/><polyline class="march" points="${path.join(' ')}" stroke="#e5ffa6" stroke-width="2" stroke-dasharray="4 36"/>`,
+          `<polyline points="${path.join(' ')}" stroke="var(--at-bg)" stroke-width="8"/><polyline points="${path.join(' ')}" stroke="${i ? 'var(--at-violet)' : 'var(--at-accent)'}" stroke-width="4"/><polyline class="march" points="${path.join(' ')}" stroke="#103446" stroke-width="2" stroke-dasharray="4 36"/>`,
       )
       .join('')
     const cars = trips

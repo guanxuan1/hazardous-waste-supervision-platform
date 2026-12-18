@@ -5,7 +5,7 @@ export function ZoneOverview({ history }: { history: ReportItem[] }) {
   const batches = history.flatMap((item) => item.list)
   const alerts = history.flatMap((item) => item.issues)
   return (
-    <section className="panel stack">
+    <section className="panel stack zone-overview">
       <h2>园区运行概况</h2>
       {Array.from(new Set(batches.map((b) => b.zone))).map((zone) => (
         <button
@@ -21,12 +21,18 @@ export function ZoneOverview({ history }: { history: ReportItem[] }) {
             )
           }
         >
-          {zone}　{batches.filter((b) => b.zone === zone).length} 批　
-          {alerts.filter((a) => a.zone === zone).length} 条预警 <Icon name="ArrowUpRight" />
+          <span>{zone}</span>
+          <span>
+            <b>{batches.filter((b) => b.zone === zone).length}</b> 批
+          </span>
+          <span>
+            <b>{alerts.filter((a) => a.zone === zone).length}</b> 条预警
+          </span>
+          <Icon name="ArrowUpRight" />
         </button>
       ))}
-      <a className="btn primary" href="#home">
-        打开监管工作台
+      <a className="btn primary" href="#dispatch/in-transit">
+        查看在途任务
       </a>
     </section>
   )

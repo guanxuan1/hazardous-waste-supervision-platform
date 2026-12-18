@@ -10,11 +10,8 @@ export function CollectionMap({ context }: View) {
     const node = host.current
     if (!node) return
     node.innerHTML = mapPanel(context, scope)
-    clean()
-    return () => {
-      node.replaceChildren()
-      clean()
-    }
+    clean(node)
+    return () => node.replaceChildren()
   }, [context, scope])
   return <div className="contents" ref={host} />
 }
