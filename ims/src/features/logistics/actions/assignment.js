@@ -40,8 +40,10 @@ function conflicts(blocked, canAssign) {
   </details>`
 }
 
-export function offerAssignment(r, c) {
-  const options = vehiclePlans(r, c)
+export function offerAssignment(r, c, reassign = false) {
+  if (!c.can('调度员')) return c.toast('请由调度员办理')
+  const options = vehiclePlans(r, c).filter((o) => !reassign || o.v.plate !== r.plate)
+  const label = reassign ? '改派' : '派车'
   const first = options.find((o) => !o.problems.length)
   const order = routePlan(r, c, first?.busy)
   const choose = (o) => {
@@ -49,26 +51,26 @@ export function offerAssignment(r, c) {
     const adoption = o === first ? '采纳推荐' : '调整车辆'
     const action = `${adoption} · ${o.v.plate} · ${o.v.driver}${o.busy.length ? ' · 与 ' + o.busy.map((b) => b.id).join('、') + ' 拼车' : ''}`
     c.form(
-      '确认派车 · ' + r.id,
+      '确认' + label + ' · ' + r.id,
       [
         {
           key: 'note',
-          label: action,
+          label: reassign ? '改派原因 · ' + action : action,
           type: 'textarea',
           required: true,
           hint: `${r.slot}　装载后 ${tons(+r.amount + +o.v.capacity - o.remain)} / ${tons(o.v.capacity)}`,
-          value: o === first ? '同类同向优先归并，按可用载重匹配' : '',
-          placeholder: '填写调整推荐方案的原因',
+          value: !reassign && o === first ? '同类同向优先归并，按可用载重匹配' : '',
+          placeholder: reassign ? '请填写改派原因' : '填写调整推荐方案的原因',
           maxlength: 150,
         },
       ],
       (v) =>
-        c.act('assign', 'batches', r.id, {
+        c.act(reassign ? 'reassign' : 'assign', 'batches', r.id, {
           plate: o.v.plate,
           driver: o.v.driver,
           note: `${action}；${trip.summary}；${v.note}`,
         }),
-      '确认派车',
+      '确认' + label,
     )
   }
   const eligible = options.filter((o) => !o.problems.length)
@@ -85,7 +87,7 @@ export function offerAssignment(r, c) {
       ? '暂无可用运力。请查看下列冲突，调整运力后重试。'
       : '暂无车辆档案'
   c.modal(
-    '车辆与配载 · ' + r.id,
+    (reassign ? '改派 · 原车 ' + r.plate + ' · ' : '车辆与配载 · ') + r.id,
     `<section class="lg-vehicle-choice">
       ${tripDetails}
       ${info(guidance)}

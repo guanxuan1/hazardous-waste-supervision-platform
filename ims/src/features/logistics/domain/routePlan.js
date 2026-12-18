@@ -8,15 +8,9 @@ export function sitePoint(b) {
   return pool[hash(b.company + b.site) % pool.length]
 }
 
-// The dashboard, route preview and assignment notes all use the last selected metric.
-export let mode = 'km'
 export const modes = { km: '里程最短', mins: '用时最短' }
 
-export function setRouteMode(metric) {
-  mode = metric
-}
-
-export function routePlan(r, c, partners, metric = mode) {
+export function routePlan(r, c, partners, metric = r.routeMetric === 'mins' ? 'mins' : 'km') {
   const dest = c.data.companies.find((o) => o.name === r.destination)
   const final = dest?.zone === '西部园区' ? 0 : dest?.zone === '北部园区' ? 15 : 17
   const sameCar =
