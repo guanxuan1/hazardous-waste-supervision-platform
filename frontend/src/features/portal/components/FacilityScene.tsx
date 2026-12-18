@@ -228,6 +228,7 @@ export function FacilityScene() {
   return (
     <main
       data-chapter={chapter}
+      data-inert-scroll
       id={chapter === home ? 'top' : chapter === about ? 'about' : 'modules'}
       className={'portal-gallery' + (rendered ? ' has-webgl' : '')}
       style={{ '--tint': current.color } as CSSProperties}
