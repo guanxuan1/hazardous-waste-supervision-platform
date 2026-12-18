@@ -9,14 +9,14 @@ function chart(series, key, label, unit, limit) {
   const coordinates = series.map((item, i) => [x(i), y(+item[key])])
   const path = 'M' + coordinates.map((p) => p.join(' ')).join(' L')
   const threshold = Number.isFinite(limit)
-    ? `<line x1="38" y1="${y(limit)}" x2="472" y2="${y(limit)}" stroke="#d68a34" stroke-width="1.6" stroke-dasharray="5 4"/>`
+    ? `<line x1="38" y1="${y(limit)}" x2="472" y2="${y(limit)}" stroke="var(--at-warn)" stroke-width="1.6" stroke-dasharray="5 4"/>`
     : ''
   return `<div class="readingPlot"><div class="bar"><h3>${label}</h3><small>${threshold ? '预警值 ' + limit + '%' : unit}</small></div>
- <svg viewBox="0 0 510 230" role="img" aria-label="${label}，最近 ${series.length} 次读数" style="--curve:${key === 'level' ? '#197042' : '#2b807c'}">
- ${[0, 1, 2, 3, 4].map((i) => `<text x="28" y="${y((i * upper) / 4) + 4}" text-anchor="end">${(i * upper) / 4}</text><line x1="38" y1="${y((i * upper) / 4)}" x2="472" y2="${y((i * upper) / 4)}" stroke="#dae6dc"/>`).join('')}
+ <svg viewBox="0 0 510 230" role="img" aria-label="${label}，最近 ${series.length} 次读数" data-reading="${key}">
+ ${[0, 1, 2, 3, 4].map((i) => `<text x="28" y="${y((i * upper) / 4) + 4}" text-anchor="end">${(i * upper) / 4}</text><line x1="38" y1="${y((i * upper) / 4)}" x2="472" y2="${y((i * upper) / 4)}" stroke="var(--at-line)"/>`).join('')}
  <path d="${path} L${x(series.length - 1)} 190 L${x(0)} 190 Z" fill="var(--curve)" opacity=".07"/>
  ${threshold}<path d="${path}" stroke="var(--curve)" stroke-linejoin="round" fill="none" stroke-width="2.6"/>
- ${series.map((s, i) => `<g><text x="${x(i)}" y="214" text-anchor="middle">${esc(s.time.slice(11, 16))}</text><circle cx="${x(i)}" cy="${y(s[key])}" r="4.5" stroke="white" stroke-width="2" fill="${s[key] >= limit ? '#cc5a20' : 'var(--curve)'}"><title>${esc(s.time)}　${fmt(s[key], 0)} ${unit}</title></circle></g>`).join('')}
+ ${series.map((s, i) => `<g><text x="${x(i)}" y="214" text-anchor="middle">${esc(s.time.slice(11, 16))}</text><circle cx="${x(i)}" cy="${y(s[key])}" r="4.5" stroke="var(--at-panel)" stroke-width="2" fill="${s[key] >= limit ? 'var(--at-warn)' : 'var(--curve)'}"><title>${esc(s.time)}　${fmt(s[key], 0)} ${unit}</title></circle></g>`).join('')}
  </svg></div>`
 }
 export function readings(rows, c, limit) {
@@ -26,7 +26,7 @@ export function readings(rows, c, limit) {
     ? r.samples.slice(-6)
     : [{ time: c.today + ' 00:00', water: r.water, level: r.level }]
   queueMicrotask(() => {
-    const el = document.querySelector('#monitorSite')
+    const el = document.querySelector('.fleet-shell[data-page="monitor"] #monitorSite')
     if (el)
       el.onchange = () => {
         focus = el.value

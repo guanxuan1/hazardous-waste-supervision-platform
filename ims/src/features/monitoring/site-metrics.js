@@ -29,10 +29,18 @@ export function liquidLevelRule(rules) {
 
 export function monitoringSummary(rows, { rule, limit }) {
   const over = rows.filter((r) => r.level >= limit)
-  return kpis([
-    ['产废点', rows.length, '个', 'MapPin'],
-    ['今日用水', fmt(sum(rows, 'water')), 'm³', 'Droplets'],
-    ['达到提醒值', over.length, '个', 'TriangleAlert'],
-    ['液位阈值', rule?.value ?? '未启用', rule ? '%' : '', 'Gauge'],
-  ])
+  return kpis(
+    [
+      ['产废点', rows.length, '个', 'MapPin'],
+      ['今日用水', fmt(sum(rows, 'water')), 'm³', 'Droplets'],
+      ['达到提醒值', over.length, '个', 'TriangleAlert'],
+      ['液位阈值', rule?.value ?? '未启用', rule ? '%' : '', 'Gauge'],
+    ],
+    [
+      'sites',
+      { match: (r) => r.water > 0 },
+      { match: (r) => r.level >= limit },
+      rule ? 'rules/' + rule.id : 'rules',
+    ],
+  )
 }
