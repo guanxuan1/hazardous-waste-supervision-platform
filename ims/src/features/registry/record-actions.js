@@ -9,15 +9,24 @@ export function canEdit(record, context) {
 export function editRecord(record, row, context) {
   if (!canEdit(record, context)) return
   const { data } = context
+  const fields = formFields(record, row, data, context.actorName)
+  if (context.role === '企业经办人') {
+    const company = fields.find((field) => field.key === 'company')
+    if (company) {
+      company.options = [context.actorCompany]
+      company.value = context.actorCompany
+    }
+  }
   const editor = form(
     (row.id ? '编辑' : '新增') + record.title,
-    formFields(record, row, data),
+    fields,
     async (values) => {
       record.beforeSave?.(values, data)
       await context.act('save', record.key, row.id || '', values)
     },
     '保存',
   )
+  record.onEdit?.(editor.elements, row, data)
   const { company, zone } = editor.elements
   if (company?.type !== 'select-one') return
   function updateCompany() {
@@ -25,8 +34,9 @@ export function editRecord(record, row, context) {
     if (selected?.zone) zone.value = selected.zone
     record.onCompanyChange?.(editor.elements, row, data)
   }
-  company.onchange = updateCompany
-  if (!row.id || record.onCompanyChange) updateCompany()
+  company.addEventListener('change', updateCompany)
+  if (!row.id) updateCompany()
+  else record.onCompanyChange?.(editor.elements, row, data)
 }
 
 export function showRecord(record, row, context) {
