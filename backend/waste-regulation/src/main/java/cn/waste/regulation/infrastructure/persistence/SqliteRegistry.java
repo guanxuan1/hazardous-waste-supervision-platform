@@ -120,7 +120,7 @@ public final class SqliteRegistry implements RegistryRepository {
 
     @Override
     public Registry read() {
-        return transaction(false, this::read);
+        return transaction(false, c -> DemoPlateAliases.snapshot(read(c)));
     }
 
     private Registry read(Connection c) throws SQLException {
@@ -148,11 +148,14 @@ public final class SqliteRegistry implements RegistryRepository {
     public Registry update(BiFunction<Registry, Map<String,Integer>, Change> action) {
         return transaction(true, c -> {
             Registry state = read(c);
+            var plates = new DemoPlateAliases(state);
+            plates.exposeKeys(state);
             var sequence = new LinkedHashMap<String,Integer>();
             try (var s = c.createStatement(); var rs = s.executeQuery("SELECT kind,last_id FROM sequence")) {
                 while (rs.next()) sequence.put(rs.getString("kind"), rs.getInt("last_id"));
             }
             Change change = action.apply(state, sequence);
+            plates.restoreKeys(change);
             save(c, change, state.version()+1);
             try (var next = c.prepareStatement("UPDATE sequence SET last_id=? WHERE kind=?")) {
                 for (var entry : sequence.entrySet()) {
@@ -165,7 +168,7 @@ public final class SqliteRegistry implements RegistryRepository {
             try (var s = c.createStatement()) {
                 s.executeUpdate("UPDATE meta SET version=version+1");
             }
-            return read(c);
+            return DemoPlateAliases.snapshot(read(c));
         });
     }
 
