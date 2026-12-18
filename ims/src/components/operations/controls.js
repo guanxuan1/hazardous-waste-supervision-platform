@@ -20,15 +20,23 @@ export const icon = (name, size = 18) =>
         '/>',
     )
     .join('')}</svg>`
-const callbacks = new Map()
+// HTML renderers create actions synchronously. After insertion only the live
+// elements own them; detached pages, dialogs and replaced rows can be collected.
+const callbacks = new WeakMap()
+const pending = new Map()
 let seq = 0
 export function event(fn) {
-  callbacks.set(++seq, fn)
+  // Also release markup created for export or an interrupted render.
+  if (!pending.size) queueMicrotask(() => pending.clear())
+  pending.set(++seq, fn)
   return `data-event="${seq}"`
 }
-export function clean() {
-  const live = new Set(Array.from(document.querySelectorAll('[data-event]'), (n) => +n.dataset.event))
-  for (const id of callbacks.keys()) if (!live.has(id)) callbacks.delete(id)
+export function clean(root) {
+  if (!pending.size) return
+  for (const element of root.querySelectorAll('[data-event]')) {
+    const fn = pending.get(+element.dataset.event)
+    if (fn) callbacks.set(element, fn)
+  }
 }
 export const btn = (label, fn, style = '') =>
   `<button type="button" class="btn ${style}" ${event(fn)}>${label}</button>`
@@ -58,8 +66,6 @@ export const pct = (b) =>
   delta(b) == null || !+b.handover ? '无法校验' : ((Math.abs(delta(b)) / +b.handover) * 100).toFixed(2) + '%'
 export const kv = (items) =>
   `<div class="kv">${items.map(([k, v]) => `<div><small>${esc(k)}</small><b>${esc(v == null || v === '' ? '—' : v)}</b></div>`).join('')}</div>`
-export const kpis = (items) =>
-  `<div class="kpis">${items.map(([k, n, u = '', ico = 'Activity', foot = '']) => `<div class="kpi"><div class="klabel">${icon(ico)}${esc(k)}</div><strong>${esc(n)}</strong> ${esc(u)}${foot ? '<small>' + esc(foot) + '</small>' : ''}</div>`).join('')}</div>`
 export function toast(msg) {
   const node = document.createElement('div')
   node.textContent = msg
@@ -69,7 +75,7 @@ export function toast(msg) {
 document.addEventListener('click', async (e) => {
   const button = e.target.closest('[data-event]')
   if (!button || button.dataset.busy) return
-  const fn = callbacks.get(+button.dataset.event)
+  const fn = callbacks.get(button)
   if (!fn) return
   button.dataset.busy = '1'
   try {

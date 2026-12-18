@@ -62,22 +62,11 @@ dialog:has(.modalBody > img) {
   margin-left: auto;
 }
 .tiles,
-.formFields,
-.rolelist {
+.formFields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
 }
 .tiles {
   grid-template-columns: repeat(auto-fit, minmax(min(350px, 100%), 1fr));
-}
-.rolelist .btn {
-  min-height: 58px;
-}
-.rolelist .btn small {
-  display: block;
-  font-weight: 400;
-}
-.rolelist .primary small {
-  color: #cee5d9;
 }
