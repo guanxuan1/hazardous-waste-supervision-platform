@@ -4,7 +4,7 @@ const targets = {
   已批准: ['booking', 'CalendarDays'],
   待派车: ['dispatch', 'Route'],
   已派车: ['handover', 'Truck'],
-  在途: ['tracking', 'Navigation'],
+  在途: ['dispatch/in-transit', 'Navigation'],
   已签收: ['disposal', 'PackageCheck'],
   已处置: ['receipts', 'BadgeCheck'],
 }

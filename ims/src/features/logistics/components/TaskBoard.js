@@ -7,7 +7,7 @@ import { tons } from './shared.js'
 const next = {
   待派车: 'dispatch',
   已派车: 'handover',
-  在途: 'tracking',
+  在途: 'dispatch/in-transit',
   已签收: 'disposal',
   已处置: 'receipts',
 }
