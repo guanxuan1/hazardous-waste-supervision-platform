@@ -4,11 +4,12 @@ import { batchScope, batchSummary, batchTable, manifestColumn, trackingLink } fr
 
 export default function ManifestsPage(context) {
   const scope = batchScope(context)
+  const head = batchSummary(scope.rows)
   const list = batchTable(context, scope, {
     title: context.titles.manifests,
     reference: manifestColumn,
     actions: (batch) =>
       canLinkManifest(context) ? ghost('关联', () => linkManifest(batch, context)) : trackingLink(batch),
   })
-  return `<div class="stack">${batchSummary(scope.rows)}${list}</div>`
+  return `<div class="stack lg-work">${head}${list}</div>`
 }
