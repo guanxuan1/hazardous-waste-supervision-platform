@@ -20,7 +20,7 @@ $ims = (Resolve-Path '..\ims\dist').Path
 java -jar .\waste-bootstrap\target\waste-bootstrap.jar --server.port=8791 "--waste.db=$db" "--waste.portal=$portal" "--waste.ims=$ims"
 ```
 
-上例将 [门户](http://127.0.0.1:8791/) 和 [监管工作台](http://127.0.0.1:8791/ims/#home) 挂到同一服务。两个静态目录参数可独立启用，均要求传入含 `index.html` 和 `assets/` 的构建产物绝对路径。历史入口 `/app.html` 由门户构建提供。API 不回退到前端 HTML。示例库在本地构建目录内，长期保存请将路径改到构建目录之外。
+上例将 [门户](http://127.0.0.1:8791/) 和 [监管工作台](http://127.0.0.1:8791/ims/#registry) 挂到同一服务。两个静态目录参数可独立启用，均要求传入含 `index.html` 和 `assets/` 的构建产物绝对路径。历史入口 `/app.html` 由门户构建提供。API 不回退到前端 HTML。示例库在本地构建目录内，长期保存请将路径改到构建目录之外。
 
 容器启动时可显式添加 `--waste.container=true --server.address=0.0.0.0`。只应把宿主端口发布到 `127.0.0.1`，将数据库放入独立可写卷，保留本地主机名与来源检查。该演示服务不适合开放公网。
 
@@ -44,13 +44,15 @@ java -jar .\waste-bootstrap\target\waste-bootstrap.jar --server.port=8791 "--was
 | 方法和路径 | 内容 |
 | --- | --- |
 | `GET /api/v1/health` | 返回服务名称与本地实例标识 |
-| `GET /api/v1/state` | 返回 `version`、`today` 和 `data` 各业务表数组 |
+| `GET /api/v1/state` | 返回 `version`、`today`、`current` 和权限范围内的 `data`。访客仅返回内置样本 |
+| `GET /api/v1/account` | 当前个人资料、可分配岗位和有权管理的员工 |
+| `POST /api/v1/account/{login,logout,update,employees}` | 登录、退出、修改凭据和新建员工，见[接口契约](../docs/backend/api-contracts.md) |
 | `POST /api/v1/action` | 提交一项操作，成功后返回最新完整状态 |
 | `GET /api/v1/file/{id}` | 核对 SHA-256 摘要后按附件形式返回二进制原件 |
 
 除附件下载成功外，响应均采用 `{"code":"0","message":"success","data":…}` 结构。业务拒绝使用非 2xx HTTP 状态和非零业务码，数据为空。常见情况为输入错误 400、账号或岗位受限 403、记录不存在 404、方法不匹配 405、版本冲突 409、上传过大 413 和格式不支持 415。
 
-以下请求示例仅适用于新建演练库的首个版本。实际提交前应先读取工作台状态并核对批次。
+以下请求示例适用于新建演练库的首个版本。需先登录审批岗位并携带会话。实际提交前应先读取工作台状态并核对批次。
 
 ```json
 {
@@ -67,11 +69,18 @@ java -jar .\waste-bootstrap\target\waste-bootstrap.jar --server.port=8791 "--was
 | 业务表 | 可提交动作 |
 | --- | --- |
 | 档案与管理类资源 | `save`、`delete`。新建时省略 id，已关联档案限制更名和删除 |
-| `batches` | `save`、`approve`、`reject`、`resubmit`、`book`、`assign`、`handover`、`receive`、`dispose`、`correct`、`link`、`upload` |
+| `batches` | `save`、`approve`、`reject`、`resubmit`、`book`、`assign`、`assignMany`、`setRoute`、`reassign`、`driverNode`、`handover`、`receive`、`dispose`、`correct`、`link`、`upload` |
 | `alerts` | `save`、`inspect`、`return`、`close` |
+| `dossiers` | 改造档案、周计划及废水单据，见[业务动作与字段](../docs/backend/api-contracts.md#单据与节点) |
 | `logs` | 自动记录操作，禁止手工覆盖 |
 
-请求账号用于选择虚构演示岗位。服务核对启用状态、岗位和动作。省略账号时按岗位选取首个启用账号。内置演示管理员 `demo00` 保障演示入口可用。所有岗位可查看演示快照和附件。正式使用前需接入可信登录、资源授权、文件扫描、数据保留和审计策略。当前未提供生产身份认证。
+操作身份由服务端根据会话和有效账号确定。客户端如携带账号或岗位，两者都须与登录身份相符。启用企业首次使用档案名称和认证联系电话。员工在企业个人中心创建。未改密的既有平台账号使用本机生成的临时口令，见[登录说明](../README.md)。服务端不向浏览器公开临时口令文件，外部身份认证与号码查验仍待接入。
+
+### 账号升级与回退
+
+- 启动前备份完整 SQLite 库。升级在一个写事务中新增 `auth_accounts` 和 `auth_audit`，按企业及原用户主键补齐缺失的身份映射。跨类型登录名必须唯一，冲突时回滚，先核对原档案再重试。业务记录、版本和计数器保持原值。
+- 密码更新和员工创建单独写账号审计，不改变业务版本。已改密码保存为带独立盐的 PBKDF2-HMAC-SHA256 摘要，账号停用或凭据变化会使旧会话失效。服务重启后需重新登录。
+- 回退前先停止服务并另存当前库及完整业务目录，使用升级前的配套程序和库副本启动隔离实例。新账户、密码变更和新增业务数据不在旧副本中，禁止用旧程序直接对升级库执行写入。
 
 ## 一致性与验证
 
