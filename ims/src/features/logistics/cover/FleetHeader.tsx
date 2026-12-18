@@ -3,6 +3,8 @@ import { Icon } from '../../../components/icons/Icon'
 import type { Panel } from '../../../layouts/ShellDialogs'
 import { menus } from '../../../router/navigation'
 import type { Operations } from '../../supervision/operations'
+import { Refresh } from '../../../layouts/components/ScopeControls'
+import { DispatchSwitch } from '../components/DispatchSession'
 import { chapters } from './sections'
 
 type Props = { context: Operations; open: (panel: Panel) => void; enter: () => void }
@@ -26,19 +28,23 @@ export function FleetHeader({ context, open, enter }: Props) {
           </svg>
           收运调度
         </a>
-        <nav aria-label="收运调度功能">
-          {chapters.map((item) => (
-            <a
-              key={item.id}
-              href={'#' + item.id}
-              aria-label={item.title}
-              aria-current={context.page === item.id ? 'page' : undefined}
-              onClick={() => visit(item.id)}
-            >
-              {item.short}
-            </a>
-          ))}
-        </nav>
+        {context.page === 'dispatch' ? (
+          <DispatchSwitch />
+        ) : (
+          <nav aria-label="收运调度功能">
+            {chapters.map((item) => (
+              <a
+                key={item.id}
+                href={'#' + item.id}
+                aria-label={item.title}
+                aria-current={context.page === item.id ? 'page' : undefined}
+                onClick={() => visit(item.id)}
+              >
+                {item.short}
+              </a>
+            ))}
+          </nav>
+        )}
         <div className="fleet-tools">
           <button type="button" aria-label="全局搜索" onClick={() => show('search')}>
             <Icon name="Search" size={19} />
@@ -98,6 +104,7 @@ export function FleetHeader({ context, open, enter }: Props) {
             <Icon name="UserRound" />
             {context.role}
           </button>
+          {context.page === 'dispatch' && <Refresh />}
           <button type="button" onClick={() => show('help')}>
             <Icon name="CircleHelp" />
             使用帮助
