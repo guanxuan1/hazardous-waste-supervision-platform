@@ -23,8 +23,10 @@ export function useDispatchSession() {
 
 export function DispatchSession({ context, children }: { context: Operations; children: ReactNode }) {
   const switchRef = useRef<HTMLDivElement>(null)
-  const [active, setActive] = useState<View>('detail')
-  const [checks, setChecks] = useState(new Set<string>())
+  const preview = context.pageId === 'optimize'
+  const pending = () => new Set(context.data.batches.filter((b) => b.status === '待派车').map((b) => b.id))
+  const [active, setActive] = useState<View>(preview ? 'plan' : 'detail')
+  const [checks, setChecks] = useState(() => (preview ? pending() : new Set<string>()))
   const selected = new Set(
     context.data.batches.filter((b) => b.status === '待派车' && checks.has(b.id)).map((b) => b.id),
   )
@@ -33,7 +35,8 @@ export function DispatchSession({ context, children }: { context: Operations; ch
   const [focus, setFocus] = useState(() => ({ route, id: initialTripId(context) }))
   if (focus.route !== route) {
     setFocus({ route, id: initialTripId(context) })
-    setActive('detail')
+    if (preview) setChecks(pending())
+    setActive(preview ? 'plan' : 'detail')
   }
   function switchTo(next: View, list = false) {
     setActive(next)
