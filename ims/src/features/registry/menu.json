@@ -3,7 +3,12 @@
   "title": "基础档案",
   "icon": "FolderOpen",
   "banner": "plant",
+  "landing": "registry",
   "pages": [
+    {
+      "id": "registry",
+      "title": "档案总览"
+    },
     {
       "id": "companies",
       "title": "企业档案"
@@ -35,6 +40,10 @@
     {
       "id": "contracts",
       "title": "合同与资质管理"
+    },
+    {
+      "id": "labs",
+      "title": "实验室改造档案"
     }
   ]
 }

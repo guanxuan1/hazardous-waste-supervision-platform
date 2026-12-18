@@ -4,6 +4,7 @@
 
 | 功能 | 本地预览 | 页面入口 |
 | --- | --- | --- |
+| 档案总览 | [#registry](http://127.0.0.1:8791/ims/#registry) | [RegistryPage.js](pages/RegistryPage.js) |
 | 企业档案 | [#companies](http://127.0.0.1:8791/ims/#companies) | [CompaniesPage.js](pages/CompaniesPage.js) |
 | 实验室与产废点档案 | [#sites](http://127.0.0.1:8791/ims/#sites) | [SitesPage.js](pages/SitesPage.js) |
 | 暂存设施档案 | [#storage](http://127.0.0.1:8791/ims/#storage) | [StoragePage.js](pages/StoragePage.js) |
@@ -12,3 +13,4 @@
 | 设备档案 | [#devices](http://127.0.0.1:8791/ims/#devices) | [DevicesPage.js](pages/DevicesPage.js) |
 | 废物分类与代码 | [#wastes](http://127.0.0.1:8791/ims/#wastes) | [WastesPage.js](pages/WastesPage.js) |
 | 合同与资质管理 | [#contracts](http://127.0.0.1:8791/ims/#contracts) | [ContractsPage.js](pages/ContractsPage.js) |
+| 实验室改造档案 | [#labs](http://127.0.0.1:8791/ims/#labs) | [LabsPage.js](pages/LabsPage.js) |
