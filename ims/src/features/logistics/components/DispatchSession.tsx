@@ -1,10 +1,11 @@
 import { initialTripId } from '../domain/tripState.js'
-import { createContext, useContext, useState, type ReactNode } from 'react'
+import { createContext, useContext, useRef, useState, type ReactNode, type RefObject } from 'react'
 import type { Operations } from '../../supervision/operations'
 
 const views = { plan: '批量调度', detail: '任务详情', vehicles: '车辆视图' } as const
 type View = keyof typeof views
 export interface DispatchControls {
+  switchRef: RefObject<HTMLDivElement | null>
   view: View
   focusId: string
   selected: Set<string>
@@ -21,6 +22,7 @@ export function useDispatchSession() {
 }
 
 export function DispatchSession({ context, children }: { context: Operations; children: ReactNode }) {
+  const switchRef = useRef<HTMLDivElement>(null)
   const [active, setActive] = useState<View>('detail')
   const [checks, setChecks] = useState(new Set<string>())
   const selected = new Set(
@@ -36,7 +38,8 @@ export function DispatchSession({ context, children }: { context: Operations; ch
   function switchTo(next: View, list = false) {
     setActive(next)
     requestAnimationFrame(() => {
-      const target = document.querySelector<HTMLElement>(list ? '.dispatch-list' : '.fleet-desk')
+      const desk = switchRef.current?.closest<HTMLElement>('.fleet-desk')
+      const target = list ? desk?.querySelector<HTMLElement>('.dispatch-list') : desk
       if (list && active === 'plan' && !selected.size) {
         const stage = target?.querySelector<HTMLSelectElement>('[data-filter="phase"]')
         if (stage) {
@@ -54,14 +57,16 @@ export function DispatchSession({ context, children }: { context: Operations; ch
     else next.add(id)
     setChecks(next)
     requestAnimationFrame(() => {
-      document
-        .querySelector<HTMLInputElement>('[data-pick="' + CSS.escape(id) + '"]')
+      switchRef.current
+        ?.closest('.fleet-desk')
+        ?.querySelector<HTMLInputElement>('[data-pick="' + CSS.escape(id) + '"]')
         ?.focus({ preventScroll: true })
     })
   }
   return (
     <Session.Provider
       value={{
+        switchRef,
         view: active,
         focusId: focus.id,
         selected,
@@ -76,9 +81,9 @@ export function DispatchSession({ context, children }: { context: Operations; ch
 }
 
 export function DispatchSwitch() {
-  const { view, switchTo, selected } = useDispatchSession()
+  const { view, switchTo, selected, switchRef } = useDispatchSession()
   return (
-    <div className="dispatch-switch" role="group" aria-label="工作台视图">
+    <div ref={switchRef} className="dispatch-switch" role="group" aria-label="工作台视图">
       {Object.entries(views).map(([key, label]) => (
         <button key={key} type="button" aria-pressed={view === key} onClick={() => switchTo(key as View)}>
           {label}

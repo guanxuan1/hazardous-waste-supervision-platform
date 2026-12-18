@@ -2,7 +2,6 @@ import { esc, event, icon } from '../../../components/operations/ui.js'
 import { points } from '../domain/roadNetwork.js'
 import { modes, sitePoint, tripPercent } from '../domain/routePlan.js'
 import { tiny, tons } from './shared.js'
-import { setupMap } from './routePlayback.js'
 
 function difference(metric, plans) {
   const { km, mins } = plans
@@ -40,20 +39,19 @@ export function mapPanel(r, trip, c, options) {
   const same = canChoose && plans.km.nodes.join() === plans.mins.nodes.join()
   const route = same ? '两种策略路线相同' : modes[metric]
   const p = tripPercent(r)
-  queueMicrotask(() => setupMap(r.id, mode, trip.mins))
   const way = trip.nodes.map((index) => points[index])
   const control = (ic, txt, factor) =>
     `<button type="button" data-zoom="${factor}" aria-label="${txt}" title="${txt}">${icon(ic, 17)}</button>`
-  return `<section class="panel lg-map" aria-label="路线${mode}">
+  return `<section class="panel lg-map" aria-label="路线${mode}" data-trip="${esc(r.id)}" data-mode="${esc(mode)}" data-minutes="${trip.mins}">
     ${canChoose ? strategies(options, same) : ''}
     <div class="lg-mapframe"><div class="lg-canvas"><div class="lg-plane">
       <svg aria-hidden="true" viewBox="0 82 780 265.2" preserveAspectRatio="none" width="100%" height="100%">
-      <polyline points="${way.join(' ')}" fill="none" stroke="#fff" stroke-width="9" stroke-linejoin="round"/>
-      <polyline class="lg-road" points="${way.join(' ')}" fill="none" stroke="#244eb6" stroke-width="5.5" stroke-linejoin="round"/>
-      <polyline points="${way.join(' ')}" fill="none" stroke="#dceaff" stroke-width="2" stroke-dasharray="6 28"/>
-      <polyline class="lg-trail" points="${way.join(' ')}" pathLength="100" stroke-dasharray="${p} 100" fill="none" stroke="#172847" stroke-width="5.5" stroke-linejoin="round"/>
-      <circle cx="${way[0][0]}" cy="${way[0][1]}" r="8" fill="#143c29" stroke="#fff" stroke-width="2.7"/>
-      <rect x="${way.at(-1)[0] - 7}" y="${way.at(-1)[1] - 7}" width="14" height="14" rx="3" fill="#d87432" stroke="#fff" stroke-width="2.4"/>
+      <polyline points="${way.join(' ')}" fill="none" stroke="var(--at-bg)" stroke-width="9" stroke-linejoin="round"/>
+      <polyline class="lg-road" points="${way.join(' ')}" fill="none" stroke="var(--at-blue)" stroke-width="5.5" stroke-linejoin="round"/>
+      <polyline points="${way.join(' ')}" fill="none" stroke="var(--at-panel)" stroke-width="2" stroke-dasharray="6 28"/>
+      <polyline class="lg-trail" points="${way.join(' ')}" pathLength="100" stroke-dasharray="${p} 100" fill="none" stroke="var(--at-accent)" stroke-width="5.5" stroke-linejoin="round"/>
+      <circle cx="${way[0][0]}" cy="${way[0][1]}" r="8" fill="var(--at-accent)" stroke="var(--at-bg)" stroke-width="2.7"/>
+      <rect x="${way.at(-1)[0] - 7}" y="${way.at(-1)[1] - 7}" width="14" height="14" rx="3" fill="var(--at-warn)" stroke="var(--at-bg)" stroke-width="2.4"/>
       </svg>
       ${trip.stops
         .map((stop, i) => {

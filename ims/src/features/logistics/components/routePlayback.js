@@ -4,10 +4,8 @@ import { icon } from '../../../components/operations/ui.js'
 // Seeking a previous position changes only the map, never the live telemetry or business state.
 const started = new Map()
 
-export function setupMap(batchId, mode, minutes) {
-  const root = document.querySelector('.lg-map')
-  if (!root || root.dataset.ready) return
-  root.dataset.ready = 'true'
+export function setupMap(root) {
+  const { trip: batchId, mode, minutes } = root.dataset
   const canvas = root.querySelector('.lg-canvas')
   const plane = canvas.querySelector('.lg-plane')
   const line = plane.querySelector('.lg-road')
@@ -24,6 +22,7 @@ export function setupMap(batchId, mode, minutes) {
   let position = seed
   let latest = seed
   let following = live
+  let visibility
 
   const centerTruck = () => {
     canvas.scrollLeft = truck.offsetLeft - canvas.clientWidth / 2
@@ -59,11 +58,10 @@ export function setupMap(batchId, mode, minutes) {
   if (live) {
     const scene = root.closest('.lg-work')
     const targets = '.lg-focus, [data-batch="' + CSS.escape(batchId) + '"]'
-    if (!started.has(batchId)) started.set(batchId, performance.now())
-    const t0 = started.get(batchId)
     const refresh = () => {
       if (!root.isConnected) return
-      const elapsed = performance.now() - t0
+      if (!started.has(batchId)) started.set(batchId, performance.now())
+      const elapsed = performance.now() - started.get(batchId)
       latest = Math.min(100, seed + elapsed / (Math.max(1, minutes) * 600))
       const progress = Math.floor(latest)
       const left = Math.ceil((minutes * (100 - latest)) / 100)
@@ -86,7 +84,15 @@ export function setupMap(batchId, mode, minutes) {
       centerTruck()
     }
     button.onclick = () => (following ? pause() : follow())
-    refresh()
+    // The route and task list display the same progress. Catch up when either returns to view.
+    if (typeof IntersectionObserver === 'undefined') refresh()
+    else {
+      visibility = new IntersectionObserver(([entry]) => {
+        clearTimeout(timer)
+        if (entry.isIntersecting) refresh()
+      })
+      visibility.observe(scene)
+    }
     follow()
   } else {
     button.onclick = () => {
@@ -107,13 +113,7 @@ export function setupMap(batchId, mode, minutes) {
     centerTruck()
   }
 
-  const viewport = new ResizeObserver(() => {
-    if (!root.isConnected) {
-      viewport.disconnect()
-      clearTimeout(timer)
-      cancelAnimationFrame(frame)
-    } else centerTruck()
-  })
+  const viewport = new ResizeObserver(centerTruck)
   viewport.observe(canvas)
   let zoom = 1
   for (const control of root.querySelectorAll('[data-zoom]')) {
@@ -125,5 +125,11 @@ export function setupMap(batchId, mode, minutes) {
       plane.style.height = zoom * 100 + '%'
       centerTruck()
     }
+  }
+  return () => {
+    viewport.disconnect()
+    visibility?.disconnect()
+    clearTimeout(timer)
+    cancelAnimationFrame(frame)
   }
 }
