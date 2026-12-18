@@ -9,15 +9,15 @@ function select(pages: typeof initial, target: RouteInfo) {
 
 // The reading position is below the sticky header. Only inspect the section boundaries,
 // never the individual cards or table rows, even for long data sets.
-function sectionAt(nodes: HTMLElement[], line: number) {
+function sectionIndex(tops: number[], line: number) {
   let lo = 0
-  let hi = nodes.length
+  let hi = tops.length
   while (lo + 1 < hi) {
     const i = (lo + hi) >> 1
-    if (nodes[i].offsetTop <= line) lo = i
+    if (tops[i] <= line) lo = i
     else hi = i
   }
-  return nodes[lo]
+  return lo
 }
 
 function align(section: HTMLElement, route: RouteInfo) {
@@ -45,11 +45,20 @@ export function usePageFlow(request: RouteInfo) {
     let frame = 0
     const oldRestore = history.scrollRestoration
     history.scrollRestoration = 'manual'
+    // Measure the section boundaries once per layout change. Reading offsetTop for every
+    // section on each scroll frame forces a style and layout pass on the whole page.
+    let tops: number[] = []
+    let stale = true
+    function measure() {
+      tops = nodes.map((node) => node.offsetTop)
+      stale = false
+    }
 
     function jump() {
       current = section
       setActive(request.page)
       align(section, request)
+      measure()
       start = current.offsetTop
       offset = scrollY - start
     }
@@ -57,18 +66,20 @@ export function usePageFlow(request: RouteInfo) {
 
     function track() {
       frame = 0
+      if (stale) measure()
       // A different account, sidebar width or report range can resize all preceding
       // sections at once. Keep this section at its previous position below the header.
-      const top = current.offsetTop
-      const line = Math.min(210, (innerHeight - container.offsetTop) * 0.3)
-      if (top !== start) {
-        start = top
-        const max = Math.max(0, current.offsetHeight - line - 1)
+      const held = tops[pageOrder.indexOf(current.dataset.page!)]
+      if (held !== start) {
+        start = held
+        const max = Math.max(0, current.offsetHeight - Math.min(210, (innerHeight - container.offsetTop) * 0.3) - 1)
         window.scrollTo({ top: start + Math.min(offset, max), behavior: 'instant' })
       }
       if (container.inert || document.querySelector('dialog[open]')) return
-      const visible = sectionAt(nodes, scrollY + line)
-      start = visible.offsetTop
+      const line = Math.min(210, (innerHeight - container.offsetTop) * 0.3)
+      const index = sectionIndex(tops, scrollY + line)
+      const visible = nodes[index]
+      start = tops[index]
       offset = scrollY - start
       if (visible === current) return
       current = visible
@@ -93,12 +104,17 @@ export function usePageFlow(request: RouteInfo) {
       align(current, pages[current.dataset.page!])
     }
     const observer = new ResizeObserver(() => {
+      stale = true
       cancelAnimationFrame(frame)
       track()
     })
     nodes.forEach((node) => observer.observe(node))
+    function resized() {
+      stale = true
+      schedule()
+    }
     window.addEventListener('scroll', schedule, { passive: true })
-    window.addEventListener('resize', schedule)
+    window.addEventListener('resize', resized)
     window.addEventListener('hashchange', revisit)
     document.addEventListener('click', repeat)
     return () => {
@@ -106,7 +122,7 @@ export function usePageFlow(request: RouteInfo) {
       cancelAnimationFrame(frame)
       history.scrollRestoration = oldRestore
       window.removeEventListener('scroll', schedule)
-      window.removeEventListener('resize', schedule)
+      window.removeEventListener('resize', resized)
       window.removeEventListener('hashchange', revisit)
       document.removeEventListener('click', repeat)
     }
