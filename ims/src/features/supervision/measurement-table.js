@@ -1,3 +1,4 @@
+import { measurementCards } from './check-cards.js'
 import { delta, esc, fmt, kpis, table, tag } from '../../components/operations/ui.js'
 import { ghost } from '../shared/record-controls.js'
 import { raise } from './alert-actions.js'
@@ -16,15 +17,34 @@ function checkActions(r, c) {
 
 export function measurementTable(c, { title, rows, intro, columns }) {
   const checked = rows.filter((r) => delta(r) != null)
-  return `<div class="stack">${kpis([
-    ['参与分析', rows.length, '批'],
-    ['已完成签收', checked.length, '批'],
-    ['计量偏差', checked.filter((r) => delta(r) !== 0).length, '批'],
-  ])}<div class="hint">${esc(intro)}</div>${table({
+  return `<div class="stack lg-work">${kpis(
+    [
+      ['参与分析', rows.length, '批', 'Layers'],
+      ['待核对', rows.length - checked.length, '批', 'Scale'],
+      ['已完成签收', checked.length, '批', 'PackageCheck'],
+      ['计量偏差', checked.filter((r) => delta(r) !== 0).length, '批'],
+    ],
+    [
+      {},
+      { match: (r) => delta(r) == null },
+      { match: (r) => delta(r) != null },
+      { match: (r) => delta(r) != null && delta(r) !== 0 },
+    ],
+  )}<div class="hint">${esc(intro)}</div>${table({
     title,
     rows,
+    visual: measurementCards(c, (r) => checkActions(r, c)),
     filters: [
-      ['flag', '全部结果'],
+      [
+        'flag',
+        '全部结果',
+        c.pageId === 'gap'
+          ? {
+              initial: '交接签收偏差',
+              values: Array.from(new Set(['交接签收偏差', ...rows.map((r) => r.flag)])),
+            }
+          : undefined,
+      ],
       ['zone', '全部辖区'],
     ],
     columns: [
