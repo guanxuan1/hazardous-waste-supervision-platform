@@ -28,6 +28,8 @@ public final class BatchWorkflow {
         Map.entry("resubmit", new Step(Set.of("已退回"), "待审批", "重新申报", "企业经办人")),
         Map.entry("book", new Step(Set.of("已批准"), "待派车", "收运预约", "企业经办人", "调度员")),
         Map.entry("assign", new Step(Set.of("待派车"), "已派车", "派车", "调度员")),
+        Map.entry("reassign", new Step(Set.of("已派车"), "已派车", "改派", "调度员")),
+        Map.entry("setRoute", new Step(Set.of("待派车", "已派车"), null, "选择路线", "调度员")),
         Map.entry("handover", new Step(Set.of("已派车"), "在途", "现场交接", "驾驶员")),
         Map.entry("receive", new Step(Set.of("在途"), "已签收", "末端签收", "处置员")),
         Map.entry("dispose", new Step(Set.of("已签收"), "已处置", "完成处置", "处置员")),
@@ -49,6 +51,10 @@ public final class BatchWorkflow {
             c.event(created, "产废申报", withNote(declaration(c, created), c.note));
             return;
         }
+        if ("assignMany".equals(c.action)) {
+            DispatchPlan.apply(c);
+            return;
+        }
         Step step = STEPS.get(c.action);
         require(row != null && step != null, "不支持该操作");
         step.check(c, row);
@@ -60,7 +66,14 @@ public final class BatchWorkflow {
             }
             case "resubmit" -> declaration(c, row);
             case "book" -> book(c, row);
-            case "assign" -> assign(c, row);
+            case "assign" -> assign(c, row, c.fields);
+            case "setRoute" -> DispatchPlan.select(row, c.fields.get("metric"));
+            case "reassign" -> {
+                String previous = text(row.get("plate"));
+                mandatory(c.note, "改派原因");
+                require(!previous.equals(text(c.fields.get("plate"))), "请选择其他车辆");
+                yield previous + " → " + assign(c, row, c.fields);
+            }
             case "handover" -> handover(c, row);
             case "receive", "correct" -> receive(c, row);
             case "dispose" -> dispose(c, row);
@@ -123,9 +136,9 @@ public final class BatchWorkflow {
         return slot + " · " + destination;
     }
 
-    private static String assign(Change c, Map<String, Object> batch) {
-        String plate = mandatory(c.fields.get("plate"), "车牌号");
-        String driver = mandatory(c.fields.get("driver"), "驾驶员");
+    static String assign(Change c, Map<String, Object> batch, Map<?, ?> fields) {
+        String plate = mandatory(fields.get("plate"), "车牌号");
+        String driver = mandatory(fields.get("driver"), "驾驶员");
         vehicle(c, batch, plate, decimal(batch.get("amount")), driver);
         batch.put("plate", plate);
         batch.put("driver", driver);
@@ -166,7 +179,7 @@ public final class BatchWorkflow {
             if (!inTransit && !"已派车".equals(other.get("status"))) {
                 continue;
             }
-            require(!inTransit || !"assign".equals(c.action), "车辆在途，暂不可新增任务", 409);
+            require(!inTransit || "handover".equals(c.action), "车辆在途，暂不可新增任务", 409);
             require(Objects.equals(batch.get("code"), other.get("code"))
                     && Objects.equals(batch.get("destination"), other.get("destination"))
                     && Objects.equals(batch.get("slot"), other.get("slot")),
