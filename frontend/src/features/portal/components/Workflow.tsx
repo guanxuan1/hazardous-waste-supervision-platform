@@ -1,17 +1,49 @@
-import { useWorkflow } from '../hooks/useWorkflow'
-import { WorkflowGallery } from './WorkflowGallery'
-import { WorkflowTabs } from './WorkflowTabs'
+import type { RefObject } from 'react'
+import { Icon } from '../../../components/Icon'
+import { ImsLink } from '../../../components/layout/ImsLink'
+import { numberLabel, stages } from '../content/catalog'
 import './workflow.css'
 
-export function Workflow() {
-  const { flow, stage, compact, tracking, index, select } = useWorkflow()
-
+export function Workflow({ ref }: { ref: RefObject<HTMLDialogElement | null> }) {
   return (
-    <section id="flow" className={tracking ? 'tracking' : ''} ref={flow} aria-labelledby="flow-heading">
-      <div className="flow-stage" ref={stage}>
-        <WorkflowTabs index={index} select={select} compact={compact} />
-        <WorkflowGallery index={index} select={select} />
+    <dialog
+      id="flow"
+      ref={ref}
+      aria-labelledby="flow-heading"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) ref.current?.close()
+      }}
+      onClose={() => {
+        if (location.hash === '#flow')
+          history.replaceState(history.state, '', location.pathname + location.search)
+      }}
+    >
+      <div>
+        <header>
+          <h2 id="flow-heading">业务流程</h2>
+          <button type="button" aria-label="关闭" onClick={() => ref.current?.close()}>
+            <Icon name="close" />
+          </button>
+        </header>
+        {stages.map((stage, i) => (
+          <ImsLink to={stage.route} key={stage.route}>
+            <span>{numberLabel(i)}</span>
+            <div>
+              <strong>{stage.title}</strong>
+              <p>{stage.detail}</p>
+            </div>
+            <Icon name="launch" />
+          </ImsLink>
+        ))}
+        <nav>
+          <ImsLink to="trace">
+            源头溯源查询 <Icon name="launch" />
+          </ImsLink>
+          <ImsLink to="dispatch">
+            收运任务工作台 <Icon name="launch" />
+          </ImsLink>
+        </nav>
       </div>
-    </section>
+    </dialog>
   )
 }
