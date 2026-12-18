@@ -1,4 +1,4 @@
-import { recordTable } from '../../registry/record-table.js'
+import { platformTable } from '../platform-table.js'
 
 const logs = {
   key: 'logs',
@@ -14,7 +14,7 @@ const logs = {
 }
 
 export default function LogsPage(context) {
-  return recordTable(context, logs, {
+  return platformTable(context, logs, {
     filters: [['role', '全部岗位']],
   })
 }

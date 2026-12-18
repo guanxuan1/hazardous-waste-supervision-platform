@@ -1,5 +1,5 @@
 import { companyField } from '../../registry/record-fields.js'
-import { recordTable } from '../../registry/record-table.js'
+import { platformTable } from '../platform-table.js'
 
 const messages = {
   key: 'messages',
@@ -18,5 +18,5 @@ const messages = {
 }
 
 export default function MessagesPage(context) {
-  return recordTable(context, messages)
+  return platformTable(context, messages)
 }
