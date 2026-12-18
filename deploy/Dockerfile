@@ -11,6 +11,8 @@ WORKDIR /build/ims
 COPY ims/package.json ims/package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm,sharing=locked npm ci --no-audit --no-fund
 COPY ims/ ./
+COPY frontend/src/components/ /build/frontend/src/components/
+RUN ln -s /build/ims/node_modules /build/frontend/node_modules
 RUN npm run build && test -s dist/index.html && test -d dist/assets
 
 FROM eclipse-temurin:21-jdk-noble AS api
@@ -29,6 +31,7 @@ RUN if ! command -v curl; then apt-get update && apt-get install -y --no-install
 COPY --from=portal /build/frontend/dist/ ./frontend/dist/
 COPY --from=ims /build/ims/dist/ ./ims/dist/
 COPY --from=api /build/backend/waste-bootstrap/target/waste-bootstrap.jar ./waste-bootstrap.jar
+ENV WASTE_INITIAL_DIR=/var/lib/waste/private
 USER 10001:10001
 EXPOSE 8791
 ENTRYPOINT ["java","-jar","/opt/waste/waste-bootstrap.jar",\

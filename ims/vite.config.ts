@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
@@ -8,7 +9,36 @@ const proxy = {
 }
 export default defineConfig({
   base: '/ims/',
+  resolve: { dedupe: ['react', 'react-dom'] },
   plugins: [react(), tailwindcss()],
-  server: { host: '127.0.0.1', port: 5176, strictPort: true, proxy },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          framework: [
+            'react',
+            'react-dom',
+            'react-router-dom',
+            '@radix-ui/react-collapsible',
+            'zustand',
+            'axios',
+          ],
+          charts: ['recharts'],
+        },
+      },
+    },
+  },
+  server: {
+    fs: {
+      allow: [
+        fileURLToPath(new URL('.', import.meta.url)),
+        fileURLToPath(new URL('../frontend/src/components', import.meta.url)),
+      ],
+    },
+    host: '127.0.0.1',
+    port: 5176,
+    strictPort: true,
+    proxy,
+  },
   preview: { host: '127.0.0.1', port: 4176, strictPort: true, proxy },
 })
