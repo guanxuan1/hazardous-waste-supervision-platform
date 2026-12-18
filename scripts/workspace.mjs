@@ -139,7 +139,7 @@ async function start(dev) {
         origin(dev ? portal : preview) +
         '/    工作台 ' +
         origin(dev ? portal : preview) +
-        '/ims/#home',
+        '/ims/#registry',
     )
 }
 try {
