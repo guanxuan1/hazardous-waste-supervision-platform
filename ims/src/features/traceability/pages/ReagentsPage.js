@@ -1,4 +1,4 @@
-import { companyField } from '../../registry/record-fields.js'
+import { companyField, suggested } from '../../registry/record-fields.js'
 import { recordTable } from '../../registry/record-table.js'
 
 const reagents = {
@@ -7,7 +7,7 @@ const reagents = {
   editors: ['企业经办人'],
   statuses: ['正常', '停用'],
   fields: [
-    { key: 'name', label: '试剂名称' },
+    suggested('name', '试剂名称', ({ reagents }) => reagents.map((r) => r.name)),
     companyField('产废企业', '产废企业'),
     { key: 'site', label: '产废点', type: 'select', options: ({ sites }) => sites.map((site) => site.name) },
     { key: 'usage', label: '消耗量(kg)', type: 'number', min: 0 },

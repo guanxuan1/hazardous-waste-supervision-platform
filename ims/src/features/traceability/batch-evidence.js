@@ -1,7 +1,7 @@
 import { csv, delta, esc, fmt, form, icon, pct } from '../../components/operations/ui.js'
 import { field, note } from '../shared/record-controls.js'
 
-export function addEvidence(b, c) {
+export function addEvidence(b, c, collection = 'batches') {
   const f = form(
     '添加原始凭证',
     [
@@ -21,7 +21,7 @@ export function addEvidence(b, c) {
         reader.onerror = () => reject(Error('读取失败'))
         reader.readAsDataURL(file)
       })
-      await c.act('upload', 'batches', b.id, { name: file.name, note: v.note, dataURL })
+      await c.act('upload', collection, b.id, { name: file.name, note: v.note, dataURL })
     },
     '上传凭证',
   )
@@ -39,6 +39,8 @@ export function quantities(b) {
         `<div class="${v == null ? 'pending' : ''}"><small>${k}</small><strong>${v == null ? '待登记' : fmt(v) + ' 吨'}</strong></div>`,
     )
     .join('')}</div>
+ <small>包装件数 · ${esc(b.packages ?? '未登记')}　预计体积 · ${b.volume == null ? '未登记' : fmt(b.volume) + ' m³'}</small>
+ <small>交接来源 · ${esc(b.handoverSource || '未登记')}　签收来源 · ${esc(b.receiveSource || '未登记')}</small>
  ${delta(b) == null ? '<small>交接或签收记录不全，暂无法校验。</small>' : `<p class="hint ${delta(b) !== 0 ? 'warning' : ''}">${icon('Scale')}交接量 − 签收量 = ${fmt(delta(b))} 吨　绝对偏差率 ${pct(b)}</p>`}`
 }
 

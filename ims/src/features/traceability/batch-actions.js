@@ -1,5 +1,5 @@
 import { btn, form } from '../../components/operations/ui.js'
-import { field, note } from '../shared/record-controls.js'
+import { field, note, reviewer } from '../shared/record-controls.js'
 
 export function declare(c, original, siteId) {
   const sites = c.data.sites.filter(
@@ -38,7 +38,7 @@ export function declare(c, original, siteId) {
 function approve(b, c, ok) {
   form(
     (ok ? '审批通过' : '退回申报') + '　' + b.id,
-    [note('审批意见', ok ? '已核对企业、产废点与申报资料。' : '')],
+    [reviewer(c, '审批人'), note('审批意见', ok ? '已核对企业、产废点与申报资料。' : '')],
     (v) => c.act(ok ? 'approve' : 'reject', 'batches', b.id, v),
     ok ? '确认通过' : '确认退回',
   )
@@ -53,7 +53,15 @@ export function linkManifest(b, c) {
     '关联电子联单',
     [
       field('manifest', '外部联单编号', 'text', b.manifest, {
-        hint: '仅登记已办理的联单号，不会向外部系统提交。',
+        hint: '登记外部编号、状态及重量，仅在本机核对。',
+      }),
+      field('manifestStatus', '外部办理状态', 'select', b.manifestStatus || '已登记', {
+        options: ['已登记', '办理中', '已确认', '已退回', '已办结'],
+      }),
+      field('manifestWeight', '联单重量（吨）', 'number', b.manifestWeight ?? '', {
+        required: false,
+        min: 0.001,
+        step: 0.001,
       }),
       note('登记依据'),
     ],
