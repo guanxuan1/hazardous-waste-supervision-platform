@@ -1,0 +1,79 @@
+package cn.waste.regulation.interfaces.controller;
+
+import cn.waste.contracts.api.Result;
+import cn.waste.regulation.application.AccountService;
+import cn.waste.regulation.application.AccountSessions;
+import cn.waste.regulation.domain.model.Actor;
+import cn.waste.regulation.interfaces.dto.AccountView;
+import java.util.List;
+import org.springframework.http.*;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/v1/account")
+public class AccountController {
+    static final String COOKIE = "WASTE_SESSION";
+    public record Credentials(String account, String password) {}
+    public record Update(String currentPassword, String account, String password) {}
+    public record Employee(String account, String name, String phone, String role, String password) {}
+    public record Profile(AccountView user, List<AccountView> employees, List<String> roles) {}
+
+    private final AccountService accounts;
+    private final AccountSessions sessions;
+
+    public AccountController(AccountService accounts, AccountSessions sessions) {
+        this.accounts = accounts;
+        this.sessions = sessions;
+    }
+
+    private Result<Profile> profile(Actor actor) {
+        var owner = actor != null && "company".equals(actor.type());
+        List<AccountView> staff = owner && !actor.initial()
+                ? accounts.employees(actor).stream().map(AccountView::from).toList() : List.of();
+        return Result.success(new Profile(AccountView.from(actor), staff, owner ? accounts.roles(actor) : List.of()));
+    }
+
+    private ResponseEntity<Result<Profile>> replace(String previous, Actor actor) {
+        var body = profile(actor);
+        if (actor == null) sessions.logout(previous);
+        String token = actor == null ? "" : sessions.issue(previous, actor);
+        var cookie = ResponseCookie.from(COOKIE, token).path("/api/v1").httpOnly(true)
+                .sameSite("Strict").maxAge(actor == null ? 0 : -1).build();
+        return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE, cookie.toString()).body(body);
+    }
+
+    @GetMapping
+    public Result<Profile> get(@CookieValue(value=COOKIE, required=false) String token) {
+        return profile(sessions.find(token));
+    }
+
+    @PostMapping(value="/login", consumes=MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Result<Profile>> login(@CookieValue(value=COOKIE, required=false) String token,
+                                                 @RequestBody Credentials request) {
+        Actor actor = sessions.attempt(request.account(), () -> accounts.login(request.account(), request.password()));
+        return replace(token, actor);
+    }
+
+    @PostMapping(value="/logout", consumes=MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Result<Profile>> logout(@CookieValue(value=COOKIE, required=false) String token) {
+        return replace(token, null);
+    }
+
+    @PostMapping(value="/update", consumes=MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Result<Profile>> update(@CookieValue(value=COOKIE, required=false) String token,
+                                                  @RequestBody Update request) {
+        Actor actor = sessions.require(token);
+        Actor changed = sessions.attempt(actor.account(), () ->
+                accounts.update(actor, request.currentPassword(), request.account(), request.password()));
+        if ("platform".equals(changed.type()) && actor.initial()) sessions.refreshPlatformLogins();
+        return replace(token, changed);
+    }
+
+    @PostMapping(value="/employees", consumes=MediaType.APPLICATION_JSON_VALUE)
+    public Result<Profile> employee(@CookieValue(value=COOKIE, required=false) String token,
+                                    @RequestBody Employee request) {
+        Actor actor = sessions.require(token);
+        accounts.addEmployee(actor, request.account(), request.name(), request.phone(), request.role(), request.password());
+        return profile(actor);
+    }
+}

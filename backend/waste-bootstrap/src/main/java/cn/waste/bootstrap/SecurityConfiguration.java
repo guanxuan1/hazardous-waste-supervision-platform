@@ -21,7 +21,9 @@ import tools.jackson.databind.ObjectMapper;
 @Configuration(proxyBeanMethods = false)
 class SecurityConfiguration {
     private static final String ACTION = "/api/v1/action";
-    private static final String[] QUERIES = {"/api/v1/state", "/api/v1/health", "/api/v1/file/*"};
+    private static final String[] COMMANDS = {ACTION, "/api/v1/account/login", "/api/v1/account/logout",
+            "/api/v1/account/update", "/api/v1/account/employees"};
+    private static final String[] QUERIES = {"/api/v1/state", "/api/v1/health", "/api/v1/file/*", "/api/v1/account"};
     private static final Pattern HOST = Pattern.compile("(?i)(?:127\\.0\\.0\\.1|localhost)(?::\\d{1,5})?");
     private static final Pattern ORIGIN = Pattern.compile("(?i)https?://" + HOST.pattern());
 
@@ -31,7 +33,7 @@ class SecurityConfiguration {
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                 .requestMatchers(HttpMethod.GET, QUERIES).permitAll()
                 .requestMatchers(HttpMethod.HEAD, QUERIES).permitAll()
-                .requestMatchers(HttpMethod.POST, ACTION).permitAll()
+                .requestMatchers(HttpMethod.POST, COMMANDS).permitAll()
                 .requestMatchers(HttpMethod.GET, PreviewController.ROUTES).permitAll()
                 .requestMatchers(HttpMethod.HEAD, PreviewController.ROUTES).permitAll()
                 .anyRequest().denyAll())
@@ -47,8 +49,9 @@ class SecurityConfiguration {
 
     private static void deny(HttpServletRequest req, HttpServletResponse res, ObjectMapper json) throws IOException {
         String path = req.getServletPath();
-        if (path.equals(ACTION) || path.equals(QUERIES[0]) || path.equals(QUERIES[1]) || path.startsWith("/api/v1/file/")) {
-            res.setHeader("Allow", path.equals(ACTION) ? "POST" : "GET, HEAD");
+        boolean write = java.util.Arrays.asList(COMMANDS).contains(path);
+        if (write || java.util.Arrays.asList(QUERIES).contains(path) || path.startsWith("/api/v1/file/")) {
+            res.setHeader("Allow", write ? "POST" : "GET, HEAD");
             error(res, json, 405, "METHOD_NOT_ALLOWED", "请求方法不正确");
         } else {
             error(res, json, 403, "ACCESS_DENIED", "未开放此路径");
@@ -62,7 +65,7 @@ class SecurityConfiguration {
         json.writeValue(res.getOutputStream(), Result.failure(code, message));
     }
 
-    /** No ambient credentials. Vite and same-origin preview may use different loopback ports. */
+    /** Cookie-backed operations only accept JSON and same-origin browser requests. */
     private static final class LocalGuard extends OncePerRequestFilter {
         private final ObjectMapper json;
         LocalGuard(ObjectMapper json) { this.json = json; }
@@ -73,13 +76,19 @@ class SecurityConfiguration {
             String origin = req.getHeader("Origin");
             String host = req.getHeader("Host");
             if (host == null || !HOST.matcher(host).matches() ||
-                    (origin != null && !ORIGIN.matcher(origin).matches())) {
+                    (origin != null && (!ORIGIN.matcher(origin).matches() || !origin.equalsIgnoreCase("http://" + host)))) {
                 error(res, json, 403, "ACCESS_DENIED", "仅支持本机预览");
                 return;
             }
-            if ("POST".equals(req.getMethod()) && ACTION.equals(req.getServletPath())) {
+            if (req.getServletPath().startsWith("/api/v1/")) res.setHeader("Cache-Control", "no-store");
+            if ("POST".equals(req.getMethod())) {
+                String site = req.getHeader("Sec-Fetch-Site");
+                if (site != null && !"same-origin".equals(site)) {
+                    error(res, json, 403, "ACCESS_DENIED", "仅允许同源操作");
+                    return;
+                }
                 long size = req.getContentLengthLong();
-                if (size <= 0 || size > 1500000) {
+                if (size <= 0 || size > (ACTION.equals(req.getServletPath()) ? 1500000 : 8192)) {
                     error(res, json, 413, "PAYLOAD_TOO_LARGE", "请求长度不符合要求");
                     return;
                 }

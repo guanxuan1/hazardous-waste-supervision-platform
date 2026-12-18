@@ -18,6 +18,8 @@ final class HttpErrors {
     @ExceptionHandler(RuleViolation.class)
     ResponseEntity<Result<Void>> business(RuleViolation ex) {
         String code = switch (ex.status()) {
+            case 401 -> "UNAUTHENTICATED";
+            case 429 -> "RATE_LIMITED";
             case 403 -> "ACCESS_DENIED";
             case 404 -> "NOT_FOUND";
             case 409 -> "CONFLICT";
