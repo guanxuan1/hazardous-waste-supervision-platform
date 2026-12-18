@@ -1,4 +1,5 @@
 import { recordTable } from '../record-table.js'
+import { suggested } from '../record-fields.js'
 
 const wastes = {
   key: 'wastes',
@@ -8,8 +9,8 @@ const wastes = {
   fields: [
     { key: 'name', label: '废物名称' },
     { key: 'code', label: '废物代码' },
-    { key: 'category', label: '废物类别' },
-    { key: 'package', label: '包装方式' },
+    suggested('category', '废物类别', ({ wastes }) => wastes.map((r) => r.category)),
+    suggested('package', '包装方式', ({ wastes }) => wastes.map((r) => r.package)),
   ],
 }
 
