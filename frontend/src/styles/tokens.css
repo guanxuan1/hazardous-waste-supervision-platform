@@ -1,15 +1,15 @@
 /* Shared portal colors, spacing and typography. */
 :root {
-  --ink: #0d271d;
-  --dark: #102b21;
-  --accent: #d4fc7d;
-  --cream: #f5f6ed;
+  --ink: var(--at-bg);
+  --dark: var(--at-bg);
+  --accent: var(--at-accent);
+  --cream: var(--at-ink);
   --side: clamp(22px, 5.7vw, 124px);
   --head: clamp(82px, 7.4vw, 117px);
   --ease: cubic-bezier(0.2, 0.72, 0.2, 1);
   --wipe: cubic-bezier(0.72, 0.04, 0.19, 1);
   font-family: 'Segoe UI', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
-  color: var(--ink);
+  color: var(--at-ink);
   background: var(--dark);
   scroll-padding-top: 68px;
   scroll-behavior: smooth;

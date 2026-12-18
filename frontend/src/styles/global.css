@@ -1,6 +1,7 @@
 @layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/utilities.css' layer(utilities) source('../');
+@import '../components/active-theme.css';
 @import './tokens.css';
 
 @theme inline {
@@ -38,7 +39,7 @@ button {
 a:focus-visible,
 button:focus-visible,
 [tabindex]:focus-visible {
-  outline: 3px solid #6caefa;
+  outline: 3px solid var(--at-accent);
   outline-offset: 5px;
 }
 a,
