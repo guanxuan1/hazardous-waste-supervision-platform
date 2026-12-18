@@ -1,8 +1,19 @@
 .field {
+  min-width: 0;
   font-size: 14px;
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+.field input[readonly] {
+  color: var(--ink);
+  background: var(--paper);
+  opacity: 1;
+  cursor: default;
+}
+.field select {
+  min-width: 0;
+  text-overflow: ellipsis;
 }
 .field.wide {
   grid-column: 1/-1;

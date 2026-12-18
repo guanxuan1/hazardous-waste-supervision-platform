@@ -9,6 +9,20 @@ export const field = (key, label, type = 'text', value = '', more = {}) => ({
   ...more,
 })
 export const note = (text = '办理依据', v = '') => field('note', text, 'textarea', v)
+// Identity is supplied by the session, never posted as a user-selectable approval field.
+export const reviewer = (c, label = '审核人') => ({
+  key: 'reviewer',
+  label,
+  value: c.actorName,
+  displayOnly: true,
+})
+
+export const driverNames = (data) =>
+  data.people.filter((r) => r.role === '驾驶员' && r.status === '正常').map((r) => r.name)
+
+export const inspectorNames = (data) =>
+  data.users.filter((r) => r.role === '核查员' && r.status === '启用').map((r) => r.name)
+
 export const ghost = (txt, fn) => btn(txt, fn, 'ghost')
 
 export const listHistory = (events) =>
