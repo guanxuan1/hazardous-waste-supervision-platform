@@ -5,7 +5,10 @@
 | 方法和路径 | 调用场景 | 成功结果 |
 | --- | --- | --- |
 | GET `/api/v1/health` | 启动检查 | data 包含应用名和本机实例标识 |
-| GET `/api/v1/state` | 读取工作区、刷新 | data 包含 version、today、current、data。current 为当前账号或 null，内层 data 为按范围过滤的 19 类集合 |
+| GET `/api/v1/state` | 读取工作区、刷新 | data 包含 version、today、current、data、forecast。current 为当前账号或 null，内层 data 为按范围过滤的 19 类集合 |
+| GET `/api/v1/models/forecast` | 周预测 | 与同一版本工作区的 forecast 一致，含可见点位、参考样本及回测 |
+| GET `/api/v1/models/dispatch?ids=…` | 批量派车、沙盘 | 候选、排除原因和两种策略的配载结果 |
+| GET `/api/v1/trace?ref=…` | 反查批次 | 12 个节点、核对结果、工单和可见的决定记录。参见[模型接口](lab-api.md) |
 | POST `/api/v1/action` | 保存、删除、审批或办理环节 | 新的授权范围内工作区快照。失败时原事务回滚 |
 | GET `/api/v1/file/{id}` | 读取凭证 | 成功返回二进制及下载文件名，失败返回 JSON |
 
@@ -70,6 +73,8 @@
 | action | id 和 fields | 校验与结果 |
 | --- | --- | --- |
 | `setRoute` | 批次编号，`metric` 为 `km` 或 `mins` | 待派车或已派车可操作。写入本批次 `routeMetric` 并记录选择，不推进流程 |
+| `adoptPlan` | 空 id，ids 批次编号数组和 metric | 调度员按批次版本在事务内重算并采纳完整方案，保存计划与派车快照 |
+| `collect` | 批次 id、kind、source、recordId、at 和相应证据 | 追加试剂、监测、计量、定位、账实或确认记录，按来源与源编号去重 |
 | `assignMany` | 空 id，`assignments` 为对象数组，每项有 `id`、`plate`、`driver` 和 `metric` | 仅接收非空、不重复的待派车清单。逐条核对资质、在途冲突、同车策略和累计载重，写入派车事件与日志，整体成功只增加一个版本 |
 | `reassign` | 已派车批次编号，`plate`、`driver` 和 `note` | 原车与新车必须不同。重新校验车辆和驾驶员，记录改派原因与原、新车牌 |
 

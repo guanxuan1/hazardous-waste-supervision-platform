@@ -2,6 +2,12 @@
 
 本仓库包含公众门户、七模块监管工作台与 Spring Boot 服务。当前是可在本机运行的业务演示环境，使用虚构企业和样本，不接收真实凭证或个人信息。
 
+## 实验室危废算法试点
+
+[模型说明、样例与回测](docs/lab-models.md) · [算法接口](docs/backend/lab-api.md) · [隔离验证](scripts/verify-lab.mjs)
+
+从已构建的本地副本运行 `Start-preview.cmd -Port 18793 -Database .\data\lab-demo.sqlite3 -Landing forecast`。进入需求预测后可查看点位测算明细或测算全部待派预约。
+
 ## 团队开发
 
 从[模块分工和 64 个页面入口](CONTRIBUTING.md)定位代码。每个模块独立维护菜单、页面和索引。已有页面的改动通常只需进入对应的 `pages/` 目录。参阅[三份方案功能核对与演示路径](prd/建设方案功能对照.md)。
