@@ -3,7 +3,12 @@
   "title": "运营分析",
   "icon": "ChartNoAxesCombined",
   "banner": "river",
+  "landing": "analysis",
   "pages": [
+    {
+      "id": "analysis",
+      "title": "运营总览"
+    },
     {
       "id": "cockpit",
       "title": "综合驾驶舱"
@@ -27,6 +32,10 @@
     {
       "id": "summary",
       "title": "综合统计报表"
+    },
+    {
+      "id": "balance",
+      "title": "废水平衡分析"
     }
   ]
 }
