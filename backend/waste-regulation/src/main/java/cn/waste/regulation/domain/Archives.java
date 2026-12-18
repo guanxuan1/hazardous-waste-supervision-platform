@@ -1,5 +1,6 @@
 package cn.waste.regulation.domain;
 
+import cn.waste.regulation.domain.model.LoginAccount;
 import java.util.*;
 import static cn.waste.regulation.domain.Values.*;
 
@@ -9,7 +10,7 @@ final class Archives {
     private static final Map<String,Resource> TYPES = Map.ofEntries(
         Map.entry("companies", new Resource("type contact phone address", "正常", "审批员")),
         Map.entry("sites", new Resource("company storage code capacity level water", "正常", "企业经办人", "审批员")),
-        Map.entry("vehicles", new Resource("plate driver capacity codes expiry", "在线", "调度员")),
+        Map.entry("vehicles", new Resource("plate driver capacity codes expiry volume availableFrom availableTo tracker team licence", "在线", "调度员")),
         Map.entry("people", new Resource("company role phone expiry", "正常", "审批员")),
         Map.entry("devices", new Resource("company site type reading unit calibration note", "在线", "运维员")),
         Map.entry("wastes", new Resource("code category package", "启用", "审批员")),
@@ -50,6 +51,11 @@ final class Archives {
         for (String key : (resource.fields() + " name status date zone").split(" ")) {
             if (c.fields.containsKey(key)) data.put(key, text(c.fields.get(key)));
             else data.putIfAbsent(key, "");
+        }
+        // A masked value from the read model may only preserve this record's existing number.
+        if (AccessPolicy.MASK.equals(data.get("phone"))) {
+            require(!text(old.get("phone")).isEmpty(), "请填写联系电话");
+            data.put("phone", old.get("phone"));
         }
         if (c.key.equals("vehicles") && text(data.get("name")).isEmpty()) data.put("name", data.get("plate"));
         mandatory(data.get("name"), "名称");
@@ -98,12 +104,21 @@ final class Archives {
 
     private static void validate(Change c, Map<String,Object> old, Map<String,Object> v) {
         switch (c.key) {
+            case "companies" -> require(!LoginAccount.digits(text(v.get("phone"))).isEmpty(),
+                    "请填写有效的企业认证联系电话，号码应有 7 至 16 位数字");
             case "vehicles" -> {
                 var capacity = mass(v.get("capacity"), "核载量");
                 v.put("capacity", capacity);
+                String volume = text(v.get("volume"));
+                if (!volume.isEmpty()) v.put("volume",mass(volume,"车辆容积").stripTrailingZeros().toPlainString());
+                String from=text(v.get("availableFrom")), to=text(v.get("availableTo"));
+                String time="([01][0-9]|2[0-3]):[0-5][0-9]";
+                require((from.isEmpty() && to.isEmpty()) || (from.matches(time) && to.matches(time) && from.compareTo(to)<0),
+                        "可用时段请同时填写起止时间，结束时间须晚于开始时间");
                 if (!old.isEmpty() && c.rows("batches").stream().anyMatch(b -> old.get("plate").equals(b.get("plate"))
                         && Set.of("已派车", "在途").contains(b.get("status")))) {
-                    require(List.of("driver","codes","expiry").stream().allMatch(k -> Objects.equals(old.get(k), v.get(k)))
+                    require(List.of("driver","codes","expiry","volume","availableFrom","availableTo").stream()
+                            .allMatch(k -> text(old.get(k)).equals(text(v.get(k))))
                             && capacity.compareTo(decimal(old.get("capacity"))) == 0,
                             "车辆有未完成任务，暂不能更改运输条件", 409);
                 }
@@ -124,6 +139,12 @@ final class Archives {
                 }
                 require(ROLES.contains(v.get("role")) && Set.of("启用","停用").contains(v.get("status")), "请选择有效岗位和账号状态");
                 require(!text(v.get("account")).equalsIgnoreCase("system"), "系统保留账号不可使用");
+                String type = LoginAccount.companyType(text(v.get("role")));
+                if (!type.isEmpty() && "启用".equals(v.get("status"))) {
+                    require(c.rows("companies").stream().anyMatch(org -> type.equals(org.get("type"))
+                            && "正常".equals(org.get("status")) && org.get("name").equals(v.get("company"))),
+                            "请为该岗位选择正常的" + type);
+                }
             }
             case "reagents" -> {
                 v.put("usage", quantity(v.get("usage"), "消耗量", 0, 100000000));

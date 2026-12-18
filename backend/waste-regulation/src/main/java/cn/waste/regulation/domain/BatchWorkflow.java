@@ -55,6 +55,10 @@ public final class BatchWorkflow {
             DispatchPlan.apply(c);
             return;
         }
+        if ("driverNode".equals(c.action)) {
+            FieldWork.driver(c, row);
+            return;
+        }
         Step step = STEPS.get(c.action);
         require(row != null && step != null, "不支持该操作");
         step.check(c, row);
@@ -81,6 +85,13 @@ public final class BatchWorkflow {
             case "upload" -> c.upload(row);
             default -> throw new IllegalStateException("未配置批次处理逻辑");
         };
+        if (Set.of("handover","receive","correct").contains(c.action)) {
+            String source = text(c.fields.get("weightSource"));
+            if (source.isEmpty()) source="未登记";
+            require(Set.of("过磅单","联单","未登记").contains(source),"请选择计量来源");
+            row.put("handover".equals(c.action)?"handoverSource":"receiveSource",source);
+            detail+=" · 来源 "+source;
+        }
         if (step.to() != null) {
             row.put("status", step.to());
         }
@@ -117,6 +128,10 @@ public final class BatchWorkflow {
         c.unique("manifest", manifest);
         String storage = text(inputs.get("storage"));
         // Only copy validated business fields. Client-supplied status, evidence and events are never trusted.
+        if (!manifest.equals(text(batch.get("manifest")))) {
+            batch.remove("manifestStatus");
+            batch.remove("manifestWeight");
+        }
         batch.putAll(map("company", company, "zone", org.get("zone"), "site", name,
             "storage", storage.isEmpty() ? site.get("storage") : storage, "code", code,
             "waste", waste.get("name"), "name", waste.get("name"), "amount", amount, "manifest", manifest));
@@ -131,6 +146,12 @@ public final class BatchWorkflow {
         if (DATE_PREFIX.matcher(slot).find()) {
             require(validDate(slot.substring(0, 10)).compareTo(TODAY) >= 0, "预约日期不能早于样本日");
         }
+        if(!text(c.fields.get("packages")).isEmpty()) {
+            var n=quantity(c.fields.get("packages"),"包装件数",1,1000000);
+            require(n.stripTrailingZeros().scale()<=0,"包装件数须为整数");
+            batch.put("packages",n.intValueExact());
+        }
+        if(!text(c.fields.get("volume")).isEmpty()) batch.put("volume",mass(c.fields.get("volume"),"预计体积"));
         batch.put("slot", slot);
         batch.put("destination", destination);
         return slot + " · " + destination;
@@ -142,6 +163,7 @@ public final class BatchWorkflow {
         vehicle(c, batch, plate, decimal(batch.get("amount")), driver);
         batch.put("plate", plate);
         batch.put("driver", driver);
+        batch.remove("driverNode");
         return plate + " · " + driver;
     }
 
@@ -170,6 +192,13 @@ public final class BatchWorkflow {
                         "驾驶员资质失效");
             });
         // An assigned batch reserves its declared weight until its own handover has been recorded.
+        String start=text(vehicle.get("availableFrom")), end=text(vehicle.get("availableTo"));
+        if(!start.isEmpty()) {
+            var times=Pattern.compile("([0-9]{2}:[0-9]{2}).([0-9]{2}:[0-9]{2})").matcher(slot);
+            require(times.find() && times.group(1).compareTo(start)>=0 && times.group(2).compareTo(end)<=0
+                    && times.group(2).compareTo(times.group(1))>0,"预约时段超出车辆可用时段");
+        }
+        BigDecimal volume=decimal(batch.getOrDefault("volume",0));
         BigDecimal load = amount;
         for (var other : c.rows("batches")) {
             if (Objects.equals(other.get("id"), batch.get("id")) || !plate.equals(other.get("plate"))) {
@@ -184,9 +213,14 @@ public final class BatchWorkflow {
                     && Objects.equals(batch.get("destination"), other.get("destination"))
                     && Objects.equals(batch.get("slot"), other.get("slot")),
                     "同一车次的废物代码、去向和预约时段须一致", 409);
+            volume=volume.add(decimal(other.getOrDefault("volume",0)));
             load = load.add(decimal(other.get("handover") == null ? other.get("amount") : other.get("handover")));
         }
         require(load.compareTo(decimal(vehicle.get("capacity"))) <= 0, "总装载量超过车辆核载");
+        if(volume.signum()>0) {
+            require(!text(vehicle.get("volume")).isEmpty(),"请补充车辆容积");
+            require(volume.compareTo(decimal(vehicle.get("volume")))<=0,"总体积超过车辆容积");
+        }
     }
 
     private static String receive(Change c, Map<String, Object> batch) {
@@ -237,8 +271,17 @@ public final class BatchWorkflow {
         String manifest = mandatory(c.fields.get("manifest"), "联单号");
         c.unique("manifest", manifest);
         String previous = text(batch.get("manifest"));
-        require(!previous.equals(manifest), "已关联该联单号");
+        String status=text(c.fields.get("manifestStatus"));
+        if(status.isEmpty()) status="已登记";
+        require(Set.of("已登记","办理中","已确认","已退回","已办结").contains(status),"请选择外部联单状态");
+        String weight=text(c.fields.get("manifestWeight"));
+        BigDecimal value=weight.isEmpty()?null:mass(weight,"联单重量");
+        require(!previous.equals(manifest) || !status.equals(batch.get("manifestStatus"))
+                || !text(value).equals(text(batch.get("manifestWeight"))),"联单信息未变化");
         batch.put("manifest", manifest);
-        return previous.isEmpty() ? manifest : previous + " → " + manifest;
+        batch.put("manifestStatus",status);
+        batch.put("manifestWeight",value);
+        return (previous.isEmpty()||previous.equals(manifest)?manifest:previous+" → "+manifest)
+                +" · "+status+(value==null?"":" · "+measure(value)+" 吨");
     }
 }
