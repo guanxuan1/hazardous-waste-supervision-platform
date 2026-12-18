@@ -13,6 +13,8 @@ export function operations(state: Snapshot, actor: Account, route: RouteInfo, re
     ...state,
     ...route,
     role,
+    actorName: actor.name,
+    actorCompany: actor.company,
     titles,
     refresh,
     can: (...roles: string[]) => role === '演示管理员' || roles.includes(role),

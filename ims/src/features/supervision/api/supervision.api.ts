@@ -1,3 +1,4 @@
+import { isAccountUser, type AccountUser } from '../../../../../frontend/src/components/account/api'
 import { http } from '../../../api/http/client'
 
 export const collections = [
@@ -19,6 +20,7 @@ export const collections = [
   'rules',
   'users',
   'logs',
+  'dossiers',
 ] as const
 export type Collection = (typeof collections)[number]
 export interface Row {
@@ -28,7 +30,8 @@ export interface Row {
   date: string
   status: string
 }
-export interface Account extends Row {
+export type Account = AccountUser | (Omit<AccountUser, 'type'> & { type: 'visitor' })
+interface UserRow extends Row {
   account: string
   role: string
 }
@@ -59,13 +62,14 @@ export interface Alert extends Row {
 export type Dataset = {
   [K in Exclude<Collection, 'users' | 'alerts' | 'companies' | 'sites' | 'batches'>]: Row[]
 } & {
-  users: Account[]
+  users: UserRow[]
   companies: Company[]
   sites: Site[]
   batches: Batch[]
   alerts: Alert[]
 }
 export interface Snapshot {
+  current: AccountUser | null
   version: number
   today: string
   data: Dataset
@@ -113,6 +117,7 @@ function matchesRow(key: Collection, item: unknown): boolean {
 export function isSnapshot(input: unknown): input is Snapshot {
   if (
     !record(input) ||
+    (input.current !== null && !isAccountUser(input.current)) ||
     !Number.isSafeInteger(input.version) ||
     typeof input.today !== 'string' ||
     !/^\d{4}-\d{2}-\d{2}$/.test(input.today)

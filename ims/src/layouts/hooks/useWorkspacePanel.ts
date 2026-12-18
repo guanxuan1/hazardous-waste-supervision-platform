@@ -1,22 +1,38 @@
 import { useState, useLayoutEffect } from 'react'
+import { identityChanged } from '../../../../frontend/src/components/account/api'
 import { close } from '../../components/operations/ui.js'
-import { titles, type RouteInfo } from '../../router/navigation'
+import { type RouteInfo } from '../../router/navigation'
 import type { Panel } from '../ShellDialogs'
 
 export function useWorkspacePanel(route: RouteInfo) {
-  const { page } = route
+  const [drawer, setDrawer] = useState(false)
   const [panel, open] = useState<Panel | null>(null)
   useLayoutEffect(() => {
-    document.title = titles[page] + ' · 危废监管平台'
+    if (!drawer) return
+    const screen = matchMedia('(max-width: 960px)')
+    const dismiss = () => setDrawer(false)
+    document.body.classList.add('drawerOpen')
+    screen.addEventListener('change', dismiss)
+    const target =
+      document.querySelector<HTMLElement>('#rail [aria-current]') ??
+      document.querySelector<HTMLElement>('#rail .ib')
+    target?.focus({ preventScroll: true })
+    target?.scrollIntoView({ block: 'nearest' })
+    return () => {
+      document.body.classList.remove('drawerOpen')
+      screen.removeEventListener('change', dismiss)
+      document.getElementById('drawer-trigger')?.focus({ preventScroll: true })
+    }
+  }, [drawer])
+  useLayoutEffect(() => {
     const dismiss = () => {
       close()
       open(null)
-      document.body.classList.remove('drawerOpen')
+      setDrawer(false)
     }
     dismiss()
-    if (route.feature !== 'logistics') window.scrollTo(0, 0)
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') document.body.classList.remove('drawerOpen')
+      if (e.key === 'Escape' && !document.querySelector('dialog[open]')) setDrawer(false)
       if (
         e.key === '/' &&
         !document.querySelector('dialog[open]') &&
@@ -29,12 +45,17 @@ export function useWorkspacePanel(route: RouteInfo) {
     const onLink = (e: MouseEvent) => {
       if (e.target instanceof Element && e.target.closest('a[href^="#"]')) dismiss()
     }
+    const identity = (e: StorageEvent) => {
+      if (e.key === identityChanged) dismiss()
+    }
+    window.addEventListener('storage', identity)
     document.addEventListener('keydown', onKey)
     document.addEventListener('click', onLink)
     return () => {
+      window.removeEventListener('storage', identity)
       document.removeEventListener('keydown', onKey)
       document.removeEventListener('click', onLink)
     }
   }, [route])
-  return { panel, open }
+  return { panel, open, drawer, setDrawer }
 }
