@@ -51,6 +51,7 @@ public final class Change {
     }
 
     public Collection<Mutation> mutations() { return changes.values(); }
+    Registry snapshot() { return registry; }
     public Evidence evidence() { return evidence; }
 
     void allow(String... roles) {

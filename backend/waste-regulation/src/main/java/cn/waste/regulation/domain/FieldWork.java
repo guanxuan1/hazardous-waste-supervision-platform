@@ -1,6 +1,5 @@
 package cn.waste.regulation.domain;
 
-import java.time.LocalDate;
 import java.util.*;
 import static cn.waste.regulation.domain.Values.*;
 import static cn.waste.regulation.domain.Dossiers.*;
@@ -24,16 +23,12 @@ final class FieldWork {
         String decision = input(c,"decision","采纳决定");
         require(Set.of("采纳","调整","不采纳").contains(decision),"请选择采纳决定");
         if (!"采纳".equals(decision)) mandatory(c.note,"处理理由");
-        copy(c,r,"basis","计算依据","recommendation","建议频次","sampleIds","样本说明");
+        LabForecast.snapshot(c.snapshot(), site, r);
         if (!decision.equals("不采纳")) {
             String rhythm = decision.equals("采纳") ? text(r.get("recommendation")) : input(c,"rhythm","调整后频次");
             require(!"待核对".equals(rhythm),"缺少依据，请调整后制定计划");
             r.put("rhythm", rhythm);
         }
-        if(!text(c.fields.get("week")).isEmpty()) r.put("week",quantity(c.fields.get("week"),"预测量",0,100000000));
-        r.put("pending",quantity(c.fields.get("pending"),"待安排量",0,100000000));
-        r.put("project",projects.isEmpty()?"未建档":projects.getFirst().get("id"));
-        r.put("period",LocalDate.parse(TODAY).plusDays(1).toString());
         r.put("decision",decision);
         r.put("status",decision.equals("不采纳")?decision:"已排计划");
     }
