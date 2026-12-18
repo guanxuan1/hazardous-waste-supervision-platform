@@ -1,0 +1,38 @@
+@font-face {
+  font-family: NB;
+  src: url('/assets/active/NB-400.woff2') format('woff2');
+  unicode-range: U+0020-0060, U+007B-007E;
+  font-display: swap;
+  font-weight: 400;
+}
+@font-face {
+  font-family: NB;
+  src: url('/assets/active/NB-700.woff2') format('woff2');
+  unicode-range: U+0020-0060, U+007B-007E;
+  font-display: swap;
+  font-weight: 700;
+}
+:root {
+  color-scheme: dark;
+  --at-bg: #060c0f;
+  --at-panel: #101e24;
+  --at-raised: #1b3039;
+  --at-line: #30454f;
+  --at-ink: #f1fdff;
+  --at-muted: #aac0cb;
+  --at-accent: #88fff5;
+  --at-blue: #95cfff;
+  --at-violet: #b8adff;
+  --at-warn: #ffc183;
+  --at-danger: #ff928e;
+  --at-mono: NB, 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  --at-ease: cubic-bezier(0.17, 0.4, 0.02, 0.99);
+}
+::selection {
+  background: #88fff5;
+  color: #062525;
+}
+:focus-visible {
+  outline: 2px solid var(--at-accent);
+  outline-offset: 4px;
+}
