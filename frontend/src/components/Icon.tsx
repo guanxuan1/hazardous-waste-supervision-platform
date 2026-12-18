@@ -1,7 +1,13 @@
 const paths = {
   arr: <path d="M4 12h16m-7-7 7 7-7 7" />,
   launch: <path d="M5 19 19 5M6 5h13v13" />,
-  layer: <path d="M2 8 12 3 22 8 12 13 2 8Zm0 4 10 5 10-5M2 16l10 5 10-5" />,
+  account: (
+    <>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4.5 21a7.5 7.5 0 0 1 15 0" />
+    </>
+  ),
+  close: <path d="M6 6l12 12M6 18 18 6" />,
   search: (
     <>
       <circle cx="10.4" cy="10.3" r="6.9" />
