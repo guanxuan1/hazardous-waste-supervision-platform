@@ -1,10 +1,28 @@
 import { $, clean, esc, btn, icon } from './controls.js'
+import { takeMetric } from './metrics.js'
 import { csv } from './download.js'
-const views = new Map()
-let index = 0
-export function resetTables(clear = false) {
-  index = 0
-  if (clear) views.clear()
+
+// Each mounted page owns its table state. DOM ids are unique even when a page
+// is re-rendered before the previous table's setup microtask runs.
+let sequence = 0
+let frame
+export function renderWithTables(views, render) {
+  const previous = frame
+  frame = { views, index: 0 }
+  try {
+    return render()
+  } finally {
+    frame = previous
+  }
+}
+function tableState(title, filters, metric) {
+  const slot = frame ? frame.index++ : 0
+  const saved = frame?.views.get(slot)
+  if (saved?.title === title) return saved
+  const cache = { title, p: 1, q: '', filter: {} }
+  if (!metric) for (const [key, , spec] of filters) if (spec?.initial) cache.filter[key] = spec.initial
+  frame?.views.set(slot, cache)
+  return cache
 }
 export function table({
   rows,
@@ -16,17 +34,15 @@ export function table({
   size = 10,
   visual,
 }) {
-  const id = 'list-' + ++index
-  const cache = views.get(id) ?? { p: 1, q: '', filter: {} }
-  if (!views.has(id)) {
-    for (const [key, , spec] of filters) if (spec?.initial) cache.filter[key] = spec.initial
-  }
+  const id = 'list-' + ++sequence
+  const metric = takeMetric(rows)
+  if (metric) rows = metric.rows
+  const cache = tableState(title, filters, metric)
   // A newly focused record is promoted to the start of its result set.
   if (visual?.focus && cache.focus !== visual.focus) {
     cache.p = 1
     cache.focus = visual.focus
   }
-  views.set(id, cache)
   // Both presentations read the same filtered records and export the same columns.
   const pageSize = () => (cache.graphic && visual ? (visual.size ?? size) : size)
   if (visual && cache.graphic === undefined) {
@@ -45,6 +61,9 @@ export function table({
     : ''
   const options = filters
     .map(([k, h, spec]) => {
+      const locked = metric?.filter?.[k]
+      if (locked)
+        return `<select aria-label="${esc(h)}" data-filter="${k}" disabled><option selected>${esc(locked)}</option></select>`
       const vals = spec?.values ?? [...new Set(rows.map((r) => r[k]).filter(Boolean))]
       if (!vals.some((v) => String(v) === cache.filter[k])) delete cache.filter[k]
       return `<select aria-label="${esc(h)}" data-filter="${k}"><option value="">${esc(h)}</option>${vals.map((v) => `<option ${String(v) === cache.filter[k] ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>`
@@ -84,9 +103,8 @@ export function table({
             n,
             () => {
               cache.p = n
-              update()
-              if (cache.graphic) {
-                const section = $('#' + id)
+              const section = update()
+              if (cache.graphic && section) {
                 if (section.getBoundingClientRect().top < 0) section.scrollIntoView({ block: 'start' })
                 $('button[aria-current="page"]', section)?.focus({ preventScroll: true })
               }
@@ -97,12 +115,14 @@ export function table({
       .join('')}</div></div>`
   }
   function update() {
-    const node = $('#' + id + ' .results')
-    if (node) {
-      node.innerHTML = contents()
-      $('.pager .primary', node)?.setAttribute('aria-current', 'page')
-    }
-    clean()
+    const section = document.getElementById(id)
+    if (!section) return
+    const node = $('.results', section)
+    node.innerHTML = contents()
+    section.toggleAttribute('data-graphic', !!(cache.graphic && visual && node.querySelector('.lg-visual')))
+    $('.pager .primary', node)?.setAttribute('aria-current', 'page')
+    clean(node)
+    return section
   }
   function download() {
     const cleanText = (s) => {
@@ -115,10 +135,9 @@ export function table({
       use.map(([t]) => t),
       ...filtered().map((r) => use.map(([, k]) => (typeof k === 'function' ? cleanText(k(r)) : r[k]))),
     ])
-    clean()
   }
   queueMicrotask(() => {
-    const node = $('#' + id)
+    const node = document.getElementById(id)
     if (!node) return
     $('.pager .primary', node)?.setAttribute('aria-current', 'page')
     if (visual) {
@@ -154,15 +173,20 @@ export function table({
     )
   })
   const heading = '<h2>' + esc(title) + '</h2>'
-  return `<section class="panel gridcard" id="${id}"><div class="bar">${visual ? '<div class="view-heading">' + heading + variant + '</div>' : heading}<div class="flex">${btn(icon('Download', 16) + '导出', download)}${actions}</div></div>
+  return `${metric?.html ?? ''}<section class="panel gridcard${visual ? ' has-visual' : ''}" id="${id}" ${cache.graphic && visual && filtered().length ? 'data-graphic' : ''}><div class="bar">${visual ? '<div class="view-heading">' + heading + variant + '</div>' : heading}<div class="flex">${btn(icon('Download', 16) + '导出', download)}${actions}</div></div>
  <div class="flex filters"><label class="lookup">${icon('Search', 16)}<input type="search" aria-label="${esc(search)}" placeholder="${esc(search)}" value="${esc(cache.q)}"></label>${options}${btn(
    '重置',
    () => {
+     if (metric) {
+       location.hash = metric.page
+       return
+     }
      cache.q = ''
      cache.p = 1
      cache.filter = {}
-     $('#' + id)
-       .querySelectorAll('.filters input,.filters select')
+     document
+       .getElementById(id)
+       ?.querySelectorAll('.filters input,.filters select')
        .forEach((el) => (el.value = ''))
      update()
    },

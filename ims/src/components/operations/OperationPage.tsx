@@ -1,5 +1,6 @@
-import { useLayoutEffect, useRef } from 'react'
-import { clean, resetTables } from './ui.js'
+import { useLayoutEffect, useMemo, useRef } from 'react'
+import { renderWithMetrics } from './metrics.js'
+import { clean, renderWithTables } from './ui.js'
 import type { Operations } from '../../features/supervision/operations'
 
 export type Renderer = (context: Operations) => string
@@ -7,26 +8,18 @@ export type Renderer = (context: Operations) => string
 /** DOM forms and map controls are scoped to this region. React owns the shell. */
 export function OperationPage({ context, render }: { context: Operations; render: Renderer }) {
   const host = useRef<HTMLDivElement>(null)
-  const route = useRef('')
+  const views = useMemo(() => new Map(), [context.viewKey])
   useLayoutEffect(() => {
     const node = host.current
     if (!node) return
-    resetTables(route.current !== context.viewKey)
-    route.current = context.viewKey
-    node.innerHTML = render(context)
-    for (const table of node.querySelectorAll('table')) {
-      const headers = Array.from(table.querySelectorAll('thead th'), (el) => el.textContent)
-      for (const tr of table.querySelectorAll<HTMLTableRowElement>('tbody tr')) {
-        Array.from(tr.cells).forEach((cell, i) => {
-          cell.dataset.label = headers[i] || ''
-        })
-      }
+    node.innerHTML = renderWithTables(views, () => renderWithMetrics(context, render))
+    // Generated grids already include mobile labels. Fill in only handwritten tables.
+    for (const cell of node.querySelectorAll<HTMLTableCellElement>('tbody td:not([data-label])')) {
+      const header = cell.closest('table')?.tHead?.rows[0]?.cells[cell.cellIndex]
+      cell.dataset.label = header?.textContent || ''
     }
-    clean()
-    return () => {
-      node.replaceChildren()
-      clean()
-    }
-  }, [context, render])
+    clean(node)
+    return () => node.replaceChildren()
+  }, [context, render, views])
   return <div ref={host} />
 }
