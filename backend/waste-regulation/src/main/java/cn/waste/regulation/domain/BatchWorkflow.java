@@ -1,6 +1,7 @@
 package cn.waste.regulation.domain;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -51,12 +52,17 @@ public final class BatchWorkflow {
             c.event(created, "产废申报", withNote(declaration(c, created), c.note));
             return;
         }
-        if ("assignMany".equals(c.action)) {
+        if ("assignMany".equals(c.action) || "adoptPlan".equals(c.action)) {
             DispatchPlan.apply(c);
             return;
         }
         if ("driverNode".equals(c.action)) {
             FieldWork.driver(c, row);
+            return;
+        }
+        if ("collect".equals(c.action)) {
+            require(row != null, "请指定批次");
+            TraceInput.collect(c, row);
             return;
         }
         Step step = STEPS.get(c.action);
@@ -71,11 +77,15 @@ public final class BatchWorkflow {
             case "resubmit" -> declaration(c, row);
             case "book" -> book(c, row);
             case "assign" -> assign(c, row, c.fields);
-            case "setRoute" -> DispatchPlan.select(row, c.fields.get("metric"));
+            case "setRoute" -> {
+                row.remove("plannedRoute");
+                yield DispatchPlan.select(row, c.fields.get("metric"));
+            }
             case "reassign" -> {
                 String previous = text(row.get("plate"));
                 mandatory(c.note, "改派原因");
                 require(!previous.equals(text(c.fields.get("plate"))), "请选择其他车辆");
+                row.remove("plannedRoute");
                 yield previous + " → " + assign(c, row, c.fields);
             }
             case "handover" -> handover(c, row);
@@ -122,6 +132,10 @@ public final class BatchWorkflow {
         }
         require(code.equals(site.get("code")), "废物代码与产废点不符");
         var waste = c.get("wastes", code, "code");
+        if (batch.containsKey("observations")) {
+            require(company.equals(batch.get("company")) && name.equals(batch.get("site"))
+                    && code.equals(batch.get("code")), "已有证据的批次不能更改企业、产废点或类别");
+        }
         require("启用".equals(waste.get("status")), "废物代码已停用");
         BigDecimal amount = mass(inputs.get("amount"), "申报量");
         String manifest = text(inputs.get("manifest"));
@@ -132,7 +146,8 @@ public final class BatchWorkflow {
             batch.remove("manifestStatus");
             batch.remove("manifestWeight");
         }
-        batch.putAll(map("company", company, "zone", org.get("zone"), "site", name,
+        batch.putAll(map("company", company, "companyId", org.get("id"), "siteId", site.get("id"),
+            "zone", org.get("zone"), "site", name,
             "storage", storage.isEmpty() ? site.get("storage") : storage, "code", code,
             "waste", waste.get("name"), "name", waste.get("name"), "amount", amount, "manifest", manifest));
         return withNote(company + " · " + name + " · " + measure(amount) + " 吨", manifest);
@@ -153,17 +168,37 @@ public final class BatchWorkflow {
         }
         if(!text(c.fields.get("volume")).isEmpty()) batch.put("volume",mass(c.fields.get("volume"),"预计体积"));
         batch.put("slot", slot);
+        linkPlan(c, batch);
         batch.put("destination", destination);
         return slot + " · " + destination;
+    }
+
+    private static void linkPlan(Change c, Map<String,Object> batch) {
+        if (batch.containsKey("weeklyPlanId")) return;
+        String slot = text(batch.get("slot"));
+        if (!DATE_PREFIX.matcher(slot).find()) return;
+        var day = LocalDate.parse(validDate(slot.substring(0, 10)));
+        var start = LocalDate.parse(LabForecast.period());
+        if (day.isBefore(start) || !day.isBefore(start.plusDays(7))) return;
+        // Dossiers are read newest first. Rejection supersedes an earlier accepted plan.
+        c.rows("dossiers").stream()
+                .filter(p -> "weekly".equals(p.get("kind")) && Objects.equals(p.get("company"), batch.get("company"))
+                        && Objects.equals(p.get("site"), batch.get("site")) && Objects.equals(p.get("code"), batch.get("code"))
+                        && (batch.get("siteId") == null || Objects.equals(p.get("source"), batch.get("siteId")))
+                        && text(p.get("period")).equals(LabForecast.period()))
+                .findFirst().filter(p -> "已排计划".equals(p.get("status")))
+                .ifPresent(p -> batch.put("weeklyPlanId", p.get("id")));
     }
 
     static String assign(Change c, Map<String, Object> batch, Map<?, ?> fields) {
         String plate = mandatory(fields.get("plate"), "车牌号");
         String driver = mandatory(fields.get("driver"), "驾驶员");
         vehicle(c, batch, plate, decimal(batch.get("amount")), driver);
+        linkPlan(c, batch);
         batch.put("plate", plate);
         batch.put("driver", driver);
         batch.remove("driverNode");
+        batch.put("task", "YS-" + batch.get("id") + "-" + (history(batch, "events").size() + 1));
         return plate + " · " + driver;
     }
 
@@ -172,7 +207,16 @@ public final class BatchWorkflow {
         String plate = text(batch.get("plate"));
         vehicle(c, batch, plate, amount, text(batch.get("driver")));
         batch.put("handover", amount);
+        batch.put("handoverAt", c.now);
         return measure(amount) + " 吨 · " + plate;
+    }
+
+    static boolean available(Map<String,Object> vehicle, String slot) {
+        String from = text(vehicle.get("availableFrom")), to = text(vehicle.get("availableTo"));
+        if (from.isEmpty() && to.isEmpty()) return true;
+        var times = Pattern.compile("([0-9]{2}:[0-9]{2}) *[-–—~至] *([0-9]{2}:[0-9]{2})").matcher(slot);
+        return times.find() && times.group(1).compareTo(from) >= 0 && times.group(2).compareTo(to) <= 0
+                && times.group(2).compareTo(times.group(1)) > 0;
     }
 
     private static void vehicle(Change c, Map<String, Object> batch, String plate, BigDecimal amount, String driver) {
@@ -184,20 +228,13 @@ public final class BatchWorkflow {
         require(text(vehicle.get("expiry")).compareTo(day) >= 0, "请核对车辆资质有效期");
         require(splitCodes(text(vehicle.get("codes"))).contains(text(batch.get("code"))), "车辆不适配当前废物代码");
         require(driver.equals(vehicle.get("driver")), "驾驶员与车辆档案不一致");
-        c.rows("people").stream()
+        var person = c.rows("people").stream()
             .filter(p -> "驾驶员".equals(p.get("role")) && driver.equals(p.get("name")))
-            .findFirst().ifPresent(p -> {
-                String expires = text(p.get("expiry"));
-                require(!"停用".equals(p.get("status")) && (expires.isEmpty() || expires.compareTo(day) >= 0),
-                        "驾驶员资质失效");
-            });
+            .findFirst().orElseThrow(() -> new RuleViolation(400, "缺少驾驶员档案"));
+        require("正常".equals(person.get("status")) && text(person.get("expiry")).compareTo(day) >= 0,
+                "驾驶员资质失效");
         // An assigned batch reserves its declared weight until its own handover has been recorded.
-        String start=text(vehicle.get("availableFrom")), end=text(vehicle.get("availableTo"));
-        if(!start.isEmpty()) {
-            var times=Pattern.compile("([0-9]{2}:[0-9]{2}).([0-9]{2}:[0-9]{2})").matcher(slot);
-            require(times.find() && times.group(1).compareTo(start)>=0 && times.group(2).compareTo(end)<=0
-                    && times.group(2).compareTo(times.group(1))>0,"预约时段超出车辆可用时段");
-        }
+        require(available(vehicle, slot), "预约时段超出车辆可用时段");
         BigDecimal volume=decimal(batch.getOrDefault("volume",0));
         BigDecimal load = amount;
         for (var other : c.rows("batches")) {
@@ -230,6 +267,7 @@ public final class BatchWorkflow {
         boolean corrected = "correct".equals(c.action);
         String detail = corrected ? correct(c, batch, amount) : measure(amount) + " 吨 · " + batch.get("destination");
         batch.put("received", amount);
+        if (!corrected) batch.putAll(map("receivedAt", c.now, "receivedDay", TODAY));
         AlertWorkflow.compare(c, batch, corrected);
         return detail;
     }
@@ -279,6 +317,7 @@ public final class BatchWorkflow {
         require(!previous.equals(manifest) || !status.equals(batch.get("manifestStatus"))
                 || !text(value).equals(text(batch.get("manifestWeight"))),"联单信息未变化");
         batch.put("manifest", manifest);
+        batch.put("manifestRevision", history(batch, "events").size() + 1);
         batch.put("manifestStatus",status);
         batch.put("manifestWeight",value);
         return (previous.isEmpty()||previous.equals(manifest)?manifest:previous+" → "+manifest)
