@@ -3,7 +3,12 @@
   "title": "智能校验与监管",
   "icon": "ShieldCheck",
   "banner": "river",
+  "landing": "supervision",
   "pages": [
+    {
+      "id": "supervision",
+      "title": "监管总览"
+    },
     {
       "id": "theory",
       "title": "理论产废核算"
@@ -35,6 +40,10 @@
     {
       "id": "mobile",
       "title": "移动执法"
+    },
+    {
+      "id": "signals",
+      "title": "风险线索排查"
     }
   ]
 }
