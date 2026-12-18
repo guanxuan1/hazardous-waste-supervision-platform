@@ -46,22 +46,25 @@ function choices(job, fleet) {
     const group = fleet.get(option.v.plate)
     if (group && group.key !== job.key) continue
     const space = group?.space ?? kg(option.remain)
-    if (space < job.weight) continue
+    const litres = group?.litres ?? option.freeLitres
+    if (space < job.weight || litres < Math.round((job.row.volume || 0) * 1000)) continue
     matches.push({
       option,
       space,
+      litres,
       priority: (space < job.demand ? 4 : 0) + (group ? 0 : option.busy.length ? 1 : 2),
     })
   }
   return matches.sort((a, b) => a.priority - b.priority || a.space - b.space)
 }
 
-function load(fleet, job, { option, space }) {
+function load(fleet, job, { option, space, litres }) {
   const plate = option.v.plate
   const previous = fleet.get(plate)
   fleet.set(plate, {
     key: job.key,
     space: space - job.weight,
+    litres: litres - Math.round((job.row.volume || 0) * 1000),
     vehicle: option.v,
     busy: option.busy,
     rows: [...(previous?.rows ?? []), job.row],

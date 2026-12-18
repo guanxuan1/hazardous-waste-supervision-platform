@@ -71,7 +71,7 @@ function itinerary({ vehicle, trip, rows }, controls) {
   </article>`
 }
 
-function confirmPlan(c, plan, controls) {
+export function confirmPlan(c, plan, controls) {
   const { groups, metric } = plan
   const count = groups.reduce((n, g) => n + g.rows.length, 0)
   const form = c.form(
@@ -121,8 +121,9 @@ export function batchPlanner(c, rows, controls) {
     root
       .querySelectorAll('.bp-compare button')
       .forEach((button, index) => button.setAttribute('aria-pressed', String(index === i)))
-    root.querySelector('.bp-trips').innerHTML = renderTrips()
-    clean()
+    const trips = root.querySelector('.bp-trips')
+    trips.innerHTML = renderTrips()
+    clean(trips)
   }
   const action = c.can('调度员')
     ? blocked.length

@@ -18,6 +18,15 @@ function bookingFields(r, c) {
   if (!sites.length) return null
   const day = r.date > c.today ? r.date : c.today
   return [
+    { key: 'packages', label: '包装件数', type: 'number', min: 1, step: 1, max: 1000000 },
+    {
+      key: 'volume',
+      label: '预计体积（m³）',
+      type: 'number',
+      min: 0.001,
+      step: 0.001,
+      hint: '填报后按已登记容积校验，请先维护车辆容积。',
+    },
     { key: 'day', label: '预约日期', type: 'date', min: day, value: day, required: true },
     {
       key: 'period',
@@ -44,6 +53,14 @@ function measurementFields(action, r) {
   const handing = action === 'handover'
   const last = handing ? r.amount : r.handover
   return [
+    {
+      key: 'weightSource',
+      label: '计量来源',
+      type: 'select',
+      required: true,
+      options: ['过磅单', '联单'],
+      full: true,
+    },
     {
       key: handing ? 'handover' : 'received',
       label: (handing ? '交接' : '入厂签收') + '净重（吨）',
