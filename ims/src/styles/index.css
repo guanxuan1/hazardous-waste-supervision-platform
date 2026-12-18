@@ -7,7 +7,6 @@
 @import '../layouts/styles/workspace.css';
 @import './panels.css';
 @import '../features/analysis/styles/collection-map.css';
-@import '../features/workspace/styles/todos.css';
 @import '../components/operations/tables.css';
 @import '../components/operations/details.css';
 @import '../components/operations/dialog.css';
@@ -20,3 +19,16 @@
 @import '../features/logistics/styles/route-map.css';
 @import '../features/logistics/styles/tickets.css';
 @import '../features/logistics/styles/responsive.css';
+@import '../features/logistics/styles/fleet.css';
+@import '../features/logistics/styles/desk.css';
+@import '../features/logistics/styles/visual.css';
+@import '../features/logistics/styles/dispatch.css';
+@import '../features/registry/record-views.css';
+@import '../features/shared/module-views.css';
+@import '../layouts/styles/flow.css';
+@import '../../../frontend/src/components/active-theme.css';
+@import '../layouts/styles/active-shell.css';
+@import './active-controls.css';
+@import '../features/shared/active-views.css';
+@import '../features/logistics/styles/active-logistics.css';
+@import '../features/analysis/active-reports.css';
