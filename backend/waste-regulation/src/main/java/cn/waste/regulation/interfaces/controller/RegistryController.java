@@ -2,6 +2,8 @@ package cn.waste.regulation.interfaces.controller;
 
 import cn.waste.contracts.api.Result;
 import cn.waste.regulation.application.command.ExecuteAction;
+import cn.waste.regulation.application.AccountSessions;
+import cn.waste.regulation.domain.AccessPolicy;
 import cn.waste.regulation.application.query.ReadRegistry;
 import cn.waste.regulation.interfaces.dto.ActionRequest;
 import cn.waste.regulation.interfaces.dto.StateResponse;
@@ -16,8 +18,12 @@ public class RegistryController {
     private final ReadRegistry query;
     private final ExecuteAction command;
     private final String instance;
+    private final AccountSessions sessions;
+    private final StateResponse preview;
 
-    public RegistryController(ReadRegistry query, ExecuteAction command, String instance) {
+    public RegistryController(ReadRegistry query, ExecuteAction command, String instance, AccountSessions sessions) {
+        this.sessions = sessions;
+        this.preview = StateResponse.from(query.preview(), null);
         this.query = query;
         this.command = command;
         this.instance = instance;
@@ -29,17 +35,25 @@ public class RegistryController {
     }
 
     @GetMapping("/state")
-    public Result<StateResponse> state() {
-        return Result.success(StateResponse.from(query.state()));
+    public Result<StateResponse> state(@CookieValue(value=AccountController.COOKIE, required=false) String token) {
+        var actor = sessions.find(token);
+        return Result.success(actor == null ? preview : StateResponse.from(query.state(), actor));
     }
 
     @PostMapping(value="/action", consumes=MediaType.APPLICATION_JSON_VALUE)
-    public Result<StateResponse> act(@RequestBody ActionRequest request) {
-        return Result.success(StateResponse.from(command.execute(request.operation())));
+    public Result<StateResponse> act(@RequestBody ActionRequest request,
+                                     @CookieValue(value=AccountController.COOKIE, required=false) String token) {
+        var actor = sessions.require(token);
+        var registry = command.execute(request.operation(), actor);
+        if ("users".equals(request.key())) sessions.refreshPlatformLogins();
+        var current = sessions.find(token);
+        return Result.success(current == null ? preview : StateResponse.from(registry, current));
     }
 
     @GetMapping("/file/{id}")
-    public ResponseEntity<byte[]> file(@PathVariable String id) {
+    public ResponseEntity<byte[]> file(@PathVariable String id,
+            @CookieValue(value=AccountController.COOKIE, required=false) String token) {
+        AccessPolicy.requireFile(query.state(), sessions.require(token), id);
         var file = query.download(id);
         String disposition = ContentDisposition.attachment().filename(file.name(), StandardCharsets.UTF_8).build().toString();
         return ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION, disposition)
