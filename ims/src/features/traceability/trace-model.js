@@ -1,0 +1,116 @@
+import { http } from '../../api/http/client'
+import { btn, esc, fmt, form, kv, modal, tag } from '../../components/operations/ui.js'
+import { field } from '../shared/record-controls.js'
+import './trace-model.css'
+
+const mass = (n) => (n == null ? '待补证' : fmt(n) + ' 吨')
+
+export function findTrace(c) {
+  form(
+    '反查全过程',
+    [field('ref', '输入批次、任务、联单、回执或工单号')],
+    async ({ ref }) => {
+      await traceModel(c, ref)
+      return false
+    },
+    '查找批次',
+  )
+}
+
+export async function traceModel(c, ref) {
+  const result = await http.get('/trace', (x) => x?.batch?.id && x?.checks && x?.stages?.length === 12, {
+    params: { ref },
+  })
+  if (c.version !== result.version) throw Error('数据已更新，请刷新工作区')
+  const { batch: b, stages, checks, issues, weeklyPlan, observations } = result
+  const saved = b.dispatchDecision
+  const decision = saved
+    ? kv([
+        ['模型版本', saved.result.model],
+        ['确认人', saved.account],
+        ['方案版本', saved.version],
+        ['当时核载利用率', saved.trip.utilizationPct + '%'],
+        ['预计全程', saved.trip.mins + ' 分钟'],
+        ['确认顺序', saved.trip.order.join(' → ')],
+      ])
+    : '<small>没有模型派车快照，保留原始办理记录。</small>'
+  const evidence = observations
+    .map(
+      (o) =>
+        '<div>' +
+        esc(
+          [o.kind, o.source, o.recordId, o.at, o.quality, o.tonnes == null ? '' : mass(o.tonnes)]
+            .filter(Boolean)
+            .join(' · '),
+        ) +
+        '</div>',
+    )
+    .join('')
+  modal(
+    '全过程校验 · ' + b.id,
+    '<div class="bar"><b>' +
+      esc(b.company) +
+      '</b>' +
+      tag(result.closed ? '已闭环' : '待核对') +
+      '</div>' +
+      (result.invalidReference ? '<p class="hint warning">查询的回执已作废，以下为当前版本。</p>' : '') +
+      '<div class="trace-grid">' +
+      stages
+        .map(
+          (s, i) =>
+            '<div class="' +
+            (s.done ? 'complete' : '') +
+            '"><b>' +
+            (i + 1) +
+            '　' +
+            esc(s.name) +
+            '</b><small>' +
+            (s.done ? '已记录' : '待补齐') +
+            ' · ' +
+            esc(s.detail || '暂无记录') +
+            '</small></div>',
+        )
+        .join('') +
+      '</div>' +
+      '<h3>证据 ' +
+      result.complete +
+      ' / 12　未办结工单 ' +
+      result.openCases +
+      '</h3>' +
+      kv([
+        ['理论估算', mass(checks.theoryT)],
+        ['申报减理论', mass(checks.declaredMinusTheoryT)],
+        ['交接减签收', mass(checks.gapT)],
+        ['相对偏差', checks.gapPct == null ? '待补证' : fmt(checks.gapPct) + '%'],
+        ['有效多源极差', mass(checks.spreadT)],
+        ['账实差额', mass(checks.balanceT)],
+      ]) +
+      issues
+        .map(
+          (a) =>
+            '<div class="bar hint"><span>' +
+            esc(a.id + ' · ' + a.type + ' · ' + a.status) +
+            '</span>' +
+            btn('查看工单', () => c.alert(a)) +
+            '</div>',
+        )
+        .join('') +
+      '<h3>预测与调度依据</h3>' +
+      (weeklyPlan
+        ? '<p>当时周预测 ' +
+          mass(weeklyPlan.week) +
+          ' · 排定 ' +
+          esc(weeklyPlan.rhythm || '待核对') +
+          ' · ' +
+          esc(weeklyPlan.note || weeklyPlan.id) +
+          '</p>'
+        : '') +
+      decision +
+      (evidence ? '<details><summary>查看来源记录</summary>' + evidence + '</details>' : '') +
+      '<div class="bar"><small>' +
+      esc(result.task || '尚未派车') +
+      '</small>' +
+      btn('查看办理记录', () => c.detail(b.id), 'primary') +
+      '</div>',
+  )
+}
