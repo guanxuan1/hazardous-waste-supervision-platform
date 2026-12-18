@@ -21,7 +21,8 @@ public final class Values {
             Map.entry("contracts","HT"), Map.entry("reagents","SJ"), Map.entry("batches","PC"),
             Map.entry("alerts","GD"), Map.entry("checks","JC"), Map.entry("messages","XX"),
             Map.entry("reports","BG"), Map.entry("interfaces","JK"), Map.entry("models","MX"),
-            Map.entry("rules","GZ"), Map.entry("users","YH"), Map.entry("logs","RZ"));
+            Map.entry("rules","GZ"), Map.entry("users","YH"), Map.entry("logs","RZ"),
+            Map.entry("dossiers","YW"));
 
     public static void require(boolean ok, String message, int status) {
         if (!ok) throw new RuleViolation(status, message);
