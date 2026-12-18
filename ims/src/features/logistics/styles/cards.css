@@ -202,7 +202,7 @@
 .weight-values b + span {
   margin-top: 15px;
 }
-@media (max-width: 1130px) {
+@container desk (width < 1040px) {
   .batch-deck {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

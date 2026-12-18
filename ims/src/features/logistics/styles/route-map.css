@@ -119,7 +119,7 @@
   position: absolute;
   inset: 0;
   overflow: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior-x: contain;
   scrollbar-width: thin;
 }
 .lg-plane {

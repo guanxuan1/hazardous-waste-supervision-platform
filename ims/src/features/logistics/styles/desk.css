@@ -332,7 +332,7 @@
   padding-inline: 8px;
 }
 
-@media (min-width: 1100px) {
+@container desk (width >= 1020px) {
   .fleet-desk .lg-work .gridcard {
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
@@ -423,23 +423,6 @@
   min-height: 234px;
   background: #dde6f9;
   border-radius: 12px;
-}
-
-.fleet-desk .lg-work .lg-plane {
-  background-color: #dae5fd;
-  background-blend-mode: luminosity;
-}
-
-.fleet-desk .lg-work .lg-road {
-  stroke: var(--fleet-blue);
-}
-
-.fleet-desk .lg-work .lg-road + polyline {
-  stroke: #dceaff;
-}
-
-.fleet-desk .lg-work .lg-plane > svg > circle {
-  fill: var(--ink);
 }
 
 .fleet-desk .lg-work .lg-truck {

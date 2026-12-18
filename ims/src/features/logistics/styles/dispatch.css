@@ -1,19 +1,6 @@
-.dispatch-shell .fleet-header {
-  height: 74px;
-  background: rgb(245 247 251 / 97%);
-  box-shadow: 0 1px #dce2ee;
-}
-.dispatch-shell .fleet-tools {
-  margin-left: clamp(12px, 2vw, 36px);
-  gap: 4px;
-}
-.dispatch-shell .fleet-desk {
-  padding-top: 100px;
-}
 .dispatch-switch {
   display: flex;
   align-items: center;
-  margin-left: auto;
   gap: 3px;
   padding: 4px;
   border-radius: 100px;
@@ -192,7 +179,7 @@
 .dispatch-shell .fleet-desk .lg-work .dispatch-list .filters .lookup {
   width: min(245px, 100%);
 }
-@media (max-width: 1310px) {
+@container desk (width <= 1160px) {
   .dispatch-shell .fleet-desk .lg-work .dispatch-list .filters .lookup {
     width: auto;
   }
@@ -201,24 +188,11 @@
   .dispatch-switch button {
     padding: 0 14px;
   }
-  .dispatch-shell .fleet-tools span {
-    display: none;
-  }
 }
 @media (max-width: 740px) {
-  .dispatch-shell .fleet-header {
-    height: 112px;
-    flex-wrap: wrap;
-    align-content: center;
-    row-gap: 4px;
-    padding: 4px 16px 9px;
-  }
-  .dispatch-shell .fleet-desk {
-    padding-top: 134px;
-  }
   .dispatch-shell .dispatch-switch {
-    width: 100%;
-    order: 3;
+    flex: 1;
+    min-width: 0;
     margin: 0;
     padding: 3px;
   }
@@ -229,15 +203,9 @@
     white-space: nowrap;
     padding: 0;
   }
-  .dispatch-shell .fleet-mark {
-    font-size: 18px;
-  }
-  .dispatch-shell .fleet-tools {
-    margin-left: auto;
-  }
   .dispatch-list,
   .dispatch-list .gridcard {
-    scroll-margin-top: 126px;
+    scroll-margin-top: 16px;
   }
   .dispatch-shell .fleet-desk .lg-work {
     gap: 15px;
@@ -276,9 +244,6 @@
   }
 }
 @media (max-width: 360px) {
-  .dispatch-shell .fleet-tools button {
-    min-width: 36px;
-  }
   .dispatch-heading .btn svg {
     display: none;
   }
