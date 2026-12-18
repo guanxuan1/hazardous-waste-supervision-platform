@@ -3,6 +3,7 @@
   "title": "收运调度",
   "icon": "Truck",
   "banner": "road",
+  "landing": "booking",
   "pages": [
     {
       "id": "booking",
@@ -23,6 +24,18 @@
     {
       "id": "handover",
       "title": "现场计量与交接"
+    },
+    {
+      "id": "weekly",
+      "title": "收运周计划"
+    },
+    {
+      "id": "campus",
+      "title": "园区调度沙盘"
+    },
+    {
+      "id": "driver",
+      "title": "司机任务反馈"
     }
   ]
 }

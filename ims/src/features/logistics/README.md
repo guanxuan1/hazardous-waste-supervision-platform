@@ -9,3 +9,6 @@
 | 收运任务看板 | [#tasks](http://127.0.0.1:8791/ims/#tasks) | [TasksPage.js](pages/TasksPage.js) |
 | 收运任务工作台 | [#dispatch](http://127.0.0.1:8791/ims/#dispatch) | [DispatchPage.tsx](pages/DispatchPage.tsx) |
 | 现场计量与交接 | [#handover](http://127.0.0.1:8791/ims/#handover) | [HandoverPage.js](pages/HandoverPage.js) |
+| 收运周计划 | [#weekly](http://127.0.0.1:8791/ims/#weekly) | [WeeklyPage.js](pages/WeeklyPage.js) |
+| 园区调度沙盘 | [#campus](http://127.0.0.1:8791/ims/#campus) | [CampusPage.js](pages/CampusPage.js) |
+| 司机任务反馈 | [#driver](http://127.0.0.1:8791/ims/#driver) | [DriverPage.js](pages/DriverPage.js) |
