@@ -15,5 +15,5 @@ export default function ProfilesPage(context) {
       ['今日申报(吨)', (r) => fmt(r.real)],
     ],
   })
-  return `<div class="stack">${head}${list}</div>`
+  return `<div class="stack lg-work">${head}${list}</div>`
 }

@@ -22,5 +22,5 @@ export default function TracePage(context) {
     detailLabel: '溯源',
     actions: trackingLink,
   })
-  return `<div class="stack">${head}${list}</div>`
+  return `<div class="stack lg-work">${head}${list}</div>`
 }

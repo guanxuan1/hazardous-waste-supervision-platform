@@ -26,5 +26,5 @@ export default function MonitorPage(context) {
     actions: (site) =>
       context.can('企业经办人', '审批员') ? ghost('更新读数', () => editSite(site, context)) : '',
   })
-  return `<div class="stack">${head}${trends}${list}</div>`
+  return `<div class="stack lg-work">${head}${trends}${list}</div>`
 }
