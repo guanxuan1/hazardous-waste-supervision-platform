@@ -8,7 +8,7 @@ import { ReportContent } from '../components/ReportView'
 export default function CockpitPage({ context }: View) {
   const result = useReport(context, { field: 'amount', label: '申报量', unit: '吨' })
   return (
-    <div className="stack">
+    <div className="stack lg-work">
       <Metrics context={context} />
       <div className="double">
         <CollectionMap context={context} />

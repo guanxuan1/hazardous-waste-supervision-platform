@@ -7,7 +7,7 @@ import { ReportCharts } from './ReportCharts'
 export function ReportView({ context, metric }: View & { metric: ReportMetric }) {
   const result = useReport(context, metric)
   return (
-    <div className="stack">
+    <div className="stack lg-work">
       <Metrics context={context} />
       <ReportContent result={result} />
     </div>
