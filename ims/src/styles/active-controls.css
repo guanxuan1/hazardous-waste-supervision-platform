@@ -1,0 +1,268 @@
+.ims .panel {
+  background: var(--at-panel);
+  border-color: var(--line);
+}
+.ims :is(.btn, .ib),
+.fleet-shell .fleet-desk .lg-work .btn,
+body.ims dialog .btn {
+  border-color: #3b5663;
+  background: #12232d;
+  color: #dbf1f9;
+  border-radius: 40px;
+  transition:
+    color 0.25s,
+    background 0.25s,
+    border-color 0.25s,
+    box-shadow 0.25s,
+    transform 0.25s var(--at-ease);
+}
+.ims :is(.btn.ghost, .ib),
+.fleet-desk .lg-work .btn.ghost,
+body.ims dialog :is(.btn.ghost, .ib) {
+  border-color: transparent;
+  background: transparent;
+  color: var(--at-blue);
+}
+.ims :is(.btn, .ib):hover,
+.fleet-shell .fleet-desk .lg-work .btn:hover,
+body.ims dialog :is(.btn:not(.primary, .danger), .ib):hover {
+  color: var(--at-accent);
+  border-color: #83eee6a6;
+  background: #1b373e;
+  box-shadow: 0 3px 14px #54dfff12;
+}
+.ims :is(.btn.primary, .btn.lime),
+.fleet-shell .fleet-desk .lg-work .btn.primary,
+body.ims dialog .btn.primary {
+  border-color: transparent;
+  background: var(--at-accent);
+  color: #06222a;
+  font-weight: 600;
+}
+.ims :is(.btn.primary, .btn.lime):hover,
+.fleet-shell .fleet-desk .lg-work .btn.primary:hover,
+body.ims dialog .btn.primary:hover {
+  background: #bffff9;
+  color: #031c23;
+  border-color: transparent;
+  box-shadow: 0 0 20px #88fff531;
+}
+.ims .btn.danger,
+body.ims dialog .btn.danger {
+  color: #300a12;
+  background: var(--at-danger);
+  border-color: transparent;
+}
+.ims .btn.warn,
+.fleet-shell .fleet-desk .lg-work .btn.warn,
+.ims .errorText,
+.field em {
+  color: var(--at-danger);
+}
+.ims .hint,
+.ims .file,
+body.ims dialog :is(.lg-info, .btn.hit, .file) {
+  background: #17303a;
+  color: #d0e8f1;
+}
+.ims .hint.warning {
+  color: var(--at-warn);
+  background: #352721;
+}
+.ims .lg-info,
+.fleet-shell .fleet-desk .lg-work .lg-info {
+  color: var(--muted);
+}
+.ims .fleet-desk .view-switch {
+  background: #0a141d;
+  border-color: var(--line);
+}
+.ims .fleet-desk .view-switch button:hover {
+  background: #142e36;
+  color: var(--ink);
+}
+.ims .fleet-desk .view-switch button[aria-pressed='true'] {
+  color: var(--at-accent);
+  background: #1b393f;
+  box-shadow: inset 0 0 0 1px #82fff644;
+}
+.ims :is(input, select, textarea, label.lookup),
+.fleet-shell .fleet-desk .lg-work .filters :is(.lookup, select) {
+  background-color: #0d1922;
+  color: var(--ink);
+  border-color: #364e5b;
+  accent-color: var(--at-accent);
+}
+.ims .lookup input,
+.ims .fleet-desk .lookup input {
+  background: transparent;
+}
+.ims .lookup input::placeholder,
+.fleet-shell .fleet-desk .lg-work .lookup input::placeholder,
+.ims ::placeholder {
+  color: #92aab9;
+}
+.ims :is(select, textarea, input):not(.lookup input):focus,
+.ims .lookup:focus-within,
+.fleet-shell .fleet-desk .lg-work .filters :is(.lookup, select):is(:hover, :focus-within) {
+  border-color: var(--at-accent);
+  box-shadow: 0 0 0 2px #88fff514;
+}
+.ims option {
+  color: var(--ink);
+  background: #10212a;
+}
+.ims :is(th, td),
+.fleet-shell .fleet-desk .lg-work :is(th, td) {
+  border-color: var(--line);
+  color: var(--ink);
+}
+.ims th,
+.fleet-shell .fleet-desk .lg-work th {
+  color: #b3cedb;
+  background: #1a303a;
+}
+.ims tbody tr,
+.ims .gridcard .scroll tr,
+.fleet-shell .fleet-desk .lg-work tbody tr {
+  background: #0e1b23;
+}
+.ims tbody tr:is(:hover, :focus-within),
+.ims .gridcard .scroll tbody tr:is(:hover, :focus-within),
+.fleet-shell .fleet-desk .lg-work tbody tr:is(:hover, :focus-within) {
+  background: #182e38;
+}
+.ims .tag,
+.fleet-shell .fleet-desk .lg-work .tag:not(.red, .amber, .blue) {
+  color: #87e5d8;
+  background: #173b3d;
+}
+.ims .tag.amber {
+  color: var(--at-warn);
+  background: #392b24;
+}
+.ims .tag.red {
+  color: var(--at-danger);
+  background: #40242d;
+}
+.ims .tag.blue {
+  color: var(--at-blue);
+  background: #1a3048;
+}
+body.ims dialog:not(.account-dialog) {
+  background: #0d1921;
+  border: 1px solid #67979e6b;
+  border-radius: 20px;
+  box-shadow: 0 24px 90px #01071299;
+}
+body.ims dialog::backdrop {
+  background: #010810a8;
+  backdrop-filter: blur(6px);
+}
+body.ims dialog .modalTop {
+  background: #132935;
+}
+body.ims dialog .steps > div {
+  background: #123135;
+  border-color: var(--at-accent);
+}
+body.ims dialog .steps .pending {
+  background: #192632;
+  border-color: #4b606e;
+}
+.ims .timeline {
+  border-color: #406470;
+}
+.ims .timeline article:before {
+  background: var(--at-accent);
+}
+.ims .timeline p {
+  color: var(--muted);
+}
+body.ims .toasts div {
+  background: #183440;
+  color: var(--ink);
+  border: 1px solid #7debda54;
+  box-shadow: 0 7px 28px #0005;
+}
+
+/* Translucent plates keep each metric's complete surface clickable. */
+.fleet-shell .fleet-desk .lg-work :is(.lg-ribbon, .kpis),
+.ims .kpis {
+  gap: clamp(8px, 0.85vw, 16px);
+  background: transparent;
+  border: 0;
+}
+.ims .kpi,
+.fleet-shell .fleet-desk .lg-work :is(.lg-ribbon a, .kpi) {
+  --gloss: var(--at-accent);
+  position: relative;
+  border: 1px solid color-mix(in srgb, var(--gloss) 25%, #16252f);
+  border-radius: 19px;
+  background:
+    radial-gradient(ellipse at 107% 115%, color-mix(in srgb, var(--gloss) 22%, transparent), transparent 63%),
+    linear-gradient(130deg, color-mix(in srgb, var(--gloss) 7%, #101c24dd), #0f1a25db 70%);
+  box-shadow:
+    inset 0 1px #caffff15,
+    0 8px 22px #0001;
+  color: var(--muted);
+  transition:
+    border-color 0.4s,
+    transform 0.45s var(--at-ease),
+    box-shadow 0.4s;
+}
+.fleet-shell .fleet-desk .lg-work :is(.lg-ribbon a, .kpi):nth-child(2) {
+  --gloss: var(--at-blue);
+}
+.fleet-shell .fleet-desk .lg-work :is(.lg-ribbon a, .kpi):nth-child(3) {
+  --gloss: var(--at-violet);
+}
+.fleet-shell .fleet-desk .lg-work :is(.lg-ribbon a, .kpi):nth-child(4) {
+  --gloss: #8ee4b7;
+}
+.fleet-shell .fleet-desk .lg-work :is(.lg-ribbon a, .kpi):nth-child(5) {
+  --gloss: var(--at-warn);
+}
+.fleet-shell .fleet-desk .lg-work :is(.lg-ribbon a, .kpi):is(:hover, :focus-visible, [aria-pressed='true']) {
+  border-color: color-mix(in srgb, var(--gloss) 67%, #183440);
+  box-shadow:
+    inset 0 0 30px color-mix(in srgb, var(--gloss) 10%, transparent),
+    0 7px 22px #02081130;
+}
+.fleet-shell .fleet-desk .lg-work :is(.klabel, .lg-ribbon a) {
+  color: #d2e5ee;
+}
+.fleet-shell .fleet-desk .lg-work :is(.lg-phase, .klabel) .glyph,
+.fleet-shell .fleet-desk .lg-work .lg-ribbon a > svg:last-child {
+  color: var(--gloss);
+}
+.fleet-shell .fleet-desk .lg-work :is(.lg-ribbon b, .kpi strong) {
+  font-family: var(--at-mono);
+  font-weight: 400;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+.fleet-shell .fleet-desk .lg-work .lg-ribbon b small {
+  color: var(--muted);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .fleet-shell .fleet-desk .lg-work :is(.lg-ribbon a, .kpi):hover {
+    transform: translateY(-3px);
+  }
+  .fleet-shell .fleet-desk .lg-work .lg-ribbon a > svg:last-child {
+    transition: transform 0.4s var(--at-ease);
+  }
+}
+@media (max-width: 740px) {
+  .ims .kpi,
+  .fleet-shell .fleet-desk .lg-work :is(.lg-ribbon a, .kpi) {
+    border-radius: 13px;
+  }
+  .ims .fleet-shell .fleet-desk .lg-work .gridcard .scroll tr {
+    background: var(--at-panel);
+    border-color: var(--line);
+  }
+  .ims .fleet-shell .fleet-desk .lg-work .gridcard .scroll td:before {
+    color: var(--muted);
+  }
+}

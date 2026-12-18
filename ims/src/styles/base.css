@@ -6,8 +6,8 @@
   --lime: #d5fc84;
   --paper: #f2f5ef;
   --gap: clamp(14px, 1.16vw, 22px);
-  --side: clamp(214px, 14vw, 244px);
-  --top: 70px;
+  --side: clamp(218px, 15.5vw, 248px);
+  --top: 66px;
   --x: clamp(18px, 1.6vw, 36px);
   font:
     15px/1.55 'Segoe UI',
@@ -118,13 +118,9 @@ svg.glyph {
 .bell,
 .actor,
 .navItem,
-.heroBar,
-.caption,
 .scope label,
 .klabel,
 .legend span,
-.todo,
-.todo em,
 .kv,
 .lookup,
 .hint,
@@ -137,8 +133,7 @@ svg.glyph {
 .bar {
   flex-wrap: wrap;
 }
-.bar,
-.heroBar {
+.bar {
   justify-content: space-between;
 }
 .end {

@@ -8,7 +8,6 @@
   .compactNav .brand div,
   .compactNav .navTop span,
   .compactNav .navItem span,
-  .compactNav .navItem svg:last-child,
   .compactNav .navBottom span,
   .compactNav .sub {
     display: none;
@@ -41,16 +40,6 @@
   .legend {
     gap: 10px;
   }
-  .todo em {
-    min-width: 65px;
-    margin-left: 2px;
-  }
-  .todo {
-    margin: 0 14px;
-  }
-  .todo span {
-    font-size: 14px;
-  }
 }
 @media (max-width: 1270px) {
   .searcher span,
@@ -72,7 +61,7 @@
     display: none;
   }
   .top nav {
-    gap: 19px;
+    gap: 6px;
   }
   .topTools {
     gap: 14px;
@@ -84,21 +73,10 @@
     font-size: 14px;
     gap: 4px;
   }
-  .heroBar {
-    gap: 15px;
-    flex-wrap: wrap;
-  }
 }
 @media (max-width: 1100px) {
   .double {
     grid-template-columns: 1fr;
-  }
-  .todos {
-    grid-template-columns: 1fr 1fr;
-    grid-template-rows: auto 1fr 1fr;
-  }
-  .todos > .bar {
-    grid-column: 1/-1;
   }
   .stats {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -173,7 +151,6 @@
     --x: 13px;
     --gap: 13px;
   }
-  .actor span,
   .actor > .glyph,
   .brand small,
   .bell {
@@ -193,16 +170,6 @@
   .top {
     padding: 0 12px;
     gap: 5px;
-  }
-  .heroBar {
-    padding: 17px var(--x);
-    min-height: 105px;
-    gap: 13px;
-  }
-  .caption {
-    font-size: 12px;
-    gap: 4px;
-    margin-top: 6px;
   }
   .scope {
     width: 100%;
@@ -246,7 +213,7 @@
     display: none;
   }
   .kpi,
-  .panel:not(.gridcard, .todos, .boardMap) {
+  .panel:not(.gridcard, .boardMap) {
     padding: 14px;
   }
   .klabel {
@@ -256,7 +223,6 @@
     font-size: 23px;
   }
   .boardMap > .bar,
-  .todos > .bar,
   .gridcard > .bar {
     padding: 12px 14px;
   }
@@ -265,13 +231,6 @@
   }
   .geo {
     min-height: 200px;
-  }
-  .todos {
-    display: block;
-  }
-  .todo {
-    width: calc(100% - 28px);
-    min-height: 63px;
   }
   h2 {
     font-size: 17px;

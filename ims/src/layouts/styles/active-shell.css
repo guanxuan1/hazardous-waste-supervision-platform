@@ -1,0 +1,233 @@
+:root,
+.fleet-shell,
+.fleet-desk .lg-work,
+body.ims dialog {
+  --paper: var(--at-bg);
+  --ink: var(--at-ink);
+  --line: var(--at-line);
+  --green: var(--at-accent);
+  --lime: var(--at-accent);
+  --muted: var(--at-muted);
+  --fleet-wash: var(--at-raised);
+  --fleet-blue: var(--at-blue);
+}
+:root {
+  background: var(--at-bg);
+  scrollbar-color: #44626d #081419;
+}
+body.ims {
+  background: transparent;
+}
+body.ims:before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse at 20% 0%, #173939a6, transparent 50%),
+    radial-gradient(ellipse at 8% 95%, #251c3e, transparent 43%),
+    radial-gradient(ellipse at 104% 95%, #14323f, transparent 44%), #070e12;
+}
+.ims .startup {
+  background: radial-gradient(ellipse at 50% 0%, #163539, transparent 78%), var(--at-bg);
+}
+.top {
+  color: var(--at-ink);
+  background: #081318;
+  border-bottom-color: #bddff627;
+  box-shadow: 0 6px 30px #01090923;
+}
+.top .brand img {
+  background: transparent;
+  border-radius: 0;
+  padding: 2px;
+  filter: drop-shadow(0 0 9px #6af3dc47);
+}
+.top .brand small {
+  font: 400 9px var(--at-mono);
+  letter-spacing: 1.85px;
+  color: #abd3d7;
+}
+.top nav,
+.identity-scope,
+.navTop {
+  color: var(--muted);
+}
+.top nav svg {
+  color: #6a8895;
+}
+.top nav span {
+  color: var(--ink);
+}
+.top nav a:hover,
+.topTools button:hover,
+.bell:hover {
+  color: var(--at-accent);
+}
+.top .searcher,
+.top .actor i {
+  background: #14252e;
+  border-color: #33505c;
+  color: #bfd7e1;
+}
+.top .searcher:hover {
+  border-color: #70e4d8;
+  box-shadow: 0 1px 20px #61d5e51c;
+}
+.bell i {
+  background: var(--at-warn);
+  box-shadow: 0 0 10px #ffb871;
+}
+.top .actor {
+  border-color: var(--line);
+}
+.top .actor i {
+  color: var(--at-accent);
+  box-shadow: inset 0 0 0 1px #88fff54f;
+}
+#rail {
+  background: linear-gradient(180deg, #0c1f25, #0a141b 50%, #101523);
+  border-color: #7998ad32;
+}
+#rail .railScroll,
+.fleet-desk .lg-work .scroll,
+.ims .scroll {
+  scrollbar-color: #375461 transparent;
+}
+#rail .navItem {
+  color: #d6e5ed;
+  border-radius: 25px;
+  font-weight: 500;
+  transition: background 0.3s var(--at-ease);
+}
+#rail .navItem a svg {
+  color: #a2c7d5;
+  transition:
+    transform 0.34s var(--at-ease),
+    color 0.3s;
+}
+#rail .navItem.active {
+  background: linear-gradient(105deg, #174347, #16303b 78%, #133039);
+  color: #c7fffc;
+  box-shadow:
+    inset 0 0 0 1px #7debda59,
+    0 2px 15px #4fdfe811;
+}
+#rail .navItem:is(.active, :hover) a svg {
+  color: var(--at-accent);
+  transform: scale(1.07);
+}
+#rail .navItem:not(.active):hover,
+.navBottom > :hover,
+#rail .sub a:hover {
+  color: var(--at-accent);
+  background: #8bc8eb0e;
+}
+#rail .sub {
+  border-color: #325057;
+}
+#rail .sub a,
+.navBottom > * {
+  color: #abc2cc;
+}
+#rail .sub a.on,
+.navBottom [aria-current] {
+  background: #51fff40c;
+  color: var(--at-accent);
+  font-weight: 500;
+}
+#rail .sub a.on:before {
+  background: var(--at-accent);
+  box-shadow: 0 0 9px #88fff591;
+}
+.navBottom {
+  border-color: #283644;
+}
+.workspace-flow,
+.workspace-flow .fleet-shell {
+  background: transparent;
+}
+.workspace-flow .fleet-shell + .fleet-shell .fleet-desk:before {
+  background: linear-gradient(90deg, #83e4f372, #987cc95c 45%, #516a8019);
+}
+.fleet-desk-heading h1 {
+  color: var(--at-ink);
+  font-weight: 550;
+  letter-spacing: -0.015em;
+}
+.fleet-desk-heading h1:before {
+  content: '';
+  display: inline-block;
+  vertical-align: 0.07em;
+  width: 0.17em;
+  height: 0.68em;
+  transform: skew(-16deg);
+  margin: 0 0.4em 0 0.07em;
+  border-radius: 5px;
+  background: linear-gradient(180deg, var(--at-accent), #77a5fc);
+  box-shadow: 0 0 17px #88fff54f;
+}
+.fleet-shell .fleet-desk .lg-work h2 {
+  letter-spacing: -0.015em;
+}
+.ims :focus-visible,
+.fleet-desk .lg-work :focus-visible,
+body.ims dialog :focus-visible {
+  outline-color: var(--at-accent);
+}
+.fleet-desk .lg-work ::selection {
+  color: var(--at-bg);
+  background: var(--at-accent);
+}
+.glass-glint {
+  position: fixed;
+  z-index: 8;
+  pointer-events: none;
+  contain: strict;
+  overflow: hidden;
+}
+.glass-glint::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(280px circle at var(--x) var(--y), #a5faf51c, #99bdff0b 48%, transparent 89%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fleet-desk-heading h1:before {
+    transition:
+      box-shadow 0.4s,
+      transform 0.45s var(--at-ease);
+  }
+  .fleet-desk-heading:hover h1:before {
+    transform: skew(-16deg) scaleY(1.24);
+    box-shadow: 0 0 26px #88fff58f;
+  }
+  .top .searcher,
+  .top .actor i {
+    transition:
+      box-shadow 0.4s,
+      border-color 0.35s;
+  }
+  #rail .sub a:hover {
+    transform: translateX(3px);
+  }
+  .fleet-desk-heading.at-enter {
+    animation: heading-in 0.52s var(--at-ease);
+  }
+  @keyframes heading-in {
+    from {
+      opacity: 0.65;
+      translate: 0 7px;
+    }
+    to {
+      opacity: 1;
+      translate: 0;
+    }
+  }
+}
+@media (max-width: 740px) {
+  .fleet-desk-heading h1:before {
+    display: none;
+  }
+}
