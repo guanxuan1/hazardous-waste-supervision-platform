@@ -1,0 +1,26 @@
+.portal-login {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  justify-content: center;
+}
+.portal-login span {
+  max-width: 8em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.portal-login .icon {
+  width: 17px;
+  height: 17px;
+}
+@media (max-width: 600px) {
+  .portal-login span {
+    max-width: 4em;
+  }
+}
+@media (max-width: 390px) {
+  .portal-login .icon {
+    display: none;
+  }
+}
