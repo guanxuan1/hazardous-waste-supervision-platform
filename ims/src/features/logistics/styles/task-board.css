@@ -1,14 +1,53 @@
+/* Size the board from the space left by the heading, toolbar and result count. */
+.fleet-desk:has(.task-lanes) {
+  display: flex;
+  flex-direction: column;
+  block-size: 100svh;
+  min-block-size: min-content;
+  padding-block-end: 18px;
+}
+.fleet-desk :is(.workspace, .workspace > div, .lg-work, .results, .lg-visual):has(.task-lanes) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+.fleet-desk .workspace:has(.task-lanes) {
+  width: 100%;
+  margin-block: 0;
+}
+.fleet-desk .lg-work .gridcard:has(.task-lanes) {
+  flex: 1;
+  grid-template-rows: auto auto 1fr;
+  align-items: stretch;
+}
+@media (min-width: 1311px) {
+  .fleet-desk .lg-work .gridcard:has(.task-lanes) {
+    grid-template-rows: auto 1fr;
+  }
+  .fleet-desk .lg-work .gridcard:has(.task-lanes) > .filters,
+  .fleet-desk .lg-work .gridcard:has(.task-lanes) > .bar > * {
+    align-self: center;
+  }
+}
+.fleet-desk .lg-work .lg-visual:has(.task-lanes) + .pager {
+  padding-top: 12px;
+}
 .task-jumps {
   display: none;
 }
 .task-lanes {
   position: relative;
   display: grid;
+  flex: 1;
+  min-block-size: 240px;
   grid-template-columns: repeat(5, minmax(235px, 1fr));
+  grid-template-rows: minmax(0, 1fr);
   gap: 14px;
-  padding: 1px 1px 15px;
-  overflow-x: auto;
+  padding: 3px;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
   scroll-snap-type: x proximity;
+  scroll-padding-inline: 3px;
   scrollbar-width: thin;
   scrollbar-color: #b5c1da transparent;
 }
@@ -19,11 +58,11 @@
   gap: 10px;
   padding: 10px;
   border-radius: 16px;
-  align-self: start;
   background: color-mix(in srgb, var(--pale) 75%, #f4f7fb);
   scroll-snap-align: start;
 }
 .task-lane > header {
+  flex: none;
   padding: 5px 6px;
 }
 .task-lane > header > a {
@@ -54,7 +93,29 @@
   margin-top: 7px;
   font-size: 12px;
 }
-.task-lane > p {
+.task-lane-cards {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 10px;
+  min-block-size: 0;
+  /* Card content contributes to scroll height only. */
+  contain: size;
+  overflow: hidden auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #b5c1da transparent;
+  scrollbar-gutter: stable;
+  padding: 3px;
+  margin: -3px;
+}
+.task-lane-cards > * {
+  flex: none;
+}
+.fleet-desk .lg-work :is(.task-lanes, .task-lane-cards):focus-visible {
+  outline-offset: -2px;
+}
+.task-lane-cards > p {
   text-align: center;
   padding: 34px 0;
   color: var(--muted);
@@ -122,37 +183,12 @@
   min-height: 31px;
   padding-inline: 10px;
 }
-.task-lane summary {
-  list-style: none;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--stage);
-  font-size: 13px;
-  min-height: 34px;
-  justify-content: center;
-  cursor: pointer;
-}
-.task-lane summary span + span,
-.task-lane details[open] summary span:first-child {
-  display: none;
-}
-.task-lane details[open] summary span + span {
-  display: inline;
-}
-.task-lane details[open] summary svg {
-  transform: rotate(180deg);
-}
-.task-lane details .queue-job {
-  margin-top: 10px;
-}
 @media (max-width: 740px) {
   .task-lanes {
     grid-template-columns: repeat(5, 85%);
     gap: 10px;
   }
-  .fleet-desk .lg-work .queue-job .btn.compact,
-  .task-lane summary {
+  .fleet-desk .lg-work .queue-job .btn.compact {
     min-height: 40px;
   }
 }

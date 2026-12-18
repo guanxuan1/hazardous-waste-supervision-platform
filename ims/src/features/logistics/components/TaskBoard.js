@@ -54,22 +54,9 @@ function board(rows, c) {
      <a href="#${next[status]}">${status} <b>${items.length}</b>${icon('ArrowUpRight', 16)}</a>
      <small>申报合计　${tons(sum(items, 'amount'))}</small>
     </header>
-    ${
-      items
-        .slice(0, 3)
-        .map((row) => task(row, c))
-        .join('') || '<p>暂无任务</p>'
-    }
-    ${
-      items.length > 3
-        ? `<details><summary><span>展开其余 ${items.length - 3} 批</span><span>收起</span>${icon('ChevronDown', 15)}</summary>
-     ${items
-       .slice(3)
-       .map((row) => task(row, c))
-       .join('')}
-    </details>`
-        : ''
-    }
+    <div class="task-lane-cards"${items.length ? ` tabindex="0" role="region" aria-label="${status}任务"` : ''}>
+      ${items.map((row) => task(row, c)).join('') || '<p>暂无任务</p>'}
+    </div>
    </section>`,
     )
     .join('')}
