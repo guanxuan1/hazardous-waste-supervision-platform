@@ -44,12 +44,13 @@ export function mapPanel(c, scope) {
         let at = 0
         while (at < lengths.length - 1 && remaining > lengths[at]) remaining -= lengths[at++]
         const [x, y] = route[at].map((v, d) => v + ((route[at + 1][d] - v) * remaining) / (lengths[at] || 1))
-        return `<a class="pin truckPin" style="${place([x, y])}" href="#tracking/${esc(b.id)}" title="查看 ${esc(b.plate)} 轨迹">${icon('Truck', 19)}<b>${esc(b.plate)}</b></a>`
+        return `<a class="pin truckPin" style="${place([x, y])}" href="#dispatch/${esc(b.id)}" title="查看 ${esc(b.plate)} 轨迹">${icon('Truck', 19)}<b>${esc(b.plate)}</b></a>`
       })
       .join('')
     return `<div class="geo"><img alt="园区路网" src="/assets/streets.svg"><svg class="fleetMap" viewBox="0 82 780 265.2" preserveAspectRatio="none" fill="none" stroke-linejoin="round">${tracks}</svg>${locations}${cars}<small>模拟轨迹　${trips.length} 辆在途</small></div>`
   }
-  const expand = () => modal('辖区收运示意图', paint() + link('进入车辆在途监控', 'tracking', 'primary'))
-  return `<section class="panel boardMap"><div class="bar"><h2>收运监管地图</h2><div class="legend flex"><span><i></i>产废企业</span><span><i></i>处置单位</span><span>${icon('Truck', 16)}收运车辆</span>${link('在途监控' + icon('ArrowUpRight', 14), 'tracking')}</div></div>
+  const expand = () =>
+    modal('辖区收运示意图', paint() + link('查看在途任务', 'dispatch/in-transit', 'primary'))
+  return `<section class="panel boardMap"><div class="bar"><h2>收运监管地图</h2><div class="legend flex"><span><i></i>产废企业</span><span><i></i>处置单位</span><span>${icon('Truck', 16)}收运车辆</span>${link('在途监控' + icon('ArrowUpRight', 14), 'dispatch/in-transit')}</div></div>
  ${paint()}${ib('Maximize', '查看大图', expand)}</section>`
 }

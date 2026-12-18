@@ -30,8 +30,8 @@ export const manifestColumn = ['联单编号', (r) => esc(r.manifest || '待关�
 export function trackingLink(batch) {
   if (!batch.plate) return ''
   return batch.status === '已派车'
-    ? link('路线预演', 'routes/' + batch.id)
-    : link('查看轨迹', 'tracking/' + batch.id)
+    ? link('路线预演', 'dispatch/' + batch.id)
+    : link('查看轨迹', 'dispatch/' + batch.id)
 }
 
 export function batchTable(c, { rows, focus }, { title, reference, actions, detailLabel = '详情' }) {
