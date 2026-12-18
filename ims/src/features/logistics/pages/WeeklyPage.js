@@ -43,11 +43,6 @@ function decide(c, r) {
         ...values,
         kind: 'weekly',
         source: r.id,
-        week: r.week,
-        pending: r.qty,
-        recommendation: r.suggestion,
-        basis: r.reference,
-        sampleIds: r.history.map((b) => b.id + ' ' + b.received + '吨').join('、') || '无签收样本',
       }),
     '记录决定',
   )
@@ -64,23 +59,14 @@ function decide(c, r) {
 export default function WeeklyPage(c) {
   const next = nextPeriod(c.today)
   const rows = priority(
-    forecastBySite(c.data, c.today).map((r) => {
+    forecastBySite(c).map((r) => {
       const records = weeklyRecords(c.data.dossiers, r.id, next)
       const latest = records[0]
-      const suggestion = r.frequency ? r.frequency + ' 车次 / 周' : r.project?.rhythm || '待核对'
-      const basis = r.peer
-        ? '相似点位 · ' +
-          r.peer.t.company +
-          ' / ' +
-          r.peer.t.name +
-          (r.peer.matching ? ' · 同实验类型' : ' · 同代码、相近容量')
-        : r.basis
       return {
         ...r,
         records,
         latest,
-        suggestion,
-        reference: basis + ' · 样本 ' + r.history.length + ' 批',
+        suggestion: r.recommendation,
         status: latest?.status || '待决定',
       }
     }),
@@ -132,7 +118,7 @@ export default function WeeklyPage(c) {
     head,
     info(
       next +
-        ' 起的 7 日计划。按近 28 天签收量估算周均需求。本站少于两批时优先参考同代码、同实验类型且容量相近的点位。按最新决定统计，排入计划后仍需办理预约和派车。',
+        ' 起的 7 日计划。按近 28 天签收间隔预测，样本不足时参考同代码点位。无法估算车次时参考改造档案中的初始节奏。按最新决定统计，排入计划后仍需办理预约和派车。',
     ),
     table({
       title: '点位计划',

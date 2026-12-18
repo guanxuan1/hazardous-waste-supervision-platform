@@ -54,7 +54,7 @@ export default function CampusPage(c) {
     pending = d.batches.filter((r) => r.status === '待派车')
   const selected = new Set(pending.filter((r) => !c.pageId || r.id === c.pageId).map((r) => r.id))
   const grouped = new Map()
-  for (const row of forecastBySite(d, c.today)) {
+  for (const row of forecastBySite(c)) {
     const node = sitePoint(row)
     if (!grouped.has(node)) grouped.set(node, [])
     grouped.get(node).push({ ...d.sites.find((s) => s.id === row.id), ...row })
