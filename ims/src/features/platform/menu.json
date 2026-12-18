@@ -3,7 +3,12 @@
   "title": "平台管理",
   "icon": "Settings",
   "banner": "meter",
+  "landing": "platform",
   "pages": [
+    {
+      "id": "platform",
+      "title": "平台总览"
+    },
     {
       "id": "messages",
       "title": "政企协同"
@@ -35,6 +40,10 @@
     {
       "id": "logs",
       "title": "系统审计日志"
+    },
+    {
+      "id": "services",
+      "title": "分角色办事指南"
     }
   ]
 }
