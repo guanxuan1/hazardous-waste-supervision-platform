@@ -14,6 +14,16 @@ body.ims dialog {
 :root {
   background: var(--at-bg);
   scrollbar-color: #44626d #081419;
+  /* Hide only the document scrollbar on the far right; inner scrollers keep theirs. */
+  scrollbar-width: none;
+}
+:root::-webkit-scrollbar {
+  display: none;
+}
+/* scrollbar-width inherits, so restore the default for the body and everything below it. */
+body,
+body * {
+  scrollbar-width: auto;
 }
 body.ims {
   background: transparent;
