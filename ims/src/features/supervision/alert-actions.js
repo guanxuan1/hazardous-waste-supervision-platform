@@ -1,5 +1,5 @@
 import { btn, form, icon } from '../../components/operations/ui.js'
-import { field, note } from '../shared/record-controls.js'
+import { field, note, reviewer, inspectorNames } from '../shared/record-controls.js'
 
 export function raise(c, b) {
   const org = c.data.companies.map((r) => r.name)
@@ -7,7 +7,10 @@ export function raise(c, b) {
     '登记预警',
     [
       field('company', '关联单位', 'select', b?.company, { options: b ? [b.company] : org }),
-      field('type', '预警类型', 'text', b ? '计量待核实' : ''),
+      field('type', '预警类型', 'select', b ? '计量待核实' : '', {
+        allowOther: true,
+        options: ['计量待核实', '设备离线', '暂存液位超限', ...c.data.alerts.map((r) => r.type)],
+      }),
       field('level', '风险等级', 'select', '中风险', { options: ['低风险', '中风险', '高风险'] }),
       field('reason', '核查事项', 'textarea', b ? '批次 ' + b.id + ' 的计量记录需核对。' : ''),
     ],
@@ -32,8 +35,14 @@ const reviewNotes = {
 
 export function reviewActions(r, c) {
   function process(action, title) {
-    const fields = [note(reviewNotes[action])]
-    if (action === 'inspect') fields.unshift(field('owner', '核查人', 'text', r.owner || ''))
+    const actor =
+      action === 'inspect'
+        ? field('owner', '核查人', 'select', c.actorName, {
+            options: [...new Set([c.actorName, ...inspectorNames(c.data)])],
+            hint: r.owner ? '上次核查人 · ' + r.owner : '',
+          })
+        : reviewer(c, '复核人')
+    const fields = [actor, note(reviewNotes[action])]
     form(title, fields, (v) => c.act(action, 'alerts', r.id, v), title)
   }
 
