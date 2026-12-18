@@ -44,7 +44,7 @@ export function vehicleView(c, rows, pick) {
           : 2
   const fleet = [...c.data.vehicles].sort((a, b) => order(a) - order(b))
   queueMicrotask(() => {
-    const view = document.querySelector('.van-view')
+    const view = document.querySelector('.fleet-shell[data-page="dispatch"] .van-view')
     if (!view) return
     const field = view.querySelector('input')
     const state = view.querySelector('select')

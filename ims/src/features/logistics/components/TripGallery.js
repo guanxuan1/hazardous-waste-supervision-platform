@@ -14,17 +14,17 @@ function routeImage(row, trip) {
   const line = path.join(' ')
   return `<svg class="trip-image" viewBox="0 82 780 265.2" aria-hidden="true" preserveAspectRatio="none">
  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
-  <polyline points="${line}" stroke="white" stroke-width="17"/>
+  <polyline points="${line}" stroke="var(--at-bg)" stroke-width="17"/>
   <polyline points="${line}" stroke="currentColor" stroke-width="8"/>
-  ${row.status === '在途' ? `<polyline points="${line}" stroke="#122035" pathLength="100" stroke-dasharray="${tripPercent(row)} 100" stroke-width="8"/>` : ''}
+  ${row.status === '在途' ? `<polyline points="${line}" stroke="var(--at-accent)" pathLength="100" stroke-dasharray="${tripPercent(row)} 100" stroke-width="8"/>` : ''}
  </g>
  ${trip.stops
    .map((stop) => {
      const [x, y] = points[sitePoint(stop)]
-     return `<circle cx="${x}" cy="${y}" r="14" fill="white" stroke="currentColor" stroke-width="8"/>`
+     return `<circle cx="${x}" cy="${y}" r="14" fill="var(--at-panel)" stroke="currentColor" stroke-width="8"/>`
    })
    .join('')}
- <rect x="${endX - 14}" y="${endY - 14}" width="28" height="28" rx="5" stroke="white" stroke-width="5" fill="#182239"/>
+  <rect x="${endX - 14}" y="${endY - 14}" width="28" height="28" rx="5" stroke="var(--at-bg)" stroke-width="5" fill="var(--at-warn)"/>
  </svg>`
 }
 

@@ -28,7 +28,7 @@ function task(row, c) {
 function board(rows, c) {
   const groups = stages.slice(1).map((status) => ({ status, items: rows.filter((r) => r.status === status) }))
   queueMicrotask(() => {
-    const panel = document.querySelector('.task-lanes')
+    const panel = document.querySelector('.fleet-shell[data-page="tasks"] .task-lanes')
     if (!panel) return
     const target = panel.querySelector('.queue-job[aria-current]') ?? panel.querySelector('.queue-job')
     const lane = target?.closest('.task-lane')
@@ -36,8 +36,8 @@ function board(rows, c) {
   })
   const shortcuts = groups
     .map(({ status, items }, i) => {
-      const jump = c.event(() => {
-        const panel = document.querySelector('.task-lanes')
+      const jump = c.event((e) => {
+        const panel = e.target.closest('.task-jumps').nextElementSibling
         const lane = panel.children[i]
         panel.scrollLeft = lane.offsetLeft
         lane.querySelector('a').focus({ preventScroll: true })

@@ -12,8 +12,8 @@ export function comparison(row, peak) {
   return `<div class="batch-inset weight-pair">
    <div class="weight-rings">
      <svg viewBox="0 0 128 128" aria-hidden="true">
-      ${arc(57, peak, '#e0e6f3')}${arc(43, peak, '#e0e6f3')}
-      ${arc(57, row.amount, '#5465cf')}${weighed ? arc(43, row.handover, '#129683') : ''}
+      ${arc(57, peak, 'var(--at-line)')}${arc(43, peak, 'var(--at-line)')}
+      ${arc(57, row.amount, 'var(--at-blue)')}${weighed ? arc(43, row.handover, 'var(--at-accent)') : ''}
      </svg>
      <span><small>${weighed ? '交接差值' : '交接状态'}</small><b>${delta}</b></span>
    </div>
