@@ -13,6 +13,7 @@ const orders = new Set()
 const routes = new Map()
 const indexes = new Map()
 const entries = new Set()
+const landings = new Map()
 
 for (const dir of readdirSync(features, { withFileTypes: true })) {
   if (!dir.isDirectory()) continue
@@ -26,7 +27,14 @@ for (const dir of readdirSync(features, { withFileTypes: true })) {
   assert(Number.isInteger(menu.order) && !orders.has(menu.order), feature + ' 菜单顺序重复或未定义')
   orders.add(menu.order)
   assert(menu.title && menu.pages.length, feature + ' 缺少菜单标题或页面')
-  if (feature !== 'workspace') assert(Object.hasOwn(icons, menu.icon), feature + ' 菜单图标不存在')
+  if (feature !== 'workspace') {
+    assert(Object.hasOwn(icons, menu.icon), feature + ' 菜单图标不存在')
+    landings.set(menu.order, menu.landing)
+    assert(
+      menu.pages.some(({ id }) => id === menu.landing),
+      feature + ' 缺少有效的模块入口',
+    )
+  }
   assert(existsSync(join(root, 'frontend/public/assets', menu.banner + '.png')), feature + ' 头图不存在')
   const files = new Set(readdirSync(pages).filter((name) => /\.(?:[tj]sx?)$/.test(name)))
   const lines = [
@@ -60,10 +68,23 @@ for (const dir of readdirSync(features, { withFileTypes: true })) {
   indexes.set(join(path, 'README.md'), lines.join('\n') + '\n')
 }
 
-for (const id of ['home', 'notices']) assert(routes.get(id) === 'workspace', '缺少工作台入口 ' + id)
+assert(routes.get('notices') === 'workspace', '缺少工作台公告')
+assert(!routes.has('home') && landings.get(1) === 'registry', '工作台默认进入档案总览')
 const catalog = read(join(root, 'frontend/src/features/portal/content/catalog.ts'))
 for (const [, id] of catalog.matchAll(/\broute:\s*['"]([^'"]+)['"]/g)) {
   assert(routes.has(id), '门户指向未知工作台页面 #' + id)
+  entries.add(id)
+}
+for (const id of landings.values()) assert(entries.has(id), '门户缺少模块入口 #' + id)
+const cards = Array.from(
+  catalog.split('export const stages')[0].matchAll(/\broute:\s*['"]([^'"]+)['"]/g),
+  (m) => m[1],
+)
+const ordered = [...landings].sort(([a], [b]) => a - b).map(([, page]) => page)
+assert.deepEqual(cards, ordered, '门户卡片须依次对应每个业务模块')
+const workflow = read(join(root, 'frontend/src/features/portal/components/Workflow.tsx'))
+for (const [, id] of workflow.matchAll(/<ImsLink\s+to="([^"]+)"/g)) {
+  assert(routes.has(id), '门户流程指向未知工作台页面 #' + id)
   entries.add(id)
 }
 assert(entries.size, '未发现门户入口')

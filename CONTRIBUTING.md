@@ -1,19 +1,19 @@
 # 团队协作与页面分工
 
-在下表选择模块，点击模块名查看页面文件和本地预览链接。工作台有 48 个业务页面，加上首页和公告共 50 个。一个页面对应一个入口文件，可以分给不同开发者。
+在下表选择模块，点击模块名查看页面文件和本地预览链接。工作台有 57 个业务页面和 6 个模块总览，加上公告共 64 个入口。七个模块在同一个工作区切换，每个入口可单独维护。
 
 | 模块 | 页数 | 建议分工与共用逻辑 |
 | --- | ---: | --- |
-| [工作台](ims/src/features/workspace/README.md) | 2 | 首页、公告。待办和风险面板在 `workspace/components`，指标与地图和驾驶舱共用 |
-| [基础档案](ims/src/features/registry/README.md) | 8 | 企业、产废点、设施、车、人、设备、废物、合同。跨页面复用的字段在 `registry/resources` |
-| [源头溯源](ims/src/features/traceability/README.md) | 7 | 试剂、画像、监测、申报、批次、联单、追溯。点位计算在 `monitoring`，批次详情和证据在 `traceability` |
-| [收运调度](ims/src/features/logistics/README.md) | 5 | 预约、预测、任务看板、收运任务工作台、现场交接。工作台统一维护派车、路线、跟踪与回单。`domain` 放计算，`actions` 放办理操作，`components` 放轨迹和地图 |
-| [处置监管](ims/src/features/disposal/README.md) | 6 | 签收、库存、处置、利用、凭证、去向。与调度共享批次状态和办理入口 |
-| [智能校验与监管](ims/src/features/supervision/README.md) | 8 | 核算、计量、偏差、异常、预警、复核、抽查、执法。计量与工单记录分别维护 |
-| [运营分析](ims/src/features/analysis/README.md) | 6 | 驾驶舱、产废、收运、处置、风险、综合。每页选择指标，共用 `metrics.ts` 统计口径和明细组件 |
-| [平台管理](ims/src/features/platform/README.md) | 8 | 协同、报送、运维、接口、模型、规则、权限、日志。运维引用设备档案字段 |
+| [工作台](ims/src/features/workspace/README.md) | 1 | 系统公告。七模块共用 `layouts/Workspace.tsx` 和 `layouts/Navigation.tsx` |
+| [基础档案](ims/src/features/registry/README.md) | 10 | 档案总览、实验室改造、企业、产废点、设施、车、人、设备、废物、合同。跨页面复用的字段在 `registry/resources` |
+| [源头溯源](ims/src/features/traceability/README.md) | 9 | 溯源总览、废水申报、试剂、画像、监测、申报、批次、联单、追溯。点位计算在 `monitoring`，批次详情和证据在 `traceability` |
+| [收运调度](ims/src/features/logistics/README.md) | 8 | 周计划、园区沙盘、司机反馈、预约、预测、任务看板、收运任务工作台、现场交接。工作台统一维护派车、路线、跟踪与回单。`domain` 放计算，`actions` 放办理操作，`components` 放轨迹和地图 |
+| [处置监管](ims/src/features/disposal/README.md) | 8 | 处置总览、收水与处理排放、签收、库存、处置、利用、凭证、去向。与调度共享批次状态和办理入口 |
+| [智能校验与监管](ims/src/features/supervision/README.md) | 10 | 监管总览、风险线索、核算、计量、偏差、异常、预警、复核、抽查、执法。计量与工单记录分别维护 |
+| [运营分析](ims/src/features/analysis/README.md) | 8 | 运营总览、废水平衡、驾驶舱、产废、收运、处置、风险、综合。每页选择指标，共用 `metrics.ts` 统计口径和明细组件 |
+| [平台管理](ims/src/features/platform/README.md) | 10 | 平台总览、办事指南、协同、报送、运维、接口、模型、规则、权限、日志。运维引用设备档案字段 |
 
-门户由 [首页](frontend/src/views/home/HomePage.tsx)、[导航和目录](frontend/src/components/layout/)、[设施、流程与模块入口](frontend/src/features/portal/components/) 组成。服务端按[模块与业务职责](backend/README.md)分工。申报、收运、处置和预警共用同一批次，改动状态流转时同步核对[业务验收条件](prd/监管业务.md)和[接口约定](docs/backend/api-contracts.md)。
+门户由 [首页](frontend/src/views/home/HomePage.tsx)、[导航和登录](frontend/src/components/layout/)、[业务流程与模块入口](frontend/src/features/portal/components/)、[画廊场景](frontend/src/features/portal/scene/) 组成。服务端按[模块与业务职责](backend/README.md)分工。申报、收运、处置和预警共用同一批次，改动状态流转时同步核对[业务验收条件](prd/监管业务.md)和[接口约定](docs/backend/api-contracts.md)。
 
 ## 第一次开发
 
@@ -33,7 +33,7 @@ node scripts/workspace.mjs dev
 1. 在 `ims/src/features/<模块>/menu.json` 的 `pages` 中登记页面标识与标题，例如 `{"id":"routeAudit","title":"路线复核"}`。顺序即显示顺序。保留已有标识，收藏和工作流链接依赖它。
 2. 在同一模块的 `pages/RouteAuditPage.tsx` 默认导出 React 组件。标识首字母大写并加 `Page`，例如 `routeAudit` 对应 `RouteAuditPage`。路由自动发现并按访问需要加载，入口为 `/ims/#routeAudit`，可选的第二段是记录编号。
 3. 页面私有的表单、组件和样式放在本模块。通用交互从模块公共文件引用。迁移已有 JS 页面时，使用同名 TSX 替代原入口，并核对岗位、计量单位、错误提示和导出。
-4. 在仓库根运行 `node scripts/check-pages.mjs --write` 更新受影响的页面索引。`node scripts/check-pages.mjs` 会检查路由冲突、缺失和未登记的页面、门户引用和索引同步。新增一级模块时设置唯一的 `order`，同步[门户目录](frontend/src/features/portal/content/catalog.ts)和本表。
+4. 在仓库根运行 `node scripts/check-pages.mjs --write` 更新受影响的页面索引。`node scripts/check-pages.mjs` 会检查路由冲突、缺失和未登记的页面、门户引用和索引同步。新增一级模块时设置唯一的 `order` 和本模块的默认入口 `landing`，同步[门户目录](frontend/src/features/portal/content/catalog.ts)和本表。
 
 ```tsx
 import type { View } from '../../supervision/operations'
