@@ -21,7 +21,7 @@ function showForecast(r, c) {
       ['建议频次', frequency(r)],
     ]) +
       info(
-        '按最近 28 天内申报且已签收的批次净重合计除以 4，得到周均需求。样本少于 2 批时优先参考同废物代码、暂存容量接近的点位。按周均量与待安排量较大值除以可用车型最大载重，向上取整。',
+        '按最近 28 天内申报且已签收的批次净重合计除以 4，得到周均需求。样本少于 2 批时在同废物代码点位中优先参考实验类型相同、暂存容量接近的点位。按周均量与待安排量较大值除以可用车型最大载重，向上取整。',
       ) +
       `<div class="lg-samples">${r.history.map((b) => `<div class="bar">${jump(esc(b.id), 'trace', b.id)}${esc(b.date)}<b>${tons(b.received)}</b></div>`).join('')}</div>`,
   )
@@ -59,19 +59,27 @@ export default function ForecastPage(context) {
     render: (part, filtered) => demandChart(part, filtered, frequency, (r) => actions(r, true)),
   }
   return workArea(
-    kpis([
-      ['产废点', rows.length, '个', 'MapPin'],
-      ['待安排量', fmt(sum(rows, 'qty')), '吨', 'Package'],
-      ['下周预测合计', fmt(sum(rows, 'week')), '吨', 'ChartSpline'],
-      ['待补充样本', rows.filter((s) => s.week == null).length, '个', 'ClipboardList'],
-    ]),
+    kpis(
+      [
+        ['产废点', rows.length, '个', 'MapPin'],
+        ['待安排量', fmt(sum(rows, 'qty')), '吨', 'Package'],
+        ['下周预测合计', fmt(sum(rows, 'week')), '吨', 'ChartSpline'],
+        ['待补充样本', rows.filter((s) => s.week == null).length, '个', 'ClipboardList'],
+      ],
+      [
+        'sites',
+        { match: (r) => r.qty > 0 },
+        { match: (r) => r.week != null },
+        { filter: { basis: '样本不足' } },
+      ],
+    ),
     info('基于近 28 天签收量估算下周需求。样本不足的点位不计入预测合计。生成收运任务前，企业仍需确认预约。'),
     list(
       context,
       '分点位需求预测',
       rows,
       columns,
-      jump('收运预约', 'booking'),
+      jump('收运周计划', 'weekly') + jump('收运预约', 'booking'),
       [
         ['zone', '全部园区'],
         ['basis', '全部依据'],

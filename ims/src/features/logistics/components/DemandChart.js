@@ -63,9 +63,10 @@ export function demandChart(pageRows, filteredRows, frequency, actions) {
     ) {
       scroll.scrollLeft = button.offsetLeft - (scroll.clientWidth - button.offsetWidth) / 2
     }
-    root.querySelector('.demand-summary').innerHTML = summary(pageRows[active], frequency, actions)
     // Replacing just the summary keeps keyboard focus on the chart.
-    clean()
+    const panel = root.querySelector('.demand-summary')
+    panel.innerHTML = summary(pageRows[active], frequency, actions)
+    clean(panel)
   }
 
   const arrows =
