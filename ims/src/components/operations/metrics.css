@@ -1,0 +1,84 @@
+.fleet-desk .lg-work .kpis .metric {
+  text-align: left;
+  transition:
+    background-color 0.2s,
+    box-shadow 0.2s;
+}
+.fleet-desk .lg-work .kpis .metric:is(:hover, :focus-visible) {
+  transform: none;
+  background: var(--at-raised);
+}
+.fleet-desk .lg-work .kpis .metric[aria-current] {
+  background: var(--at-raised);
+  box-shadow: inset 0 -3px var(--gloss);
+}
+.fleet-desk .lg-work .metric .klabel .glyph:last-child {
+  margin-left: auto;
+  width: 16px;
+  color: var(--gloss);
+  transition: transform 0.18s;
+}
+.fleet-desk .metric:hover .klabel .glyph:last-child {
+  transform: translate(2px, -2px);
+}
+.metric-scope {
+  padding: 15px 18px;
+  border-radius: 12px;
+  border: 1px solid var(--at-line);
+  background: var(--at-panel);
+  scroll-margin-block-start: 14px;
+}
+.metric-scope > div,
+.metric-scope nav,
+.metric-scope a,
+.metric-scope h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.metric-scope > div {
+  justify-content: space-between;
+}
+.fleet-desk .lg-work .metric-scope h2 {
+  font-weight: 600;
+  font-size: 16px;
+  letter-spacing: 0;
+}
+.metric-scope h2 span,
+.metric-scope a {
+  color: var(--at-blue);
+  font-size: 14px;
+}
+.metric-scope a {
+  min-height: 32px;
+}
+.metric-scope nav {
+  margin-top: 10px;
+}
+.metric-scope nav a {
+  background: var(--at-raised);
+  padding: 5px 13px;
+  border: 1px solid var(--at-line);
+  border-radius: 30px;
+  overflow-wrap: anywhere;
+}
+.metric-scope .metric-clear:hover {
+  text-decoration: underline;
+}
+.metric-scope nav a:is([aria-current], :hover) {
+  background: var(--at-accent);
+  color: var(--at-bg);
+}
+@media (max-width: 460px) {
+  .metric-scope {
+    padding: 10px 12px;
+  }
+  .fleet-desk .lg-work .metric .klabel {
+    gap: 4px;
+    font-size: 13px;
+  }
+  .fleet-desk .lg-work .metric .klabel .glyph:last-child {
+    width: 14px;
+  }
+}
