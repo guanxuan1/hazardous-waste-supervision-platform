@@ -14,19 +14,11 @@
     },
     {
       "id": "tasks",
-      "title": "收运任务管理"
+      "title": "收运任务看板"
     },
     {
       "id": "dispatch",
-      "title": "智能派车与配载"
-    },
-    {
-      "id": "routes",
-      "title": "路径优化"
-    },
-    {
-      "id": "tracking",
-      "title": "车辆在途监控"
+      "title": "收运任务工作台"
     },
     {
       "id": "handover",

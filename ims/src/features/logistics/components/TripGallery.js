@@ -1,6 +1,9 @@
 import { btn, esc, event, icon } from '../../../components/operations/ui.js'
 import { points } from '../domain/roadNetwork.js'
 import { tripPercent, sitePoint } from '../domain/routePlan.js'
+import { previewTrip } from '../domain/tripState.js'
+import { receipt } from './RouteBoard.js'
+import { actionFor } from './BatchTable.js'
 import { tone } from './BatchCard.js'
 import { tons } from './shared.js'
 
@@ -25,25 +28,25 @@ function routeImage(row, trip) {
  </svg>`
 }
 
-export function tripGallery(rows, context, selected, selectLabel, previewTrip, actionFor) {
+export function tripGallery(rows, context, selected, pick, check) {
   const tiles = rows.map((row) => {
     const { trip } = previewTrip(row, context)
     const active = row.id === selected
     const href = '#' + context.page + '/' + encodeURIComponent(row.id)
-    const caption = active ? '地图已选' : selectLabel
+    const caption = row.playback
     const percent = tripPercent(row)
     return `<article class="batch-card trip-tile" data-tone="${tone(row.status)}" data-batch="${esc(row.id)}" ${active ? 'aria-current="true"' : ''}>
+     <div class="trip-stamp"><span>${row.phase}</span>${row.exception ? '<b>异常</b>' : ''}<span>${esc(row.id)}${check(row)}</span></div>
      <a class="trip-target" href="${href}" ${
        active
          ? event((e) => {
              e.preventDefault()
-             e.target.closest('.fleet-desk')?.scrollIntoView()
+             pick(row.id)
            })
          : ''
      } aria-label="${caption} ${esc(row.id)} ${esc(row.company)}">
-       <div class="trip-stamp"><span>${esc(row.status)}</span><span>${esc(row.id)}</span></div>
        <div class="trip-mini">${routeImage(row, trip)}
-         <span class="trip-lens">${icon(active ? 'CheckCircle2' : 'ArrowUpRight', 16)}${caption}</span>
+         <span class="trip-lens">${icon(caption === '实时' ? 'Navigation' : caption === '回放' ? 'RefreshCw' : 'Route', 14)}${caption}</span>
        </div>
        <div class="trip-caption">
          <h3>${esc(row.company)}</h3>
@@ -51,7 +54,7 @@ export function tripGallery(rows, context, selected, selectLabel, previewTrip, a
        </div>
      </a>
      <div class="trip-driver">${icon('Truck', 16)}${esc(row.plate || '未派车')}<span>${esc(row.slot || '待预约')}</span></div>
-     ${context.page === 'tracking' ? `<div class="trip-progress">模拟进度 <progress value="${percent}" max="100"></progress> ${percent}%</div>` : ''}
+     ${row.phase === '在途' ? `<div class="trip-progress">模拟进度 <progress data-live-meter value="${percent}" max="100"></progress> <span data-live-progress>${percent}%</span></div>` : ''}
      <div class="trip-facts">
        <span>预计里程<b>${trip.km.toFixed(1)} km</b></span>
        <span>预计用时<b>${trip.mins} 分钟</b></span>
@@ -59,7 +62,7 @@ export function tripGallery(rows, context, selected, selectLabel, previewTrip, a
      </div>
      <footer class="batch-foot">
        <span>${esc(row.waste)}</span>
-       <div>${btn('详情', () => context.detail(row.id), 'ghost compact')}${actionFor(row, context)}</div>
+       <div>${btn('详情', () => context.detail(row.id), 'ghost compact')}${row.phase === '已签收' ? btn('查看回单', () => receipt(row, context).open(), 'compact') : actionFor(row, context)}</div>
      </footer>
    </article>`
   })

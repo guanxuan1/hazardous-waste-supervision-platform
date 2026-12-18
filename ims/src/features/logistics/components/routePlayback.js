@@ -1,60 +1,118 @@
 import { icon } from '../../../components/operations/ui.js'
 
-export function setupMap() {
+// A simulated clock per in-transit batch keeps the marker moving across view changes.
+// Seeking a previous position changes only the map, never the live telemetry or business state.
+const started = new Map()
+
+export function setupMap(batchId, mode, minutes) {
   const root = document.querySelector('.lg-map')
-  if (!root) return
-  const canvas = root.querySelector('.lg-canvas'),
-    plane = canvas.querySelector('.lg-plane')
-  const line = plane.querySelector('.lg-road'),
-    truck = plane.querySelector('.lg-truck')
-  const slider = root.querySelector('input[type=range]'),
-    button = root.querySelector('[data-play]')
-  let frame = 0,
-    position = +slider.value
+  if (!root || root.dataset.ready) return
+  root.dataset.ready = 'true'
+  const canvas = root.querySelector('.lg-canvas')
+  const plane = canvas.querySelector('.lg-plane')
+  const line = plane.querySelector('.lg-road')
+  const trail = plane.querySelector('.lg-trail')
+  const truck = plane.querySelector('.lg-truck')
+  const slider = root.querySelector('input[type=range]')
+  const button = root.querySelector('[data-play]')
+  const output = root.querySelector('output')
+  const distance = line.getTotalLength()
+  const live = mode === '实时'
+  const seed = +slider.value
+  let frame = 0
+  let timer = 0
+  let position = seed
+  let latest = seed
+  let following = live
+
   const centerTruck = () => {
     canvas.scrollLeft = truck.offsetLeft - canvas.clientWidth / 2
     canvas.scrollTop = truck.offsetTop - canvas.clientHeight / 2
   }
   const show = (n) => {
-    position = Math.min(100, n)
-    const p = line.getPointAtLength((line.getTotalLength() * position) / 100)
+    position = Math.max(0, Math.min(live ? latest : 100, n))
+    const p = line.getPointAtLength((distance * position) / 100)
     truck.style.left = (p.x / 780) * 100 + '%'
     truck.style.top = ((p.y - 82) / 265.2) * 100 + '%'
+    trail.setAttribute('stroke-dasharray', position + ' 100')
     slider.value = position
-    root.querySelector('output').textContent = Math.round(position) + '%'
+    output.textContent = (live ? Math.floor(position) : Math.round(position)) + '%'
+    slider.setAttribute('aria-valuetext', output.textContent)
+    // A route segment can leave the viewport on narrow screens and after zooming.
+    const x = truck.offsetLeft - canvas.scrollLeft
+    const y = truck.offsetTop - canvas.scrollTop
+    if (x < 30 || y < 30 || x > canvas.clientWidth - 56 || y > canvas.clientHeight - 30) centerTruck()
   }
-  const stop = () => {
+  function pause() {
+    following = false
     cancelAnimationFrame(frame)
     frame = 0
-    button.innerHTML = icon('Play', 15) + '轨迹回放'
+    button.innerHTML = icon(live ? 'Crosshair' : 'Play', 15) + (live ? '回到实时' : mode)
+    button.title = live ? '恢复实时跟随' : mode
   }
   slider.oninput = () => {
-    stop()
+    pause()
     show(+slider.value)
     centerTruck()
   }
-  button.onclick = () => {
-    if (frame) return stop()
-    if (position >= 100) show(0)
-    const t0 = performance.now() - position * 110
-    const tick = (t) => {
+
+  if (live) {
+    const scene = root.closest('.lg-work')
+    const targets = '.lg-focus, [data-batch="' + CSS.escape(batchId) + '"]'
+    if (!started.has(batchId)) started.set(batchId, performance.now())
+    const t0 = started.get(batchId)
+    const refresh = () => {
       if (!root.isConnected) return
-      show((t - t0) / 110)
-      // A route segment can leave the viewport on narrow screens and after zooming.
-      const x = truck.offsetLeft - canvas.scrollLeft
-      const y = truck.offsetTop - canvas.scrollTop
-      if (x < 30 || y < 30 || x > canvas.clientWidth - 56 || y > canvas.clientHeight - 30) centerTruck()
-      if (position >= 100) stop()
-      else frame = requestAnimationFrame(tick)
+      const elapsed = performance.now() - t0
+      latest = Math.min(100, seed + elapsed / (Math.max(1, minutes) * 600))
+      const progress = Math.floor(latest)
+      const left = Math.ceil((minutes * (100 - latest)) / 100)
+      for (const target of scene.querySelectorAll(targets)) {
+        const value = target.querySelector('[data-live-progress]')
+        const eta = target.querySelector('[data-live-eta]')
+        const meter = target.querySelector('[data-live-meter]')
+        if (value) value.textContent = progress + '%'
+        if (eta) eta.textContent = left ? '约 ' + left + ' 分钟' : '0 分钟'
+        if (meter) meter.value = progress
+      }
+      if (following) show(latest)
+      if (latest < 100) timer = setTimeout(refresh, 1000)
     }
-    button.innerHTML = icon('Pause', 15) + '暂停回放'
-    frame = requestAnimationFrame(tick)
+    const follow = () => {
+      following = true
+      button.innerHTML = icon('Pause', 15) + '实时'
+      button.title = '暂停实时跟随'
+      show(latest)
+      centerTruck()
+    }
+    button.onclick = () => (following ? pause() : follow())
+    refresh()
+    follow()
+  } else {
+    button.onclick = () => {
+      if (frame) return pause()
+      if (position >= 100) show(0)
+      const t0 = performance.now() - position * 110
+      const tick = (t) => {
+        if (!root.isConnected) return
+        show((t - t0) / 110)
+        if (position >= 100) pause()
+        else frame = requestAnimationFrame(tick)
+      }
+      button.title = '暂停' + mode
+      button.innerHTML = icon('Pause', 15) + button.title
+      frame = requestAnimationFrame(tick)
+    }
+    show(position)
+    centerTruck()
   }
-  show(position)
-  centerTruck()
+
   const viewport = new ResizeObserver(() => {
-    if (!root.isConnected) viewport.disconnect()
-    else centerTruck()
+    if (!root.isConnected) {
+      viewport.disconnect()
+      clearTimeout(timer)
+      cancelAnimationFrame(frame)
+    } else centerTruck()
   })
   viewport.observe(canvas)
   let zoom = 1

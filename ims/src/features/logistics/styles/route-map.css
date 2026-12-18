@@ -14,24 +14,96 @@
   flex-wrap: wrap;
   row-gap: 8px;
 }
-.lg-toggle {
-  background: #eff4ef;
-  border-radius: 7px;
-  gap: 2px;
-  padding: 3px;
+.fleet-desk .lg-work .lg-split .lg-map {
+  gap: 14px;
 }
-.lg-toggle button {
+.lg-strategies {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.lg-strategies button {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px 4px;
+  border: 1px solid #d5ddeb;
+  border-radius: 12px;
+  padding: 10px 15px;
+  background: white;
+  color: #414f66;
   font-size: 13px;
-  line-height: 27px;
-  background: none;
-  color: #597463;
-  border: none;
-  padding: 0 12px;
-  border-radius: 5px;
+  line-height: 1.35;
 }
-.lg-toggle button[aria-pressed='true'] {
-  background: var(--green);
-  color: white;
+.lg-strategies button:hover {
+  border-color: #7594dc;
+}
+.lg-strategies button[aria-pressed='true'] {
+  color: #1e49a9;
+  border-color: var(--fleet-blue);
+  background: #e8efff;
+  cursor: default;
+  transform: none;
+}
+.lg-route-action,
+.lg-route-name,
+.lg-route-estimate {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.lg-route-name {
+  font-weight: 550;
+}
+.lg-route-action {
+  font-weight: 500;
+  color: var(--fleet-blue);
+}
+.lg-route-estimate {
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  color: var(--ink);
+  font-size: clamp(15px, 1.15vw, 20px);
+}
+.lg-route-estimate b {
+  font-weight: 600;
+}
+.lg-route-estimate b::after {
+  content: '·';
+  margin-left: 8px;
+  color: #7b8ba5;
+}
+.lg-route-difference {
+  color: #365282;
+  margin-left: auto;
+  font-size: 12px;
+}
+@media (max-width: 620px) {
+  .lg-strategies {
+    gap: 6px;
+  }
+  .lg-strategies button {
+    padding: 9px;
+    font-size: 12px;
+  }
+  .lg-route-estimate {
+    font-size: 14px;
+    column-gap: 4px;
+  }
+  .lg-route-estimate b::after {
+    margin-left: 4px;
+  }
+  .lg-route-name svg {
+    display: none;
+  }
+  .lg-route-difference {
+    flex-basis: 100%;
+    text-align: left;
+  }
+}
+.lg-play button {
+  flex-shrink: 0;
 }
 .lg-mapframe {
   position: relative;
