@@ -4,5 +4,4 @@
 
 | 功能 | 本地预览 | 页面入口 |
 | --- | --- | --- |
-| 监管工作台 | [#home](http://127.0.0.1:8791/ims/#home) | [HomePage.tsx](pages/HomePage.tsx) |
 | 系统公告 | [#notices](http://127.0.0.1:8791/ims/#notices) | [NoticesPage.tsx](pages/NoticesPage.tsx) |
