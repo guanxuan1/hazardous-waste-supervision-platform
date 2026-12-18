@@ -20,7 +20,7 @@ export default function StockPage(context) {
     ['库存状态', (r) => tag(inventory(r) > 0 ? '在库' : '已出库')],
   ]
   return workArea(
-    disposalTotals(ledger),
+    disposalTotals(context, ledger),
     facilityCards(context, ledger.seen, '在库', inventory),
     disposalTable(context, '批次出入库台账', ledger.seen, columns, jump('处置记录', 'disposal')),
   )

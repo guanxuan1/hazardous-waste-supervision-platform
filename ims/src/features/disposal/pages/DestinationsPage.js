@@ -17,7 +17,7 @@ export default function DestinationsPage(context) {
     statusColumn,
   ]
   return workArea(
-    disposalTotals(ledger),
+    disposalTotals(context, ledger),
     facilityCards(
       context,
       ledger.arrived,

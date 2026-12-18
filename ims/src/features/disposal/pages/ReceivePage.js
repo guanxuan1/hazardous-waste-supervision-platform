@@ -23,7 +23,7 @@ export default function ReceivePage(context) {
     statusColumn,
   ]
   return workArea(
-    disposalTotals(ledger),
+    disposalTotals(context, ledger),
     info('签收后按本批次实收净重入库。签收与现场交接分别留存，存在计量差异时请核对原始记录。'),
     disposalTable(context, '签收登记', ledger.arrived, columns, jump('查看库存', 'stock')),
   )

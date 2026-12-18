@@ -16,7 +16,7 @@ export default function DisposalPage(context) {
     statusColumn,
   ]
   return workArea(
-    disposalTotals(ledger),
+    disposalTotals(context, ledger),
     info('登记处置会按当前签收量全量出库，同时关联回执。监管工单由复核员另行核验。'),
     disposalTable(context, '处置与待处理批次', ledger.seen, columns, jump('查看回执', 'receipts')),
   )

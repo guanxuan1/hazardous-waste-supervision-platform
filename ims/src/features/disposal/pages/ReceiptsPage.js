@@ -16,7 +16,7 @@ export default function ReceiptsPage(context) {
     ['处置量', (r) => tons(r.disposed)],
   ]
   return workArea(
-    disposalTotals(ledger),
+    disposalTotals(context, ledger),
     disposalTable(context, '已登记处置凭证', receipts, columns, jump('查询去向', 'destinations'), {
       filterStatus: false,
     }),
