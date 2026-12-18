@@ -6,6 +6,10 @@ import cn.waste.regulation.domain.repository.RegistryRepository;
 import static cn.waste.regulation.domain.Values.require;
 
 public record ReadRegistry(RegistryRepository repository) {
+    public Registry preview() {
+        return repository.preview();
+    }
+
     public Registry state() {
         return repository.read();
     }

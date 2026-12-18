@@ -3,8 +3,11 @@ package cn.waste.regulation.infrastructure.persistence;
 import cn.waste.regulation.domain.Change;
 import cn.waste.regulation.domain.RuleViolation;
 import cn.waste.regulation.domain.Values;
+import cn.waste.regulation.domain.model.Actor;
 import cn.waste.regulation.domain.model.Evidence;
+import cn.waste.regulation.domain.model.LoginAccount;
 import cn.waste.regulation.domain.model.Registry;
+import cn.waste.regulation.domain.repository.AccountRepository;
 import cn.waste.regulation.domain.repository.RegistryRepository;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
@@ -15,12 +18,13 @@ import java.nio.file.Path;
 import java.sql.*;
 import java.util.*;
 import java.util.function.BiFunction;
+import java.util.function.Function;
 
 /**
  * Keeps the existing SQLite contract. A writer obtains the lock before reading
  * the global version. Failures roll back history, sequence counters and files.
  */
-public final class SqliteRegistry implements RegistryRepository {
+public final class SqliteRegistry implements RegistryRepository, AccountRepository {
     private static final TypeReference<LinkedHashMap<String,Object>> RECORD = new TypeReference<>() {};
     private static final TypeReference<Map<String,List<Map<String,Object>>>> SNAPSHOT = new TypeReference<>() {};
     private final ObjectMapper json;
@@ -37,6 +41,7 @@ public final class SqliteRegistry implements RegistryRepository {
             }
             transaction(true, c -> {
                 initialize(c);
+                new SqliteAccounts(c, json).initialize();
                 return null;
             });
         } catch (IOException | SQLException e) {
@@ -92,10 +97,9 @@ public final class SqliteRegistry implements RegistryRepository {
             }
             s.execute("INSERT INTO meta VALUES (1)");
         }
-        try (var in = Objects.requireNonNull(getClass().getResourceAsStream("/demo/state.json"));
-             var insert = c.prepareStatement("INSERT INTO records(kind,id,position,body) VALUES(?,?,?,?)");
+        try (var insert = c.prepareStatement("INSERT INTO records(kind,id,position,body) VALUES(?,?,?,?)");
              var count = c.prepareStatement("INSERT INTO sequence(kind,last_id) VALUES(?,?)")) {
-            var sample = json.readValue(in, SNAPSHOT);
+            var sample = demo();
             for (var table : sample.entrySet()) {
                 int position = 0, max = 0;
                 for (var row : table.getValue()) {
@@ -113,6 +117,20 @@ public final class SqliteRegistry implements RegistryRepository {
             }
             insert.executeBatch();
             count.executeBatch();
+        }
+    }
+
+    @Override
+    public Registry preview() {
+        // Visitors can explore the built-in examples, never a projection of live customer records.
+        var data = demo();
+        Values.PREFIX.keySet().forEach(kind -> data.putIfAbsent(kind, new ArrayList<>()));
+        return DemoPlateAliases.snapshot(new Registry(1L, data));
+    }
+
+    private Map<String,List<Map<String,Object>>> demo() {
+        try (var in = Objects.requireNonNull(getClass().getResourceAsStream("/demo/state.json"))) {
+            return json.readValue(in, SNAPSHOT);
         } catch (IOException e) {
             throw new IllegalStateException("无法读取演示样本", e);
         }
@@ -145,8 +163,9 @@ public final class SqliteRegistry implements RegistryRepository {
     }
 
     @Override
-    public Registry update(BiFunction<Registry, Map<String,Integer>, Change> action) {
+    public Registry update(Actor actor, BiFunction<Registry, Map<String,Integer>, Change> action) {
         return transaction(true, c -> {
+            new SqliteAccounts(c, json).verify(actor);
             Registry state = read(c);
             var plates = new DemoPlateAliases(state);
             plates.exposeKeys(state);
@@ -157,7 +176,7 @@ public final class SqliteRegistry implements RegistryRepository {
             Change change = action.apply(state, sequence);
             plates.restoreKeys(change);
             save(c, change, state.version()+1);
-            try (var next = c.prepareStatement("UPDATE sequence SET last_id=? WHERE kind=?")) {
+            try (var next = c.prepareStatement("INSERT INTO sequence(last_id,kind) VALUES(?,?) ON CONFLICT(kind) DO UPDATE SET last_id=excluded.last_id")) {
                 for (var entry : sequence.entrySet()) {
                     next.setInt(1, entry.getValue());
                     next.setString(2, entry.getKey());
@@ -179,11 +198,14 @@ public final class SqliteRegistry implements RegistryRepository {
                      INSERT INTO records(kind,id,position,body) VALUES(?,?,?,?)
                      ON CONFLICT(id) DO UPDATE SET body=excluded.body
                      """)) {
+            var accounts = new SqliteAccounts(c, json);
             for (Change.Mutation edit : change.mutations()) {
                 rev.setLong(1, version);
                 rev.setString(2, edit.id());
-                rev.executeUpdate();
+                boolean existed = rev.executeUpdate() != 0;
+                if (existed && edit.kind().equals("companies")) accounts.invalidatePositions(edit.id());
                 if (edit.row() == null) {
+                    if (edit.kind().equals("companies")) accounts.checkDeletion(edit.id());
                     remove.setString(1, edit.id());
                     remove.executeUpdate();
                 } else {
@@ -192,6 +214,9 @@ public final class SqliteRegistry implements RegistryRepository {
                     write.setLong(3, version);
                     write.setString(4, json.writeValueAsString(edit.row()));
                     write.executeUpdate();
+                    if (edit.kind().equals("companies") || edit.kind().equals("users")) {
+                        accounts.synchronize(edit.kind(), edit.row(), existed);
+                    }
                 }
             }
         }
@@ -207,6 +232,31 @@ public final class SqliteRegistry implements RegistryRepository {
                 write.executeUpdate();
             }
         }
+    }
+
+    @Override
+    public LoginAccount findLogin(String normalizedAccount) {
+        return transaction(false, c -> new SqliteAccounts(c, json).findLogin(normalizedAccount));
+    }
+
+    @Override
+    public LoginAccount resolveLogin(String id, long revision) {
+        return transaction(false, c -> new SqliteAccounts(c, json).resolve(id, revision));
+    }
+
+    @Override
+    public Set<String> configuredPlatforms() {
+        return transaction(false, c -> new SqliteAccounts(c, json).configuredPlatforms());
+    }
+
+    @Override
+    public List<Actor> employees(Actor actor) {
+        return transaction(false, c -> new SqliteAccounts(c, json).employees(actor));
+    }
+
+    @Override
+    public Actor changeAccount(Actor actor, Function<LoginAccount, LoginAccount> change) {
+        return transaction(true, c -> new SqliteAccounts(c, json).change(actor, change));
     }
 
     @Override
