@@ -1,13 +1,13 @@
 # 团队协作与页面分工
 
-在下表选择模块，点击模块名查看页面文件和本地预览链接。工作台有 50 个业务页面，加上首页和公告共 52 个。一个页面对应一个入口文件，可以分给不同开发者。
+在下表选择模块，点击模块名查看页面文件和本地预览链接。工作台有 48 个业务页面，加上首页和公告共 50 个。一个页面对应一个入口文件，可以分给不同开发者。
 
 | 模块 | 页数 | 建议分工与共用逻辑 |
 | --- | ---: | --- |
 | [工作台](ims/src/features/workspace/README.md) | 2 | 首页、公告。待办和风险面板在 `workspace/components`，指标与地图和驾驶舱共用 |
 | [基础档案](ims/src/features/registry/README.md) | 8 | 企业、产废点、设施、车、人、设备、废物、合同。跨页面复用的字段在 `registry/resources` |
 | [源头溯源](ims/src/features/traceability/README.md) | 7 | 试剂、画像、监测、申报、批次、联单、追溯。点位计算在 `monitoring`，批次详情和证据在 `traceability` |
-| [收运调度](ims/src/features/logistics/README.md) | 7 | 预约、预测、任务、配载、路线、跟踪、交接。`domain` 放计算，`actions` 放办理操作，`components` 放轨迹和地图 |
+| [收运调度](ims/src/features/logistics/README.md) | 5 | 预约、预测、任务看板、收运任务工作台、现场交接。工作台统一维护派车、路线、跟踪与回单。`domain` 放计算，`actions` 放办理操作，`components` 放轨迹和地图 |
 | [处置监管](ims/src/features/disposal/README.md) | 6 | 签收、库存、处置、利用、凭证、去向。与调度共享批次状态和办理入口 |
 | [智能校验与监管](ims/src/features/supervision/README.md) | 8 | 核算、计量、偏差、异常、预警、复核、抽查、执法。计量与工单记录分别维护 |
 | [运营分析](ims/src/features/analysis/README.md) | 6 | 驾驶舱、产废、收运、处置、风险、综合。每页选择指标，共用 `metrics.ts` 统计口径和明细组件 |
@@ -26,7 +26,7 @@ git switch -c feat/logistics-dispatch
 node scripts/workspace.mjs dev
 ```
 
-打开[派车开发页](http://127.0.0.1:5175/ims/#dispatch)。修改 [DispatchPage.js](ims/src/features/logistics/pages/DispatchPage.js) 时，无需改菜单或中央路由。模块索引中的预览链接使用 8791 端口，运行开发模式时换为 5175。端口和数据库可按[启动说明](README.md#启动)调整。
+打开[派车开发页](http://127.0.0.1:5175/ims/#dispatch)。修改 [DispatchPage.tsx](ims/src/features/logistics/pages/DispatchPage.tsx) 时，无需改菜单或中央路由。模块索引中的预览链接使用 8791 端口，运行开发模式时换为 5175。端口和数据库可按[启动说明](README.md#启动)调整。
 
 ## 如何新增或迁移一个页面
 

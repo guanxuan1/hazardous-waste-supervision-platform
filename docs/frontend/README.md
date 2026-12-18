@@ -31,3 +31,10 @@
 收运各页通过 `features/logistics/components/BatchTable.js` 向共用表格传入可选的 `visual` 配置。`components/operations/table.js` 负责搜索、筛选、视图选择、分页及 CSV 导出。`render(part, filtered)` 的第一个参数是当前页，第二个参数是所有命中记录，用于统一图表刻度。展示偏好按 `lg-view:<页面ID>` 保存在本标签页，浏览器禁用会话存储时当前页面仍可切换。
 
 任务看板、路线图册、需求对比图、预约卡和计量卡由对应页面独立接入。批次操作复用 `actionFor`，地图和卡片共用 `previewTrip`，车辆图复用配载方案的在执行批次。预约与交接预览只更新界面，提交仍由原有表单和业务命令完成。处置监管等未传 `visual` 的页面保留原表格。
+
+
+### 收运任务工作台
+
+`#dispatch` 可带批次编号，`#dispatch/in-transit` 默认选中在途。旧 `#routes` 与 `#tracking` 只作兼容跳转，菜单只登记 `DispatchPage.tsx`。工作台由 `DispatchSession` 管理三个视图和勾选集合，角色切换后清除勾选。`domain/tripState.js` 负责展示状态、告警归类和路线所需的配载信息。状态筛选器支持一条记录同时属于运输阶段和异常集合。表格与卡片共用勾选状态，导出跳过选择框。
+
+`RouteBoard` 按当前阶段组织数据和操作，`RouteMap` 负责方案比较和轨迹。`batchPlan` 按可用车辆、资质与任务条件分车，有限回溯不保证全局最优。`BatchPlanner` 只在确认后调用整批命令。`VehicleView` 按车辆展示在执行批次和历史记录，点击批次回到详情。
