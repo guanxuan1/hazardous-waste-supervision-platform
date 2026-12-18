@@ -1,6 +1,10 @@
 package cn.waste.bootstrap;
 
 import cn.waste.regulation.application.command.ExecuteAction;
+import cn.waste.regulation.application.AccountService;
+import cn.waste.regulation.application.AccountSessions;
+import cn.waste.regulation.application.BootstrapPasswords;
+import cn.waste.regulation.interfaces.controller.AccountController;
 import cn.waste.regulation.application.query.ReadRegistry;
 import cn.waste.regulation.domain.model.Evidence;
 import cn.waste.regulation.domain.repository.RegistryRepository;
@@ -43,7 +47,7 @@ public class WasteApplication {
     }
 
     @Bean
-    RegistryRepository repository(Settings settings, ObjectMapper mapper) {
+    SqliteRegistry repository(Settings settings, ObjectMapper mapper) {
         return new SqliteRegistry(settings.db(), mapper);
     }
 
@@ -57,9 +61,35 @@ public class WasteApplication {
         return new ExecuteAction(repository);
     }
 
-    @Bean
-    RegistryController registryController(ReadRegistry read, ExecuteAction execute, Settings settings) {
+    private static String instance(Settings settings) {
         String identity = settings.root() + "\n" + settings.db();
-        return new RegistryController(read, execute, Evidence.sha256(identity.getBytes(StandardCharsets.UTF_8)));
+        return Evidence.sha256(identity.getBytes(StandardCharsets.UTF_8));
+    }
+
+    @Bean
+    BootstrapPasswords initialPasswords(SqliteRegistry repository, Settings settings, Environment env) {
+        String base = System.getenv().getOrDefault("LOCALAPPDATA", System.getProperty("user.home"));
+        Path dir = Path.of(env.getProperty("waste.initial-dir", Path.of(base, "WasteSupervision").toString()));
+        return new LocalInitialPasswords(repository, dir, instance(settings));
+    }
+
+    @Bean
+    AccountService accounts(SqliteRegistry repository, BootstrapPasswords passwords) {
+        return new AccountService(repository, passwords);
+    }
+
+    @Bean
+    AccountSessions sessions(AccountService accounts) {
+        return new AccountSessions(accounts);
+    }
+
+    @Bean
+    AccountController accountController(AccountService accounts, AccountSessions sessions) {
+        return new AccountController(accounts, sessions);
+    }
+
+    @Bean
+    RegistryController registryController(ReadRegistry read, ExecuteAction execute, Settings settings, AccountSessions sessions) {
+        return new RegistryController(read, execute, instance(settings), sessions);
     }
 }
