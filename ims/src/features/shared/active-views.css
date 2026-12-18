@@ -1,0 +1,416 @@
+/* The booking, analysis and archive pages share these record, weight and service views. */
+.fleet-shell .fleet-desk {
+  --record-ease: cubic-bezier(0.17, 0.4, 0.02, 0.99);
+  --record-accent: var(--at-blue);
+
+  .record-deck .batch-card {
+    --stage: var(--record-accent);
+    --pale: color-mix(in srgb, var(--stage) 11%, transparent);
+  }
+  .record-card[data-tone='teal'] {
+    --record-accent: var(--at-accent);
+  }
+  .record-card[data-tone='violet'] {
+    --record-accent: var(--at-violet);
+  }
+  .record-card[data-tone='amber'] {
+    --record-accent: var(--at-warn);
+  }
+  .record-card[data-tone='slate'] {
+    --record-accent: var(--at-muted);
+  }
+
+  :is(.record-deck .batch-card, .audit-ticket, .service-tile, .lg-facilities button, .ext-start) {
+    --edge: 1px solid var(--at-line);
+    border: 1px solid color-mix(in srgb, var(--record-accent) 17%, var(--at-panel));
+    border-top-color: color-mix(in srgb, var(--record-accent) 39%, var(--at-panel));
+    background:
+      radial-gradient(
+        ellipse at 98% 110%,
+        color-mix(in srgb, var(--record-accent) 15%, transparent),
+        transparent 62%
+      ),
+      linear-gradient(135deg, #c1f7ff08, transparent 38%),
+      color-mix(in srgb, var(--at-panel) 87%, transparent);
+    box-shadow:
+      inset 0 1px #e6ffff08,
+      0 8px 24px #0002;
+    color: var(--at-ink);
+    transition:
+      border-color 0.36s var(--record-ease),
+      transform 0.46s var(--record-ease),
+      box-shadow 0.42s var(--record-ease);
+  }
+
+  :is(.record-deck .batch-card, .audit-ticket, .service-tile, .lg-facilities button):is(
+      :hover,
+      :focus-within
+    ) {
+    border-color: color-mix(in srgb, var(--record-accent) 57%, var(--at-line));
+    box-shadow:
+      inset 0 1px #d8ffff1c,
+      0 6px 32px color-mix(in srgb, var(--record-accent) 9%, transparent);
+  }
+  .record-deck .batch-card[aria-current='true'] {
+    border-color: var(--at-accent);
+    box-shadow:
+      inset 0 0 32px #72ffe809,
+      0 0 18px #72ffe81c;
+  }
+  :is(.record-deck, .audit-lanes, .service-grid, .lg-facilities, .ext-tabs) :focus-visible {
+    outline-color: var(--at-accent);
+    outline-offset: 3px;
+  }
+
+  .record-deck .batch-card .lg-id,
+  .audit-ticket > span:first-child small {
+    color: color-mix(in srgb, var(--record-accent) 65%, var(--at-ink));
+    font: 400 13px/1.45 var(--at-mono);
+    letter-spacing: 0.02em;
+  }
+  .record-deck .batch-card h3 {
+    font-weight: 550;
+    letter-spacing: 0;
+    color: var(--at-ink);
+  }
+  .record-deck :is(.batch-sub, .batch-destination, .batch-foot > span, .record-facts dt),
+  .record-feature small,
+  .audit-reason,
+  .task-notes,
+  .service-legend,
+  .service-total {
+    color: var(--at-muted);
+  }
+  .record-deck :is(.batch-foot > span, .batch-destination) .glyph {
+    color: var(--record-accent);
+  }
+  .record-deck :is(.batch-foot, .batch-destination) {
+    border-color: var(--at-line);
+    overflow-wrap: anywhere;
+  }
+  .record-facts dd,
+  .record-feature strong,
+  .record-metrics b,
+  .service-total b,
+  .service-legend b,
+  .mass-pairs strong,
+  .plant-ring b,
+  .trace-track b,
+  .ext-tabs b,
+  .ext-steps b {
+    color: var(--at-ink);
+    font-family: var(--at-mono);
+    font-weight: 400;
+    letter-spacing: -0.025em;
+  }
+  .record-feature strong {
+    overflow-wrap: anywhere;
+  }
+  .record-facts > div {
+    min-width: 0;
+  }
+  .record-contract:is(:hover, :focus-visible),
+  .record-metrics a:is(:hover, :focus-visible) :is(b, small) {
+    color: var(--at-accent);
+  }
+
+  /* A darker inset keeps the scale and unit legible over the tinted card. */
+  :is(.record-feature, .trace-journey, .mass-pairs) {
+    background:
+      radial-gradient(
+        ellipse at 94% 68%,
+        color-mix(in srgb, var(--record-accent) 14%, transparent),
+        transparent 65%
+      ),
+      color-mix(in srgb, var(--at-bg) 58%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--record-accent) 15%, transparent);
+    color: var(--at-ink);
+  }
+  .record-feature > div > span {
+    color: var(--record-accent);
+  }
+  .record-feature:has(svg:not(.glyph)) {
+    position: relative;
+    isolation: isolate;
+  }
+  .record-feature:has(svg:not(.glyph))::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: radial-gradient(circle, var(--record-accent) 0.7px, transparent 1px) right center / 12px 12px;
+    mask-image: linear-gradient(to left, #000, transparent 60%);
+    opacity: 0.23;
+    pointer-events: none;
+  }
+  .record-campus,
+  .record-dial,
+  .plant-ring {
+    color: var(--record-accent);
+  }
+  .record-campus g {
+    transition:
+      translate 0.45s var(--record-ease),
+      color 0.35s;
+  }
+  .record-campus g:first-of-type {
+    color: var(--at-violet);
+  }
+  .record-campus g:nth-of-type(3) {
+    color: var(--at-accent);
+  }
+  /* The three towers follow the order of the three links in the portfolio. */
+  .record-portfolio:has(a:first-child:is(:hover, :focus-visible)) g:first-of-type,
+  .record-portfolio:has(a:nth-child(2):is(:hover, :focus-visible)) g:nth-of-type(2),
+  .record-portfolio:has(a:nth-child(3):is(:hover, :focus-visible)) g:nth-of-type(3) {
+    color: var(--at-ink);
+    translate: 0 -4px;
+  }
+  .record-campus {
+    overflow: visible;
+  }
+  .record-metrics :is(b, small) {
+    transition: color 0.3s;
+  }
+  .record-card:is(:hover, :focus-within) :is(.record-campus, .record-dial, .plant-ring svg) {
+    filter: drop-shadow(0 0 6px color-mix(in srgb, var(--record-accent) 34%, transparent));
+  }
+
+  /* A stage can be selected to inspect it even when the weight has not yet been recorded. */
+  .trace-track button {
+    color: var(--at-muted);
+    border-radius: 6px;
+  }
+  .trace-track button i {
+    background: var(--at-panel);
+    border-color: var(--at-line);
+  }
+  .trace-track button[data-done='true'] {
+    color: var(--record-accent);
+  }
+  .trace-track button[data-done='false'] b {
+    color: var(--at-muted);
+  }
+  .trace-track button[data-done='false']::before {
+    background: repeating-linear-gradient(90deg, #64818c 0 3px, transparent 3px 6px);
+  }
+  .trace-track button:is([aria-pressed='true'], :hover, :focus-visible) i {
+    color: var(--at-bg);
+    background: var(--record-accent);
+    border-color: var(--record-accent);
+    box-shadow: 0 0 15px color-mix(in srgb, var(--record-accent) 25%, transparent);
+  }
+  .trace-journey output {
+    border-color: var(--at-line);
+    color: var(--at-ink);
+  }
+
+  /* Total measurement, comparison bars and facility shares. */
+  .lg-facilities span,
+  .mass-pairs span {
+    color: var(--at-muted);
+  }
+  .lg-facilities b {
+    color: var(--at-ink);
+  }
+  :is(.lg-facilities .lg-meter, .record-meter, .mass-pairs i, .service-meter) {
+    background: #8fc5dc24;
+  }
+  .record-meter i,
+  .lg-facilities .lg-meter i {
+    background: linear-gradient(90deg, var(--at-blue), var(--at-accent));
+  }
+  .mass-pairs > * {
+    --mass-color: var(--at-accent);
+  }
+  .mass-pairs > :is([data-weight='handover'], [data-weight='theory']) {
+    --mass-color: var(--at-violet);
+  }
+  .mass-pairs > [data-weight='received'] {
+    --mass-color: var(--at-blue);
+  }
+  .mass-pairs > [data-weight='disposed'] {
+    --mass-color: #8eecc7;
+  }
+  .mass-pairs i b {
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--mass-color) 50%, var(--at-panel)),
+      var(--mass-color)
+    );
+  }
+
+  /* Risk level controls both the lane and its work orders. */
+  .audit-lane {
+    --signal: var(--at-blue);
+    --record-accent: var(--signal);
+  }
+  .audit-lane[data-level='高风险'] {
+    --signal: var(--at-danger);
+  }
+  .audit-lane[data-level='中风险'] {
+    --signal: var(--at-warn);
+  }
+  .audit-lane h3 {
+    color: var(--signal);
+    background: color-mix(in srgb, var(--signal) 10%, var(--at-bg));
+    border: 1px solid color-mix(in srgb, var(--signal) 18%, transparent);
+  }
+  .audit-lane h3 i,
+  .service-legend span::before {
+    box-shadow: 0 0 9px color-mix(in srgb, var(--signal) 45%, transparent);
+  }
+  .audit-ticket > span:last-child > .glyph {
+    color: var(--signal);
+    transition: transform 0.36s var(--record-ease);
+  }
+  .audit-ticket:is(:hover, :focus-visible) > span:last-child > .glyph,
+  .service-tile:focus-visible .glyph:last-child {
+    transform: translate(3px, -3px);
+  }
+
+  /* Service totals and their status distribution use the same swatches. */
+  .service-title {
+    color: var(--at-ink);
+  }
+  .service-title .glyph {
+    color: var(--at-accent);
+  }
+  .service-title .glyph:last-child:not(:first-child) {
+    color: var(--at-muted);
+  }
+  .service-tile [data-color='blue'] {
+    --signal: var(--at-blue);
+  }
+  .service-tile [data-color='violet'] {
+    --signal: var(--at-violet);
+  }
+  .service-tile [data-color='orange'] {
+    --signal: var(--at-warn);
+  }
+  .service-tile [data-color='red'] {
+    --signal: var(--at-danger);
+  }
+  .service-tile [data-color='gray'] {
+    --signal: var(--at-muted);
+  }
+  .service-meter i {
+    background-color: var(--signal);
+  }
+  .service-total b {
+    font-weight: 300;
+  }
+
+  /* Water transfer tabs and empty-state guidance. */
+  .ext-tabs {
+    border-color: var(--at-line);
+    background: var(--at-line);
+  }
+  .ext-tabs a {
+    color: var(--at-muted);
+    background: var(--at-panel);
+  }
+  .ext-tabs a:is(:hover, :focus-visible) {
+    color: var(--at-ink);
+    background: var(--at-raised);
+    outline-offset: -3px;
+  }
+  .ext-tabs a[aria-current='page'] {
+    color: var(--at-accent);
+    background: linear-gradient(100deg, #1a3e45, var(--at-raised));
+    box-shadow: inset 0 -2px var(--at-accent);
+  }
+  .ext-steps span {
+    background: linear-gradient(135deg, #95cfff13, #060c0f60);
+    border: 1px solid var(--at-line);
+  }
+  .ext-steps b {
+    color: var(--at-blue);
+    font-weight: 300;
+  }
+}
+
+.fleet-shell[data-feature='traceability'] .fleet-desk .lg-work {
+  .panel.stack {
+    background: color-mix(in srgb, var(--at-panel) 86%, transparent);
+    border-color: var(--at-line);
+  }
+  :is(.steps > div, .kv > div, .readingPlot, .hint:not(.warning)) {
+    background: #060c0f69;
+    border-color: var(--at-line);
+  }
+  .steps > div:not(.pending) {
+    border-color: var(--at-accent);
+  }
+  .steps strong {
+    font-family: var(--at-mono);
+  }
+  #monitorSite {
+    color: var(--at-ink);
+    background-color: var(--at-panel);
+    border-color: var(--at-line);
+    color-scheme: dark;
+  }
+  .readingPlot svg {
+    --curve: var(--at-accent);
+  }
+  .readingPlot [data-reading='water'] {
+    --curve: var(--at-blue);
+  }
+  .readingPlot text {
+    font-family: var(--at-mono);
+    fill: var(--at-muted);
+  }
+  .readingPlot circle:hover {
+    stroke: var(--at-ink);
+  }
+}
+
+.fleet-shell[data-page='notices'] .workspace .panel.stack {
+  background:
+    linear-gradient(125deg, #8fffee0a, transparent 55%), color-mix(in srgb, var(--at-panel) 86%, transparent);
+  border: 1px solid var(--at-line);
+  color: var(--at-ink);
+  padding: clamp(20px, 3vw, 44px);
+  border-radius: 18px;
+
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  h2::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--at-accent);
+    box-shadow: 0 0 10px #88fff580;
+  }
+  > p {
+    color: var(--at-muted);
+  }
+  .bar {
+    border-top: 1px solid var(--at-line);
+    padding-top: 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fleet-shell
+    .fleet-desk
+    :is(
+      .record-campus,
+      .audit-ticket,
+      .service-tile,
+      .service-title .glyph,
+      .audit-ticket .glyph,
+      .trace-track i
+    ) {
+    transform: none !important;
+  }
+  .fleet-shell .fleet-desk .record-campus g {
+    translate: none !important;
+  }
+}
