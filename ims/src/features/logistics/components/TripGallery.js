@@ -1,5 +1,5 @@
 import { btn, esc, event, icon } from '../../../components/operations/ui.js'
-import { points } from '../domain/roadNetwork.js'
+import { points, isCity, mapBox } from '../domain/roadNetwork.js'
 import { tripPercent, sitePoint } from '../domain/routePlan.js'
 import { previewTrip } from '../domain/tripState.js'
 import { receipt } from './RouteBoard.js'
@@ -12,7 +12,7 @@ function routeImage(row, trip) {
   const path = trip.nodes.map((i) => points[i])
   const [endX, endY] = path.at(-1)
   const line = path.join(' ')
-  return `<svg class="trip-image" viewBox="0 82 780 265.2" aria-hidden="true" preserveAspectRatio="none">
+  return `<svg class="trip-image" viewBox="${mapBox(trip)}" aria-hidden="true" preserveAspectRatio="none">
  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
   <polyline points="${line}" stroke="var(--at-bg)" stroke-width="17"/>
   <polyline points="${line}" stroke="currentColor" stroke-width="8"/>
@@ -45,7 +45,7 @@ export function tripGallery(rows, context, selected, pick, check) {
            })
          : ''
      } aria-label="${caption} ${esc(row.id)} ${esc(row.company)}">
-       <div class="trip-mini">${routeImage(row, trip)}
+       <div class="trip-mini ${isCity(trip) ? 'dg-base' : ''}">${routeImage(row, trip)}${isCity(trip) ? '<small class="dg-source">© OpenStreetMap contributors</small>' : ''}
          <span class="trip-lens">${icon(caption === '实时' ? 'Navigation' : caption === '回放' ? 'RefreshCw' : 'Route', 14)}${caption}</span>
        </div>
        <div class="trip-caption">

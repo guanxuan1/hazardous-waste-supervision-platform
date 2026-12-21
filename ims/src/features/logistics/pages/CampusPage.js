@@ -5,7 +5,7 @@ import { requestPlan } from '../domain/requestPlan'
 import { batchPlan } from '../domain/batchPlan.js'
 import { forecastBySite } from '../domain/forecast.js'
 import { routePlan, sitePoint, tripPercent } from '../domain/routePlan.js'
-import { points } from '../domain/roadNetwork.js'
+import { points, cityPoint, cityView } from '../domain/roadNetwork.js'
 import { confirmPlan } from '../components/BatchPlanner.js'
 import '../../shared/extensions.css'
 import '../styles/campus.css'
@@ -13,8 +13,11 @@ import '../styles/batch-planner.css'
 
 const path = (trip, preview = false) =>
   `<polyline points="${trip.nodes.map((n) => points[n]).join(' ')}" class="${preview ? 'campus-preview' : 'campus-road'}"/>`
-function marker([x, y], label, kind, action) {
-  return `<button type="button" style="left:${(100 * x) / 780}%;top:${(100 * (y - 82)) / 265.2}%" class="campus-point ${kind}" ${event(action)}>${label}</button>`
+function marker([x, y], label, kind, action, city, title, task) {
+  const hint = task
+    ? `data-vehicle-task="${esc(task)}" aria-label="${esc(title)}"`
+    : `title="${esc(title || '模拟车辆')}"`
+  return `<button type="button" ${hint} style="left:${city ? x / 10 : (100 * x) / 780}%;top:${city ? y / 7.4 : (100 * (y - 82)) / 265.2}%" class="campus-point ${kind}" ${event(action)}>${label}</button>`
 }
 function location(trip, ratio) {
   const at = ratio * (trip.nodes.length - 1)
@@ -53,9 +56,12 @@ function openSites(c, group) {
 export default function CampusPage(c) {
   const d = c.data,
     pending = d.batches.filter((r) => r.status === '待派车')
+  const city =
+    d.companies.some((c) => c.scenario === 'dongguan') || d.batches.some((b) => cityPoint(b.company) != null)
   const selected = new Set(pending.filter((r) => !c.pageId || r.id === c.pageId).map((r) => r.id))
   const grouped = new Map()
   for (const row of forecastBySite(c)) {
+    if (city && cityPoint(row.company) == null) continue
     const node = sitePoint(row)
     if (!grouped.has(node)) grouped.set(node, [])
     grouped.get(node).push({ ...d.sites.find((s) => s.id === row.id), ...row })
@@ -100,9 +106,11 @@ export default function CampusPage(c) {
       const load = sites.some((s) => s.week != null) ? tons(sum(sites, 'week')) : '样本不足'
       return marker(
         points[n],
-        `${icon('MapPin', 16)}${sites.length}<small>${load}</small>${activeAlerts.length ? `<b>${activeAlerts.length}</b>` : ''}`,
+        `${icon('MapPin', 16)}${city ? '' : sites.length}<small>${load}</small>${activeAlerts.length ? `<b>${activeAlerts.length}</b>` : ''}`,
         'campus-site',
         () => openSites(c, sites),
+        city,
+        sites[0].company,
       )
     }).join('')
   }
@@ -185,13 +193,33 @@ export default function CampusPage(c) {
           )}> ${title}</label>`,
       )
       .join('')}</div></div>
- <section class="campus-grid"><div class="campus-map"><div class="campus-canvas">
-   <svg viewBox="0 82 780 265.2" preserveAspectRatio="none" aria-hidden="true">${trips.map((t) => path(t.trip)).join('')}<g class="campus-draft"></g></svg>
+ <section class="campus-grid"><div class="campus-map"><div class="campus-canvas ${city ? 'dg-base' : ''}" >
+   <svg viewBox="${city ? cityView : '0 82 780 265.2'}"  preserveAspectRatio="none" aria-hidden="true">${trips.map((t) => path(t.trip)).join('')}<g class="campus-draft"></g></svg>
+   ${
+     city
+       ? d.companies
+           .filter((o) => o.type === '处置单位' && cityPoint(o.name) != null)
+           .map((o) =>
+             marker(
+               points[cityPoint(o.name)],
+               icon('Building2', 14),
+               'campus-destination',
+               () => c.go('trace/' + o.id),
+               true,
+               o.name,
+             ),
+           )
+           .join('')
+       : ''
+   }
    ${stations()}
-   ${trips.map((t, i) => marker(location(t.trip, t.row.status === '在途' ? tripPercent(t.row) / 100 : 0.04), icon('Truck', 17) + esc(t.row.plate), 'campus-vehicle v-' + (i % 3), () => openVehicle(t))).join('')}
+   ${trips.map((t, i) => marker(location(t.trip, t.row.status === '在途' ? tripPercent(t.row) / 100 : 0.04), icon('Truck', 17) + esc(t.row.plate), 'campus-vehicle v-' + (i % 3), () => openVehicle(t), city, t.row.plate, t.row.id)).join('')}
  </div></div><div class="campus-options" aria-live="polite"></div></section>`,
     info(
-      '模拟路网与车辆位置。蓝线为执行路线，橙色虚线为预演。点位气泡显示聚合点位数、可测算的周预测及关联未办结预警数。点击点位或车辆查看详情，容积和时段按已登记字段校验。实际派车前需确认。',
+      (city
+        ? '东莞道路数据 © OpenStreetMap contributors · ODbL。车速与车辆位置为模拟，路线仅供测试。'
+        : '模拟路网与车辆位置。') +
+        '蓝线为执行路线，橙色虚线为预演。点击点位或车辆查看详情。实际派车前需确认。',
     ),
     `<div class="bar"><h2>待派预约</h2>${link('进入任务工作台', 'dispatch')}</div><div class="campus-jobs">${
       pending
