@@ -1,0 +1,193 @@
+.ds-module-glyph {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  width: 1.13em;
+  height: 1.13em;
+  gap: 0.15em;
+}
+.ds-module-glyph i {
+  border: 1px solid currentColor;
+  border-radius: 0.12em;
+  opacity: 0.52;
+}
+.ds-module-glyph i[data-on='true'] {
+  background: currentColor;
+  opacity: 0.94;
+}
+.ds-screen .ds-ops .ds-module-trigger[aria-expanded='true'] {
+  background: #124039;
+  color: #74f0d8;
+  border-color: #318779;
+}
+.ds-module-menu {
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + 0.5em);
+  right: calc(var(--gap) * 1.5);
+  width: min(23em, calc(100vw - 3 * var(--gap)));
+  max-height: calc(100dvh - 9em);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: linear-gradient(148deg, #122c3e, #0b1e2d 70%);
+  border: 1px solid #37596c;
+  box-shadow:
+    0 12px 45px #0109149e,
+    inset 0 1px #73b5d526;
+  border-radius: 12px;
+  padding: 0 1.15em;
+  font-size: max(14px, 1em);
+}
+.ds-module-menu :is(.ds-module-heading, .ds-module-side, .ds-module-actions) {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+}
+.ds-module-menu :is(.ds-module-heading, .ds-module-group) {
+  border-bottom: 1px solid #294253;
+  padding-block: 0.72em;
+}
+.ds-module-menu .ds-module-heading h2 {
+  font-weight: 600;
+  font-size: 1.1em;
+}
+.ds-module-menu .ds-module-heading small {
+  color: var(--muted);
+  font-size: 0.85em;
+}
+.ds-module-menu .ds-module-heading button,
+.ds-screen .ds-panel-head .ds-hide-module {
+  display: grid;
+  place-items: center;
+  margin-left: auto;
+  background: transparent;
+  border: none;
+  border-radius: 5px;
+  color: #99b8ca;
+  padding: 0;
+  width: 1.9em;
+  height: 1.9em;
+  flex: none;
+}
+.ds-screen .ds-panel-head .ds-hide-module {
+  margin-left: -0.2em;
+  margin-right: -0.42em;
+  margin-block: -0.35em;
+}
+.ds-screen :is(.ds-panel-head .ds-hide-module, .ds-module-heading button):hover {
+  background: #244559;
+  color: white;
+}
+.ds-module-menu .ds-module-side {
+  justify-content: space-between;
+  padding: 0 0.15em 0.25em;
+}
+.ds-module-menu .ds-module-side strong,
+.ds-module-menu p {
+  color: var(--muted);
+  font-size: 0.88em;
+  font-weight: 500;
+}
+.ds-module-menu p {
+  margin-top: 0.7em;
+  color: var(--gold);
+}
+.ds-module-menu .ds-module-side button {
+  font-size: 0.88em;
+  color: #64e1ce;
+  padding: 0.36em 0;
+  background: transparent;
+  border: 0;
+}
+.ds-module-menu .ds-module-row {
+  border: 0;
+  background: transparent;
+  width: 100%;
+  padding: 0.66em 0.5em;
+  font-weight: 500;
+  gap: 0.65em;
+  border-radius: 7px;
+  color: var(--muted);
+}
+.ds-module-menu .ds-module-row[aria-checked='true'] {
+  color: var(--bright);
+}
+.ds-module-row[aria-checked='true'] .glyph {
+  color: var(--c);
+}
+.ds-module-menu .ds-module-row:hover {
+  background: #1a384b;
+}
+.ds-module-row i {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  border-radius: 99px;
+  width: 2.45em;
+  height: 1.36em;
+  background: #385469;
+  padding: 0.18em;
+}
+.ds-module-row i::before {
+  content: '';
+  width: 1em;
+  height: 1em;
+  background: #e4eef4;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px #03111966;
+}
+.ds-module-row[aria-checked='true'] i {
+  background: #43d9be;
+  justify-content: flex-end;
+}
+.ds-module-row[aria-checked='true'] i::before {
+  background: #063333;
+}
+.ds-module-actions {
+  padding: 1em 0;
+}
+.ds-module-menu .ds-module-actions button {
+  flex: 1;
+  justify-content: center;
+  padding: 0.52em 0.6em;
+  border: 1px solid #315469;
+  background: #142d3e;
+  border-radius: 6px;
+  font-size: 0.93em;
+}
+.ds-module-menu .ds-module-actions button:enabled:hover {
+  border-color: #49b8ac;
+  color: #7debd7;
+}
+@media (min-width: 876px) and (min-height: 700px) {
+  .ds-screen aside .ds-panel:only-child:not(.ds-details) .ds-scroll > .ds-row {
+    height: auto;
+    padding-block: 0.8em;
+  }
+}
+@media (max-width: 1250px) {
+  .ds-screen .ds-panel-head:has(.ds-hide-module) {
+    gap: 0.4em;
+  }
+}
+@media (max-width: 550px) {
+  .ds-screen .ds-module-menu {
+    right: 8px;
+    width: min(22em, calc(100vw - 16px));
+  }
+  .ds-screen .ds-module-row {
+    padding-block: 0.85em;
+  }
+  .ds-screen .ds-ops > button.ds-module-trigger {
+    padding-inline: 0.54em;
+  }
+}
+@media (max-width: 370px) {
+  .ds-screen .ds-header .ds-title h1 {
+    font-size: 1em;
+  }
+  .ds-screen .ds-header .ds-title p {
+    text-wrap: balance;
+    word-break: keep-all;
+  }
+}
