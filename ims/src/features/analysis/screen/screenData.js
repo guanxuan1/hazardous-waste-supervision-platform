@@ -1,0 +1,221 @@
+import { cityPoint, points, shortest } from '../../logistics/domain/roadNetwork.js'
+import { routePlan, tripPercent } from '../../logistics/domain/routePlan.js'
+
+export const compact = (s = '') => s.replace(/^东莞/, '').replace(/（模拟）$/, '')
+export const amount = (v) => (v == null ? '—' : Number(v.toFixed(3)).toString())
+export const total = (rows, field) => rows.reduce((a, b) => a + Math.round((b[field] || 0) * 1000), 0) / 1000
+export const colors = { 高风险: 'red', 中风险: 'gold', 低风险: 'blue' }
+export const modes = [
+  ['overview', '综合态势', 'Layers'],
+  ['dispatch', '收运路线', 'Route'],
+  ['risk', '风险预警', 'ShieldAlert'],
+  ['forecast', '点位负荷', 'Gauge'],
+  ['water', '废水转移', 'Droplets'],
+  ['device', '设备监测', 'Activity'],
+]
+const priority = { 高风险: 0, 中风险: 1, 低风险: 2 }
+const located = (name) => cityPoint(name) != null
+const active = (b) => b.status === '已派车' || b.status === '在途'
+const mismatch = (d) =>
+  d.collected != null &&
+  d.received != null &&
+  Math.round(d.collected * 1000) !== Math.round(d.received * 1000)
+const includes = (c, r) => c.name === r.company || c.name === r.destination
+
+// Prefer the origin of a matched task over its receiving center.
+export function searchRows(rows, query) {
+  const q = query.trim().toLowerCase()
+  if (!q) return rows
+  const results = rows.filter((r) => r.search.includes(q))
+  const hit = (r) => {
+    if (r.id.toLowerCase() === q || r.name.toLowerCase().includes(q)) return 5
+    if (r.trips.some((t) => t.plate.toLowerCase() === q)) return r.center ? 3 : 4
+    if (r.transferring.some((t) => t.plate?.toLowerCase() === q)) return r.center ? 1 : 2
+    return r.center ? 0 : 1
+  }
+  return results.sort((a, b) => hit(b) - hit(a))
+}
+
+export function buildModel(snapshot, zone) {
+  const { data, forecast, today } = snapshot
+  const { companies, sites, alerts, devices, batches, dossiers, vehicles, contracts, people, reagents } = data
+  const inZone = (r) => !zone || r.zone === zone
+  const issues = alerts
+    .filter((a) => a.status !== '已办结' && inZone(a))
+    .sort((a, b) => priority[a.level] - priority[b.level])
+  const queue = batches.filter((b) => inZone(b) && b.status === '待派车')
+  const running = batches.filter((b) => inZone(b) && active(b))
+  const trucks = [...new Set(running.filter((b) => b.plate).map((b) => b.plate))]
+    .map((plate) => {
+      const records = running.filter((b) => b.plate === plate)
+      const batch = records.find((b) => b.status === '在途') || records[0]
+      const vehicle = vehicles.find((v) => v.plate === plate)
+      const canMap = [batch, ...records].every((b) => located(b.company) && located(b.destination))
+      const plan = canMap ? routePlan(batch, snapshot) : null
+      return {
+        ...batch,
+        records,
+        vehicle,
+        plan,
+        load: records.reduce((n, r) => n + (r.handover ?? r.amount), 0),
+        path: plan?.nodes.map((n) => points[n]) || [],
+        percent: tripPercent(batch),
+      }
+    })
+    .sort((a, b) => b.percent - a.percent)
+  const pickups = dossiers.filter((r) => r.kind === 'pickup' && inZone(r))
+  const waiting = pickups.filter((r) => r.status === '转移中' && r.received == null)
+  const gaps = pickups.filter(mismatch)
+  const tickets = [...waiting, ...gaps, ...pickups.filter((r) => !waiting.includes(r) && !gaps.includes(r))]
+  const rows = companies.filter(inZone).map((c) => {
+    const own = (r) => r.company === c.name
+    const related = (r) => includes(c, r)
+    const labs = sites.filter(own)
+    const batch = batches.filter(related)
+    const docs = dossiers.filter(related)
+    const alarms = issues.filter(own)
+    const estimates = forecast.rows.filter(own)
+    const hardware = devices.filter(own)
+    const level = labs.length ? Math.max(...labs.map((s) => s.level)) : null
+    const pending = queue.filter(related)
+    const trips = trucks.filter((t) => t.records.some(related))
+    const water = docs.filter((d) => d.kind === 'pickup')
+    const transferring = water.filter((t) => t.status === '转移中')
+    const diff = water.filter(mismatch)
+    const center = c.type === '处置单位'
+    const week = estimates.some((r) => r.week != null) ? total(estimates, 'week') : null
+    const staff = people.filter(own),
+      agreements = contracts.filter(related)
+    const offline = hardware.filter((d) => d.status !== '在线')
+    const search = [
+      c.id,
+      c.name,
+      c.zone,
+      c.town,
+      c.industry,
+      c.address,
+      ...batch.flatMap((b) => [b.id, b.plate, b.manifest, b.receipt, b.waste, b.driver]),
+      ...docs.flatMap((w) => [w.id, w.reference, w.plate, w.waterType]),
+      ...[...labs, ...hardware, ...alarms, ...agreements].flatMap((x) => [x.name, x.id]),
+    ]
+      .join(' ')
+      .toLowerCase()
+    return {
+      ...c,
+      center,
+      labs,
+      level,
+      batch,
+      docs,
+      hardware,
+      offline,
+      alarms,
+      trips,
+      pending,
+      water,
+      transferring,
+      diff,
+      estimates,
+      week,
+      agreements,
+      staff,
+      reagents: reagents.filter(own),
+      search,
+      xy: located(c.name) ? points[cityPoint(c.name)] : null,
+    }
+  })
+  const fleet = vehicles.filter(
+    (v) =>
+      !zone ||
+      trucks.some((t) => t.plate === v.plate) ||
+      (inZone(v) && !batches.some((b) => active(b) && b.plate === v.plate)),
+  )
+  const hardware = devices.filter(inZone)
+  const byName = new Map(rows.map((r) => [r.name, r]))
+  return {
+    rows,
+    byName,
+    issues,
+    trucks,
+    queue,
+    running,
+    fleet,
+    tickets,
+    waiting,
+    gaps,
+    hardware,
+    today,
+    version: snapshot.version,
+    zones: [...new Set(companies.map((c) => c.zone))].sort(),
+    months: [
+      ...new Set([
+        today.slice(0, 7),
+        ...pickups.flatMap((t) =>
+          [t.collectDay, t.receiveDay, t.day].filter(Boolean).map((d) => d.slice(0, 7)),
+        ),
+      ]),
+    ]
+      .sort()
+      .reverse(),
+  }
+}
+
+export function waterTotals(tickets, month) {
+  const collected = tickets.filter((t) => t.collectDay?.startsWith(month))
+  const received = tickets.filter((t) => t.receiveDay?.startsWith(month))
+  return {
+    inflow: total(collected, 'collected'),
+    received: total(received, 'received'),
+    waiting: collected.filter((t) => t.received == null),
+    gaps: received.filter(mismatch),
+  }
+}
+
+export function recordedTrip(snapshot, id) {
+  if (!id) return null
+  const b = snapshot.data.batches.find((r) => r.id === id)
+  if (!b || !['已签收', '已处置'].includes(b.status) || !located(b.company) || !located(b.destination))
+    return null
+  const plan = routePlan(b, snapshot, [])
+  return {
+    ...b,
+    records: [b],
+    vehicle: snapshot.data.vehicles.find((v) => v.plate === b.plate),
+    plan,
+    load: b.handover ?? b.amount,
+    kind: 'history',
+    path: plan.nodes.map((n) => points[n]),
+    percent: 0,
+  }
+}
+
+export function waterRoute(t) {
+  if (!located(t.company) || !located(t.destination)) return null
+  const leg = shortest(cityPoint(t.company), cityPoint(t.destination), 'km')
+  return { ...t, km: leg.km, mins: leg.mins, path: leg.via.map((i) => points[i]), kind: 'water' }
+}
+
+export function asRoute(group, model) {
+  const stop = group.order
+    .map((id) => [...model.queue, ...model.running].find((b) => b.id === id))
+    .filter(Boolean)
+  return {
+    ...group,
+    id: group.plate,
+    records: stop,
+    company: stop[0]?.company,
+    destination: stop[0]?.destination,
+    path: group.nodes.map((n) => points[n]),
+    kind: 'draft',
+  }
+}
+
+export function interpolate(path, fraction) {
+  const distances = path.slice(1).map(([x, y], i) => Math.hypot(x - path[i][0], y - path[i][1]))
+  let left = distances.reduce((a, b) => a + b, 0) * fraction
+  for (const [i, length] of distances.entries()) {
+    if (left <= length) return path[i].map((v, j) => v + ((path[i + 1][j] - v) * left) / (length || 1))
+    left -= length
+  }
+  return path.at(-1)
+}
