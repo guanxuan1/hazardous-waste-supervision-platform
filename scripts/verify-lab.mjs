@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { once } from 'node:events'
 
+const city = process.argv.includes('--dongguan')
 const dir = await mkdtemp(join(tmpdir(), 'waste-lab-'))
 const server = spawn(
   'java',
@@ -17,7 +18,7 @@ const server = spawn(
     '--waste.initial-dir=' + dir,
     '--waste.db=' + join(dir, 'demo.sqlite3'),
   ],
-  { windowsHide: true },
+  { windowsHide: true, env: { ...process.env, WASTE_SCENARIO: city ? 'dongguan' : '' } },
 )
 let logs = ''
 server.stdout.on('data', (chunk) => {
@@ -80,12 +81,70 @@ try {
       state = next
     } else assert.equal((await request('state')).version, state.version)
   }
+  if (city) {
+    const data = state.data
+    const locations = JSON.parse(
+      await readFile('backend/waste-regulation/src/main/resources/demo/dongguan-routes.json', 'utf8'),
+    )
+    assert.equal(data.companies.length, 50)
+    assert.equal(data.dossiers.length, 295)
+    assert.equal(data.batches.length, 226)
+    assert.equal(new Set(data.companies.map((c) => c.name)).size, 50)
+    assert.equal(new Set(data.companies.map((c) => c.town)).size, 33)
+    for (const c of data.companies) {
+      const p = locations.places.find((p) => p.name === c.name)
+      assert.ok(p && c.latitude === p.lat && c.longitude === p.lng)
+      if (c.type === '产废企业') {
+        assert.ok(data.sites.some((s) => s.company === c.name))
+        assert.ok(data.batches.some((b) => b.company === c.name))
+        assert.ok(data.dossiers.some((d) => d.company === c.name && d.kind === 'pickup'))
+      }
+    }
+    for (const route of [...locations.km, ...locations.mins]) {
+      assert.ok(route[0] > 0 && route[1] > 0 && route[2].every((id) => locations.points[id - 23]))
+    }
+    const orders = data.dossiers.filter((d) => d.kind === 'pickup' && d.collectDay?.startsWith('2026-11'))
+    assert.equal(orders.length, 47)
+    assert.equal(
+      orders.reduce((n, d) => n + d.collected, 0),
+      185,
+    )
+    assert.equal(
+      orders.reduce((n, d) => n + Math.round(d.received * 1000), 0),
+      184800,
+    )
+    const demo = JSON.parse(
+      await readFile('backend/waste-regulation/src/main/resources/demo/dongguan.json', 'utf8'),
+    )
+    for (const org of [demo.companies[25], demo.companies[49]]) {
+      const login = await fetch(base + 'account/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ account: org.name, password: org.phone }),
+      })
+      assert.equal(login.status, 200)
+      const view = await fetch(base + 'state', {
+        headers: { Cookie: login.headers.get('set-cookie').split(';')[0] },
+      })
+      const visible = (await view.json()).data.data
+      assert.ok(
+        visible.batches.length > 0 &&
+          visible.batches.every((b) => [b.company, b.destination].includes(org.name)),
+      )
+      assert.ok(visible.dossiers.every((r) => [r.company, r.destination].includes(org.name)))
+      calls += 2
+    }
+    const visitor = await request('state', undefined, 200, null)
+    assert.equal(visitor.data.companies.length, 50)
+    assert.ok(visitor.data.companies.every((c) => !/\d/.test(c.phone)))
+    assert.equal(visitor.data.users.length, 0)
+  }
   const forecast = () => request('models/forecast')
   const trace = (ref) => request('trace?ref=' + encodeURIComponent(ref))
   const optimize = (ids) => request('models/dispatch?ids=' + ids.join(','))
   const initial = await forecast()
-  assert.equal(initial.rows.length, 12)
-  assert.equal(initial.backtest.count, 10)
+  assert.equal(initial.rows.length, city ? 47 : 12)
+  assert.equal(initial.backtest.count, city ? 47 : 10)
   assert.ok(initial.backtest.maeT < initial.backtest.baselineMaeT)
   const site = state.data.sites.find((s) => s.id === 'CD-2612-001')
   const prediction = initial.rows.find((r) => r.siteId === site.id)
@@ -107,6 +166,23 @@ try {
     assert.equal(p.newVehicles, 2)
     assert.ok(!p.limited)
     for (const g of p.groups) {
+      if (city) {
+        const routes = JSON.parse(
+          await readFile('backend/waste-regulation/src/main/resources/demo/dongguan-routes.json', 'utf8'),
+        )
+        const stops = g.order.map((id) => state.data.batches.find((b) => b.id === id))
+        const names = [...stops.map((b) => b.company), stops.at(-1).destination]
+        const indices = names.map((name) => routes.places.findIndex((p) => p.name === name))
+        const expected = [indices[0] + 23]
+        for (const [j, dst] of indices.slice(1).entries()) {
+          const src = indices[j]
+          if (src === dst) continue
+          const hi = Math.max(src, dst)
+          const via = routes[p.metric][(hi * (hi - 1)) / 2 + Math.min(src, dst)][2]
+          expected.push(...(src < dst ? via : [...via].reverse()).slice(1))
+        }
+        assert.deepEqual(g.nodes, expected)
+      }
       assert.ok(g.loadT <= g.capacityT)
       assert.equal(g.order.length, g.eta.length)
       const assigned = g.order.map((id) => state.data.batches.find((b) => b.id === id))
@@ -164,7 +240,12 @@ try {
     )
     const id = state.data.batches.find((b) => b.manifest === manifest).id
     await batch('approve', id, { note: '审核通过' }, '审批员')
-    await batch('book', id, { slot, destination: '东部资源再生中心', ...extra }, company)
+    await batch(
+      'book',
+      id,
+      { slot, destination: city ? '东莞东部处理中心（模拟）' : '东部资源再生中心', ...extra },
+      company,
+    )
     return id
   }
   const slot = '2026-12-18 10:00–12:00'
@@ -319,7 +400,12 @@ try {
   state = await request('state')
   await act('save', 'dossiers', '', { ...weekly, decision: '不采纳' }, dispatch)
   await batch('approve', tenantBatch.id, {}, '审批员')
-  await batch('book', tenantBatch.id, { slot, destination: '东部资源再生中心' }, dispatch)
+  await batch(
+    'book',
+    tenantBatch.id,
+    { slot, destination: city ? '东莞东部处理中心（模拟）' : '东部资源再生中心' },
+    dispatch,
+  )
   assert.equal((await trace(tenantBatch.id)).weeklyPlan, null)
   const available = state.data.vehicles.find(
     (v) =>
@@ -361,6 +447,24 @@ try {
   const unknown = (await forecast()).rows.find((r) => r.site === '无同类样本')
   assert.equal(unknown.week, null)
   assert.equal(unknown.frequency, null)
+  if (city) {
+    const pickup = state.data.dossiers.find((d) => d.kind === 'pickup' && d.status === '草稿')
+    const fields = { actualDay: state.today, actual: 2, sourceLabel: '东莞测试计量' }
+    await act('receive', 'dossiers', pickup.id, fields, receiver, 400)
+    await act('submit', 'dossiers', pickup.id, {}, company)
+    await act(
+      'approve',
+      'dossiers',
+      pickup.id,
+      { carrier: pickup.destination, plate: '粤S·T0001', driver: '王磊', licence: 'DG-001' },
+      receiver,
+    )
+    await act('collect', 'dossiers', pickup.id, fields, driver)
+    await act('receive', 'dossiers', pickup.id, { ...fields, actual: 1.85 }, receiver)
+    assert.equal(state.data.dossiers.find((d) => d.id === pickup.id).status, '已接收')
+    assert.ok(state.data.alerts.some((a) => a.source === pickup.id && a.type === '收水联单量差'))
+    await act('receive', 'dossiers', pickup.id, fields, receiver, 400)
+  }
   console.log(
     JSON.stringify({
       calls,
