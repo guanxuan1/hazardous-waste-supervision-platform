@@ -1,18 +1,21 @@
-import { shortest } from './roadNetwork.js'
+import { shortest, cityPoint } from './roadNetwork.js'
 import { signature, activeLoads } from './vehiclePlans.js'
 
 const hash = (s) => Array.from(s || '').reduce((i, l) => (i * 31 + l.codePointAt(0)) % 99991, 0)
 export function sitePoint(b) {
   const pool =
     b.zone === '东部园区' ? [4, 5, 6, 20] : b.zone === '北部园区' ? [11, 14, 13, 12] : [9, 1, 22, 2]
-  return pool[hash(b.company + b.site) % pool.length]
+  return cityPoint(b.company) ?? pool[hash(b.company + b.site) % pool.length]
 }
 
 export const modes = { km: '里程最短', mins: '用时最短' }
 
 export function routePlan(r, c, partners, metric = r.routeMetric === 'mins' ? 'mins' : 'km') {
   const dest = c.data.companies.find((o) => o.name === r.destination)
-  const final = dest?.zone === '西部园区' ? 0 : dest?.zone === '北部园区' ? 15 : 17
+  const local = cityPoint(r.company)
+  const target = cityPoint(r.destination)
+  const final =
+    local != null ? (target ?? local) : dest?.zone === '西部园区' ? 0 : dest?.zone === '北部园区' ? 15 : 17
   const sameCar =
     partners ??
     (r.plate && ['已派车', '在途'].includes(r.status)

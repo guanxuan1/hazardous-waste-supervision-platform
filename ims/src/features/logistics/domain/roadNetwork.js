@@ -1,3 +1,5 @@
+import dongguan from '../../../../../backend/waste-regulation/src/main/resources/demo/dongguan-routes.json'
+
 // Local demonstration network. Edges share the road intersections on streets.svg.
 // Each leg stores separate distance and travel time weights for the two route modes.
 export const points = [
@@ -47,13 +49,29 @@ for (const [path, speed] of roads)
     graph[end].push({ next: start, km, mins })
   })
 
+const offset = points.length
+points.push(...dongguan.points)
+const companies = new Map(dongguan.places.map((p, i) => [p.name, i + offset]))
+export const cityPoint = (name) => companies.get(name)
+export const isCity = (trip) => trip.nodes[0] >= offset
+export const cityView = '0 0 1000 740'
+export const mapBox = (trip) => (isCity(trip) ? cityView : '0 82 780 265.2')
 export function shortest(start, end, metric) {
-  const costs = points.map(() => Infinity),
+  if (start >= offset && end >= offset) {
+    if (start === end) return { km: 0, mins: 0, via: [start] }
+    const hi = Math.max(start, end) - offset,
+      lo = Math.min(start, end) - offset
+    const [km, mins, via] = dongguan[metric][(hi * (hi - 1)) / 2 + lo]
+    return { km, mins, via: start < end ? via : [...via].reverse() }
+  }
+  if (start >= offset || end >= offset) throw Error('该企业缺少东莞模拟点位')
+
+  const costs = graph.map(() => Infinity),
     seen = new Set(),
     prev = []
   costs[start] = 0
   while (!seen.has(end)) {
-    const here = points.reduce(
+    const here = graph.reduce(
       (best, _, i) => (!seen.has(i) && (best < 0 || costs[i] < costs[best]) ? i : best),
       -1,
     )
