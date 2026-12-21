@@ -121,6 +121,9 @@
   font-size: 14px;
 }
 .queue-job {
+  /* Skip rendering cards outside the lane viewport; keep their measured height for the scrollbar. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 195px;
   background: white;
   border: 1px solid #192d4f0c;
   border-radius: 11px;

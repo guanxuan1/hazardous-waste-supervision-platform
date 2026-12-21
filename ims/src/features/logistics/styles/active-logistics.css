@@ -204,7 +204,6 @@ body.ims dialog {
     color: var(--at-ink);
     background: rgb(7 18 24 / 92%);
     box-shadow: inset 0 0 0 1px rgb(172 217 236 / 24%), 0 3px 12px rgb(0 0 0 / 23%);
-    backdrop-filter: blur(9px);
   }
   & .lg-zoom button { background: transparent; color: var(--at-ink) }
   & .lg-zoom button:is(:hover, :focus-visible), & .lg-stops button:is(:hover, :focus-visible) {

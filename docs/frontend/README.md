@@ -30,7 +30,7 @@
 
 ## 视觉与验收
 
-门户和工作区共用 `frontend/src/components/active-theme.css` 的深色背景、青绿色操作色、紫色和雾蓝色光效及 NB 数字字体。账号组件位于 `frontend/src/components/account/`。服务端 Cookie 表示登录会话，`localStorage` 只发送跨标签页刷新时间。七模块在 `layouts/Workspace.tsx` 中切换内容，`Navigation.tsx` 按菜单顺序展示一级与二级入口。工作区的玻璃高光由 `useGlass` 复用单一浮层。卡片、任务看板和工具栏通过 `desk` 容器宽度适配侧栏开合。注意验证与处置监管共用的批次操作、表单及弹窗。状态同时显示文字。门户动效关闭后仍能完整阅读；工作台确认弹窗需说明办理对象与结果。验证桌面 1440 像素和手机 390 像素下的键盘导航、空态、报错、分页、下钻与返回。共享照片、地图和品牌图形放在 `frontend/public/assets`，工作台的打包文件使用 `/ims/assets/` 前缀。
+门户和工作区共用 `frontend/src/components/active-theme.css` 的深色背景、青绿色操作色、紫色和雾蓝色光效及 NB 数字字体。账号组件位于 `frontend/src/components/account/`。`inertiaScroll.ts` 在门户和工作台入口把离散滚轮步进转成短暂减速滑行；偏好减弱动效、弹窗、侧栏与表格等内部滚动及三维画廊保留原生行为。服务端 Cookie 表示登录会话，`localStorage` 只发送跨标签页刷新时间。七模块在 `layouts/Workspace.tsx` 中切换内容，`Navigation.tsx` 按菜单顺序展示一级与二级入口。工作区的玻璃高光由 `useGlass` 复用单一浮层。卡片、任务看板和工具栏通过 `desk` 容器宽度适配侧栏开合。注意验证与处置监管共用的批次操作、表单及弹窗。状态同时显示文字。门户动效关闭后仍能完整阅读；工作台确认弹窗需说明办理对象与结果。验证桌面 1440 像素和手机 390 像素下的键盘导航、空态、报错、分页、下钻与返回。共享照片、地图和品牌图形放在 `frontend/public/assets`，工作台的打包文件使用 `/ims/assets/` 前缀。
 
 ### 门户开场与模块画廊
 
