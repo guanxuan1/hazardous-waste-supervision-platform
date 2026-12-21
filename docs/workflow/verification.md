@@ -121,3 +121,25 @@
 ### 隐藏页面右侧滚动条（2026-12-18）
 
 - `:root` 设置 `scrollbar-width: none` 并隐藏 WebKit 滚动条，仅在文档滚动条生效；`body` 及其后代恢复 `auto`，看板阶段栏、侧栏等内部滚动容器保持原有 `thin` 样式。已在 5175 工作台确认根元素为 `none`，任务栏与侧栏仍为 `thin`。工作台类型检查通过。
+
+## 东莞本机测试场景
+
+- Java 25、Node.js 24、Windows Chrome。菜单检查覆盖 8 组、64 页及 13 个门户目标。两个前端类型检查、Vite 构建及 Maven 打包均完成。当前协作包未附带独立 Vitest 源码。
+- `node scripts/verify-lab.mjs --dongguan` 在临时库完成 131 次接口调用检查。包含企业与处置单位范围校验、越权拒绝、版本冲突、周预测、双策略路线点序、派车、交接、证据、处置闭环和废水收运量差。原演示回归完成 118 次。部分跨组织写入由演示管理员代办。
+- `node scripts/verify-dongguan-ui.cjs` 对本地初始样本检查 64 个页面挂载，分别验证 1440 和 390 像素视口下的地图、企业筛选、弹窗、缩放、预演、回放与水量核对。仅地图交互做了手机检查。访客静态资源及服务健康检查通过。未逐一执行所有菜单操作，未测试真实设备、外部联单和生产并发。
+
+## 东莞调度大屏
+
+- `node scripts/verify-dispatch-screen.cjs` 在 Chrome 的 1366×768、1440×900、1920×1080、3840×2160、1024×768 和 390×844 视口检查页面边界。实际进入和退出全屏，验证纯图模式、园区筛选、图层开关、缩放、车牌定位、历史模拟回放、两种预演、风险分级、周预测、废水量差、离线设备、轮播、刷新和返回驾驶舱。检查期间没有提交写入请求。
+- 另在浏览器离线状态发起刷新，确认保留 50 个原点位并提示同步失败。恢复网络后点击重试，加载成功。1920×1080 和 1366×768 首屏可完整展示四辆执行车辆、两条待接收联单、四条风险工单和五条点位负荷记录；其余记录可在面板内滚动查看。
+
+## 街区地图与车辆悬停
+
+- 在初始东莞实例运行 `node scripts/verify-detail-map.cjs`。用 Chrome 检查四个入口的悬停、车牌与图标、收水联单、全屏浮卡边界、键盘、移出、放大至 64 倍、复位及进度同步。测试同时检查请求为本机 GET。
+- 同步运行 `node scripts/workspace.mjs check`、`node scripts/verify-dongguan-ui.cjs`、`node scripts/verify-dispatch-screen.cjs` 和设置 `WASTE_PORT=18850` 后的 `node scripts/smoke.mjs`。既有六专题、64 个工作区、路线方案、回放和水量核对通过回归。
+
+## 东莞大屏侧栏开关
+
+本地初始东莞样本下运行 `node scripts/verify-screen-modules.cjs`。在 2560×1389 下核对四个开关的 16 种组合、单栏撑满、地图扩展与复位、关闭侧栏后点车查看详情、纯图往返、刷新保留与全屏。另在 1366×768、1024×768、768×900、390×844 复测全部隐藏、仅留风险工单与全部显示。设备监测专题、键盘退出、浏览器禁止写入偏好时的页面内开关通过检查。
+
+`node scripts/check-pages.mjs`、`node scripts/workspace.mjs check`、`node scripts/verify-dispatch-screen.cjs`、`node scripts/verify-detail-map.cjs`、`node scripts/verify-dongguan-ui.cjs` 及 18850 端口的冒烟检查均通过。当前代码包没有 `tests/dev.cjs` 和 `tests/integration.cjs`。

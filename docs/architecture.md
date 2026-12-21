@@ -69,3 +69,25 @@ flowchart TD
 ### 实验室危废预测与配载
 
 `LabForecast` 在按当前会话过滤后的数据上生成预测，工作区与查询接口共用一套计算。周计划由 `FieldWork` 在写事务内重算并保存。批量配载和园区沙盘都调用 `LoadOptimizer`。调度员确认后 `DispatchPlan` 校验版本并重算，复用原派车约束。`BatchTrace` 对授权批次整理 12 个证据节点，`TraceChecks` 核对多源计量和账实偏差。详见[算法、限制与验证](lab-models.md)。
+
+## 东莞离线场景
+
+`scripts/preview.ps1 -Landing dongguan` 通过 `WASTE_SCENARIO=dongguan` 切换空库种子与访客样本，默认使用单独的 `data/dongguan.sqlite3`。已有数据库不重写。原版演示仍使用 `state.json`。东莞测试数据来自 `demo/dongguan.json`。企业、产废点通过可选字段 `scenario`、`town`、`longitude` 和 `latitude` 提供 WGS84 模拟位置，沿用现有读取权限。未修改接口版本和写入契约。
+
+`demo/dongguan-routes.json` 由服务端 DongguanRoads 与工作台 roadNetwork 共同读取。0 至 22 号节点留给原版园区。东莞企业节点从 23 起，路径几何按同一编号查找。离线图的简化和速度假设见[测试指南](东莞场景测试指南.md)。
+
+## 东莞调度大屏
+
+`#cockpit/screen` 是综合驾驶舱的独立显示模式。App 复用会话与工作台快照，进入后不挂载其他业务页面。代码位于 `ims/src/features/analysis/screen/`。screenData 从当前账号的可见数据归集任务、企业、设备、预警及废水单据，收运路线复用 routePlan 和服务端方案预演。页面从不提交业务命令。显示位置为模拟，载荷和状态取业务记录，不为无任务车辆虚构坐标。
+
+暗色底图通过 `python scripts/dongguan-screen-map.py` 由同一份东莞矢量数据生成，坐标和原地图一致。浏览器检查用 `node scripts/verify-dispatch-screen.cjs`，需要本机初始东莞实例、Chrome 和 Playwright。
+
+### 东莞分级地图与车辆信息
+
+全市总览沿用 SVG。放大后由 `analysis/components/DetailMap.jsx` 和 `dongguanTiles.js` 按视窗绘制 Canvas，点位及轨迹继续使用同一坐标。街区数据按 8 × 6 的网格拆分，本地加载相交分块并按要素编号去重。显示层通过 `dongguan-lines.js` 还原路段中间折点，派车矩阵、计费依据和历史路线编号保持原值。素材均位于 `frontend/public/assets/`，由本地服务提供。
+
+`VehiclePreview.jsx` 对照当前可见任务与车辆资料绘制浮卡，挂载到全屏元素或文档根层。大屏和驾驶舱直接绑定车辆，调度预演和单车页面通过 `LogisticsMapTools.jsx` 在工作区内识别批次。悬停不提交业务命令。
+
+### 大屏侧栏布局
+
+`analysis/screen/ModuleMenu.jsx` 管理四个模块开关，按当前账号和角色将布尔值写入浏览器 localStorage，访客使用独立的访客偏好。存储不可用时仍能在当前页面操作。纯图与业务详情是临时视图，不写入偏好。布局切换保留同一个地图实例，按画布比例缩放平移偏移量。开关只影响侧栏，独立于图层、专题筛选、权限和业务状态。
