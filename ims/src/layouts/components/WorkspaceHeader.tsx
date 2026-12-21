@@ -54,6 +54,12 @@ export function WorkspaceHeader({
           <span aria-current="page">{titles[page]}</span>
         </nav>
         <div className="topTools flex">
+          {data.companies.some((c) => c.scenario === 'dongguan') && (
+            <a className="dg-launch" href="#cockpit/screen" title="东莞调度大屏">
+              <Icon name="Maximize" size={16} />
+              调度大屏
+            </a>
+          )}
           <small className="identity-scope" title={current.company || '登录后查看有权限的业务数据'}>
             {current.account ? current.role : '演示数据'}
           </small>
