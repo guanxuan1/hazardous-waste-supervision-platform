@@ -36,7 +36,10 @@ final class DemoRoads {
         }
     }
 
-    Leg leg(int from, int to) { return paths[from][to]; }
+    Leg leg(int from, int to) {
+        if (from >= POINTS.length || to >= POINTS.length) return DongguanRoads.leg(from, to, this == DISTANCE);
+        return paths[from][to];
+    }
 
     static int point(Map<String,Object> b) {
         int[] pool = switch (text(b.get("zone"))) {
@@ -45,6 +48,6 @@ final class DemoRoads {
             default -> new int[]{9,1,22,2};
         };
         int hash = (text(b.get("company")) + text(b.get("site"))).codePoints().reduce(0, (h,x) -> (h*31+x)%99991);
-        return pool[hash%4];
+        return DongguanRoads.point(text(b.get("company")), pool[hash%4]);
     }
 }

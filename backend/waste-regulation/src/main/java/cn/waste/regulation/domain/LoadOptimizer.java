@@ -63,7 +63,7 @@ public final class LoadOptimizer {
             default -> 17;
         };
         return new Job(text(b.get("id")), mandatory(b.get("code"), "废物代码"), slot, destination,
-                start, end, milli(mass(b.get("amount"), "申报量")), volume(b), DemoRoads.point(b), target);
+                start, end, milli(mass(b.get("amount"), "申报量")), volume(b), DemoRoads.point(b), DongguanRoads.point(destination, target));
     }
 
     private LoadOptimizer(Registry state, List<String> ids) {
