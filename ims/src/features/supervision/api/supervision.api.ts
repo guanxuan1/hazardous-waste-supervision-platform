@@ -36,6 +36,7 @@ interface UserRow extends Row {
   role: string
 }
 export interface Company extends Row {
+  scenario?: string
   type: string
 }
 export interface Site extends Row {
