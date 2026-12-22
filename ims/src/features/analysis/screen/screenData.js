@@ -1,4 +1,5 @@
 import { cityPoint, points, shortest } from '../../logistics/domain/roadNetwork.js'
+import { previewTrip } from '../../logistics/domain/tripState.js'
 import { routePlan, tripPercent } from '../../logistics/domain/routePlan.js'
 
 export const compact = (s = '') => s.replace(/^东莞/, '').replace(/（模拟）$/, '')
@@ -135,6 +136,7 @@ export function buildModel(snapshot, zone) {
   return {
     rows,
     byName,
+    zone,
     issues,
     trucks,
     queue,
@@ -193,6 +195,26 @@ export function waterRoute(t) {
   if (!located(t.company) || !located(t.destination)) return null
   const leg = shortest(cityPoint(t.company), cityPoint(t.destination), 'km')
   return { ...t, km: leg.km, mins: leg.mins, path: leg.via.map((i) => points[i]), kind: 'water' }
+}
+
+export const routeColor = (i) => ['#ffc162', '#59ead0', '#acb7ff', '#73c9ff', '#ff9985'][i % 5]
+
+export function batchRoutes(row, snapshot) {
+  if (!row || !['待派车', '已派车'].includes(row.status)) return null
+  const { available, trip } = previewTrip(row, snapshot)
+  const metric = row.routeMetric || 'km'
+  const other = metric === 'km' ? 'mins' : 'km'
+  const alternative = routePlan(row, snapshot, available?.busy, other)
+  const mapRoute = (plan) =>
+    located(row.destination) && plan.stops.every((b) => located(b.company))
+      ? { ...row, kind: 'draft', path: plan.nodes.map((n) => points[n]), km: plan.km, mins: plan.mins }
+      : null
+  return {
+    available,
+    [metric]: { ...trip, route: mapRoute(trip) },
+    [other]: { ...alternative, route: mapRoute(alternative) },
+    samePath: trip.nodes.join(',') === alternative.nodes.join(','),
+  }
 }
 
 export function asRoute(group, model) {
