@@ -78,7 +78,11 @@ flowchart TD
 
 ## 东莞调度大屏
 
-`#cockpit/screen` 是综合驾驶舱的独立显示模式。App 复用会话与工作台快照，进入后不挂载其他业务页面。代码位于 `ims/src/features/analysis/screen/`。screenData 从当前账号的可见数据归集任务、企业、设备、预警及废水单据，收运路线复用 routePlan 和服务端方案预演。页面从不提交业务命令。显示位置为模拟，载荷和状态取业务记录，不为无任务车辆虚构坐标。
+`#cockpit/screen` 是综合驾驶舱的独立显示模式。App 复用会话与工作台快照，进入后不挂载其他业务页面。代码位于 `ims/src/features/analysis/screen/`。screenData 从当前账号的可见数据归集任务、企业、设备、预警及废水单据，收运路线复用 routePlan 和服务端方案预演。地图浏览、悬停、回放和方案预演只读。显示位置为模拟，载荷和状态取业务记录，不为无任务车辆虚构坐标。
+
+大屏与工作台共用 Accounts、useWorkspace 和 operations。TaskStrip 负责分栏与表格，LogisticsPanel 承载单批任务与沙盘，ForecastWork 展示预测依据和周计划。ScreenOperations 把原表单和记录详情挂入右栏，复用原有校验、回调和命令。表单保留打开时的版本，后台同步不重新构造控件。提交仍经工作台的版本检查和原服务端授权、流转与审计流程。账号或角色变化会重建大屏。
+
+预演按当前园区内勾选的批次编号和快照版本请求。选择变化时取消旧请求，过期结果不参与展示和确认。批量确认提交勾选编号与策略，由服务端复核。单批路线选择、确认派车与批量确认是独立操作。
 
 暗色底图通过 `python scripts/dongguan-screen-map.py` 由同一份东莞矢量数据生成，坐标和原地图一致。浏览器检查用 `node scripts/verify-dispatch-screen.cjs`，需要本机初始东莞实例、Chrome 和 Playwright。
 
@@ -90,4 +94,4 @@ flowchart TD
 
 ### 大屏侧栏布局
 
-`analysis/screen/ModuleMenu.jsx` 管理四个模块开关，按当前账号和角色将布尔值写入浏览器 localStorage，访客使用独立的访客偏好。存储不可用时仍能在当前页面操作。纯图与业务详情是临时视图，不写入偏好。布局切换保留同一个地图实例，按画布比例缩放平移偏移量。开关只影响侧栏，独立于图层、专题筛选、权限和业务状态。
+`analysis/screen/ModuleMenu.jsx` 管理四个模块开关，按当前账号和角色将布尔值写入浏览器 localStorage，访客使用独立的访客偏好。存储不可用时仍能在当前页面操作。纯图与业务详情是临时视图，不写入偏好。布局切换保留同一个地图实例，按画布比例缩放平移偏移量。车辆调度开关同时控制地图下方的任务栏。开关不改变图层、专题筛选、权限或业务状态。
