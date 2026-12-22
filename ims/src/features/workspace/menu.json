@@ -1,9 +1,14 @@
 {
   "order": 0,
   "title": "工作台",
-  "icon": "Home",
+  "icon": "Gauge",
   "banner": "plant",
+  "landing": "workbench",
   "pages": [
+    {
+      "id": "workbench",
+      "title": "监管工作台"
+    },
     {
       "id": "notices",
       "title": "系统公告"

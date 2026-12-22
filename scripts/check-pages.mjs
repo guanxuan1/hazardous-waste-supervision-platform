@@ -69,7 +69,7 @@ for (const dir of readdirSync(features, { withFileTypes: true })) {
 }
 
 assert(routes.get('notices') === 'workspace', '缺少工作台公告')
-assert(!routes.has('home') && landings.get(1) === 'registry', '工作台默认进入档案总览')
+assert(routes.get('workbench') === 'workspace' && !routes.has('home'), '缺少监管工作台或占用了旧首页地址')
 const catalog = read(join(root, 'frontend/src/features/portal/content/catalog.ts'))
 for (const [, id] of catalog.matchAll(/\broute:\s*['"]([^'"]+)['"]/g)) {
   assert(routes.has(id), '门户指向未知工作台页面 #' + id)

@@ -1,10 +1,10 @@
 # 团队协作与页面分工
 
-在下表选择模块，点击模块名查看页面文件和本地预览链接。工作台有 57 个业务页面和 6 个模块总览，加上公告共 64 个入口。七个模块在同一个工作区切换，每个入口可单独维护。
+在下表选择模块，点击模块名查看页面文件和本地预览链接。工作台有 57 个业务页面、6 个模块总览、监管工作台首页和公告，共 65 个入口。顶栏按原顺序展示七个业务模块，左侧列出所选模块的全部二级入口。
 
 | 模块 | 页数 | 建议分工与共用逻辑 |
 | --- | ---: | --- |
-| [工作台](ims/src/features/workspace/README.md) | 1 | 系统公告。七模块共用 `layouts/Workspace.tsx` 和 `layouts/Navigation.tsx` |
+| [工作台](ims/src/features/workspace/README.md) | 2 | 监管工作台首页、系统公告。七模块共用 `layouts/Workspace.tsx` 和 `layouts/Navigation.tsx` |
 | [基础档案](ims/src/features/registry/README.md) | 10 | 档案总览、实验室改造、企业、产废点、设施、车、人、设备、废物、合同。跨页面复用的字段在 `registry/resources` |
 | [源头溯源](ims/src/features/traceability/README.md) | 9 | 溯源总览、废水申报、试剂、画像、监测、申报、批次、联单、追溯。点位计算在 `monitoring`，批次详情和证据在 `traceability` |
 | [收运调度](ims/src/features/logistics/README.md) | 8 | 周计划、园区沙盘、司机反馈、预约、预测、任务看板、收运任务工作台、现场交接。工作台统一维护派车、路线、跟踪与回单。`domain` 放计算，`actions` 放办理操作，`components` 放轨迹和地图 |

@@ -1,17 +1,19 @@
+body.ims:has(.top) {
+  padding-top: var(--top);
+}
 .top {
-  position: sticky;
-  top: 0;
+  position: fixed;
+  inset: 0 0 auto;
   z-index: 20;
   height: var(--top);
-  padding-right: var(--x);
-  gap: var(--x);
+  padding: 0 var(--x);
+  gap: clamp(10px, 1vw, 20px);
   color: #193a31;
   background: #fff;
   border-bottom: 1px solid #dfe6e6;
 }
 .brand {
-  width: var(--side);
-  padding-left: 18px;
+  flex-shrink: 0;
   font-size: 19px;
   font-weight: 700;
   line-height: 1.18;
@@ -31,26 +33,63 @@
   color: #62796e;
   margin-top: 4px;
 }
-.top nav {
-  font-size: 14px;
+.top .moduleNav {
+  align-self: stretch;
+  gap: 2px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
   white-space: nowrap;
-  color: #64746f;
 }
-.top nav svg {
-  color: #a8b5b1;
+.top .moduleNav a {
+  position: relative;
+  flex: none;
+  gap: 6px;
+  padding: 0 clamp(9px, 0.84vw, 18px);
+  height: 100%;
+  color: #bdd0dc;
+  font-weight: 500;
 }
-.top nav span {
-  color: #142d26;
-  font-weight: 600;
+.top .moduleNav a:focus-visible {
+  outline-offset: -3px;
 }
-.top nav a:hover,
+.top .moduleNav a:hover,
+.top .moduleNav a.selected {
+  color: var(--at-accent);
+  background: linear-gradient(0deg, #58dcd51a, transparent);
+}
+.top .moduleNav a.selected:after {
+  content: '';
+  position: absolute;
+  inset: auto 10px 0;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--at-accent);
+  box-shadow: 0 -2px 12px #54ffe966;
+}
+.deskHome,
+.topShortcut {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 9px;
+  color: #b4cbd6;
+}
+.deskHome:is([aria-current], :hover),
+.topShortcut:is([aria-current], :hover) {
+  background: #144143;
+  color: var(--at-accent);
+}
 .topTools button:hover,
 .bell:hover {
   color: #078051;
 }
 .topTools {
   margin-left: auto;
-  gap: 19px;
+  gap: 8px;
+  flex-shrink: 0;
   flex-wrap: nowrap;
 }
 .searcher {
@@ -73,20 +112,22 @@ kbd {
 .bell {
   position: relative;
   height: 40px;
+  width: 33px;
+  justify-content: center;
 }
 .bell i {
   position: absolute;
   width: 7px;
   height: 7px;
   top: 7px;
-  right: 0;
+  right: 3px;
   border-radius: 50%;
   background: #f57b39;
   box-shadow: 0 0 0 2px white;
 }
 .actor {
   border-left: 1px solid #e2e7e5;
-  padding-left: 19px;
+  padding-left: 12px;
   white-space: nowrap;
   font-size: 14px;
 }
@@ -104,37 +145,110 @@ kbd {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.mobileOnly {
-  display: none;
-}
-@media (max-width: 740px) {
-  .top .actor span {
-    display: inline;
-  }
-}
-@media (max-width: 450px) {
-  .top .actor span {
-    max-width: 3.8em;
-  }
-  .top .actor {
-    gap: 5px;
-  }
-}
-@media (max-width: 370px) {
-  .top .actor:not(.visitor) span {
-    display: none;
-  }
-  .top .visitor i {
-    display: none;
-  }
-}
 .identity-scope {
-  color: #476756;
   white-space: nowrap;
   font-size: 13px;
 }
-@media (max-width: 1340px) {
+@media (max-width: 1880px) {
+  .searcher span,
+  .searcher kbd {
+    display: none;
+  }
+  .searcher {
+    width: 36px;
+    height: 36px;
+    justify-content: center;
+    padding: 0;
+  }
+  .actor span {
+    max-width: 6em;
+  }
+}
+@media (max-width: 1610px) {
   .identity-scope {
     display: none;
+  }
+}
+@media (max-width: 1400px) {
+  .top .moduleNav a svg {
+    display: none;
+  }
+  .top .moduleNav a {
+    padding: 0 9px;
+  }
+}
+@media (max-width: 1220px) {
+  :root {
+    --top: 108px;
+  }
+  .top {
+    flex-wrap: wrap;
+    row-gap: 0;
+    align-content: space-between;
+  }
+  .brand {
+    height: 60px;
+  }
+  .top .moduleNav {
+    flex: 0 0 100%;
+    order: 1;
+    height: 47px;
+    border-top: 1px solid var(--at-line);
+  }
+  .top .moduleNav a {
+    flex: 1 0 auto;
+    justify-content: center;
+  }
+}
+@media (max-width: 740px) {
+  .top {
+    padding: 0 10px;
+    column-gap: 5px;
+  }
+  .brand {
+    font-size: 16px;
+    gap: 4px;
+  }
+  .brand img {
+    width: 30px;
+  }
+  .brand small,
+  .actor > .glyph,
+  .actor i {
+    display: none;
+  }
+  .actor {
+    border: 0;
+    padding: 0 4px;
+    min-height: 40px;
+  }
+  .actor span {
+    max-width: 4em;
+  }
+  .topTools {
+    gap: 1px;
+  }
+  .top .moduleNav a {
+    font-size: 14px;
+    padding-inline: 12px;
+  }
+}
+@media (max-width: 440px) {
+  .brand div {
+    display: none;
+  }
+  .topTools {
+    gap: 3px;
+  }
+  .actor span {
+    max-width: 3em;
+  }
+}
+@media (max-width: 350px) {
+  .actor span {
+    max-width: 2em;
+  }
+  .topTools {
+    gap: 0;
   }
 }

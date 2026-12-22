@@ -1,4 +1,4 @@
-import { btn, close, esc, form, kv, link, modal, tag } from '../../components/operations/ui.js'
+import { btn, close, esc, form, icon, kv, link, modal, tag } from '../../components/operations/ui.js'
 import { formFields } from './record-fields.js'
 
 // An empty list allows only the demo administrator. Omitting editors makes the resource read-only.
@@ -54,12 +54,18 @@ export function showRecord(record, row, context) {
     : ''
   const trace = record.trace ? link('关联批次', 'trace/' + row.id) : ''
   const edit = canEdit(record, context) ? btn('编辑', () => editRecord(record, row, context), 'primary') : ''
-  modal(
-    record.title + '详情',
-    `<div class="bar"><h3>${esc(row.name || row.id)}</h3>${tag(row.status)}</div>${details}
- ${changes}
- <div class="flex end">${trace}${edit}</div>`,
-  )
+  const storage = context.page === 'storage' && record.key === 'sites'
+  const title = storage ? '暂存设施' : record.title
+  const name = esc((storage ? row.storage : row.name) || row.id)
+  const actions = trace || edit ? '<div class="flex end">' + trace + edit + '</div>' : ''
+  const glyph = {
+    companies: 'Building2', sites: storage ? 'Droplets' : 'MapPin', vehicles: 'Truck',
+    people: 'UserRound', devices: 'Gauge', contracts: 'FileCheck2', wastes: 'Recycle',
+  }[record.key]
+  const heading = glyph && context.feature === 'registry'
+    ? `<div class="dossier-heading">${icon(glyph, 28)}<h3>${name}</h3>${tag(row.status)}</div>`
+    : `<div class="bar"><h3>${name}</h3>${tag(row.status)}</div>`
+  modal(title + '详情', heading + details + changes + actions)
 }
 
 export function removeRecord(record, row, context) {

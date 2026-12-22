@@ -4,7 +4,7 @@
 
 | 功能 | 本地预览 | 页面入口 |
 | --- | --- | --- |
-| 档案总览 | [#registry](http://127.0.0.1:8791/ims/#registry) | [RegistryPage.js](pages/RegistryPage.js) |
+| 档案总览 | [#registry](http://127.0.0.1:8791/ims/#registry) | [RegistryPage.tsx](pages/RegistryPage.tsx) |
 | 企业档案 | [#companies](http://127.0.0.1:8791/ims/#companies) | [CompaniesPage.js](pages/CompaniesPage.js) |
 | 实验室与产废点档案 | [#sites](http://127.0.0.1:8791/ims/#sites) | [SitesPage.js](pages/SitesPage.js) |
 | 暂存设施档案 | [#storage](http://127.0.0.1:8791/ims/#storage) | [StoragePage.js](pages/StoragePage.js) |

@@ -90,7 +90,6 @@
   }
   .record-facts dd,
   .record-feature strong,
-  .record-metrics b,
   .service-total b,
   .service-legend b,
   .mass-pairs strong,
@@ -108,10 +107,6 @@
   }
   .record-facts > div {
     min-width: 0;
-  }
-  .record-contract:is(:hover, :focus-visible),
-  .record-metrics a:is(:hover, :focus-visible) :is(b, small) {
-    color: var(--at-accent);
   }
 
   /* A darker inset keeps the scale and unit legible over the tinted card. */
@@ -144,36 +139,11 @@
     opacity: 0.23;
     pointer-events: none;
   }
-  .record-campus,
   .record-dial,
   .plant-ring {
     color: var(--record-accent);
   }
-  .record-campus g {
-    transition:
-      translate 0.45s var(--record-ease),
-      color 0.35s;
-  }
-  .record-campus g:first-of-type {
-    color: var(--at-violet);
-  }
-  .record-campus g:nth-of-type(3) {
-    color: var(--at-accent);
-  }
-  /* The three towers follow the order of the three links in the portfolio. */
-  .record-portfolio:has(a:first-child:is(:hover, :focus-visible)) g:first-of-type,
-  .record-portfolio:has(a:nth-child(2):is(:hover, :focus-visible)) g:nth-of-type(2),
-  .record-portfolio:has(a:nth-child(3):is(:hover, :focus-visible)) g:nth-of-type(3) {
-    color: var(--at-ink);
-    translate: 0 -4px;
-  }
-  .record-campus {
-    overflow: visible;
-  }
-  .record-metrics :is(b, small) {
-    transition: color 0.3s;
-  }
-  .record-card:is(:hover, :focus-within) :is(.record-campus, .record-dial, .plant-ring svg) {
+  .record-card:is(:hover, :focus-within) :is(.record-dial, .plant-ring svg) {
     filter: drop-shadow(0 0 6px color-mix(in srgb, var(--record-accent) 34%, transparent));
   }
 
@@ -401,7 +371,6 @@
   .fleet-shell
     .fleet-desk
     :is(
-      .record-campus,
       .audit-ticket,
       .service-tile,
       .service-title .glyph,
@@ -410,7 +379,5 @@
     ) {
     transform: none !important;
   }
-  .fleet-shell .fleet-desk .record-campus g {
-    translate: none !important;
-  }
+
 }

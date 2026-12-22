@@ -5,12 +5,12 @@ import { type RouteInfo } from '../../router/navigation'
 import type { Panel } from '../ShellDialogs'
 
 export function useWorkspacePanel(route: RouteInfo) {
-  const [drawer, setDrawer] = useState(false)
+  const [drawer, setDrawer] = useState<number | null>(null)
   const [panel, open] = useState<Panel | null>(null)
   useLayoutEffect(() => {
-    if (!drawer) return
+    if (drawer === null) return
     const screen = matchMedia('(max-width: 960px)')
-    const dismiss = () => setDrawer(false)
+    const dismiss = () => setDrawer(null)
     document.body.classList.add('drawerOpen')
     screen.addEventListener('change', dismiss)
     const target =
@@ -21,18 +21,18 @@ export function useWorkspacePanel(route: RouteInfo) {
     return () => {
       document.body.classList.remove('drawerOpen')
       screen.removeEventListener('change', dismiss)
-      document.getElementById('drawer-trigger')?.focus({ preventScroll: true })
+      document.getElementById('module-' + drawer)?.focus({ preventScroll: true })
     }
   }, [drawer])
   useLayoutEffect(() => {
     const dismiss = () => {
       close()
       open(null)
-      setDrawer(false)
+      setDrawer(null)
     }
     dismiss()
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !document.querySelector('dialog[open]')) setDrawer(false)
+      if (e.key === 'Escape' && !document.querySelector('dialog[open]')) setDrawer(null)
       if (
         e.key === '/' &&
         !document.querySelector('dialog[open]') &&
@@ -43,7 +43,8 @@ export function useWorkspacePanel(route: RouteInfo) {
       }
     }
     const onLink = (e: MouseEvent) => {
-      if (e.target instanceof Element && e.target.closest('a[href^="#"]')) dismiss()
+      const link = e.target instanceof Element && e.target.closest('a[href^="#"]')
+      if (link && !(e.defaultPrevented && link.closest('.moduleNav'))) dismiss()
     }
     const identity = (e: StorageEvent) => {
       if (e.key === identityChanged) dismiss()

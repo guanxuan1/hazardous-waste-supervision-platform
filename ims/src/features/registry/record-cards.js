@@ -1,88 +1,57 @@
-import { esc, fmt, icon, link, sum } from '../../components/operations/ui.js'
+import { esc, fmt, icon, link } from '../../components/operations/ui.js'
 import { liquidLevelRule } from '../monitoring/site-metrics.js'
-import { card, deck, dial, facts, feature } from '../shared/record-cards.js'
+import { card, facts, feature } from '../shared/record-cards.js'
+import { archiveDeck as deck } from './archive-deck.js'
+import {
+  companyPanel, contractPanel, instrumentPanel, peoplePanel, qualification, storagePanel, vehiclePanel, wastePanel,
+} from './record-visuals.js'
+
+function siteLevel(row, rules) {
+  const { rule, limit } = liquidLevelRule(rules)
+  const level = Math.min(100, Math.max(0, Number(row.level) || 0))
+  const alarm = row.level >= limit
+  const marker = rule && Number.isFinite(limit)
+    ? '<i class="site-limit" style="bottom:' + Math.min(100, Math.max(0, limit)) + '%"></i>'
+    : ''
+  return `<div class="site-level" data-alert="${alarm}">
+    <div class="site-reading">
+      <span>${icon('Droplets', 16)} ${esc(row.storage)} · 当前液位</span>
+      <div><strong>${esc(row.level)}<small>%</small></strong>
+        ${alarm ? '<b>' + icon('TriangleAlert', 14) + '液位预警</b>' : ''}
+      </div>
+      <span>${rule ? '预警阈值 ' + esc(limit) + '%' : '预警规则未启用'}</span>
+      <span>废物代码 ${esc(row.code)}</span>
+    </div>
+    <div class="site-tank" aria-hidden="true">
+      ${level ? '<div class="site-liquid" style="height:' + level + '%"></div>' : ''}
+      <i class="site-scale"></i>${marker}
+    </div>
+  </div>` + facts([
+    ['剩余容积', fmt(row.capacity * (100 - row.level) / 100) + ' m³'],
+    ['总容积', fmt(row.capacity) + ' m³'],
+    ['今日用水', fmt(row.water) + ' m³'],
+  ])
+}
 
 function contents(c, r) {
   const d = c.data
   switch (c.page) {
-    case 'companies': {
-      const batches = d.batches.filter((b) => b.company === r.name || b.destination === r.name)
-      return (
-        feature(
-          'Package',
-          '关联批次',
-          batches.length + ' 批',
-          '累计签收 ' + fmt(sum(batches, 'received')) + ' 吨',
-        ) +
-        facts([
-          ['联系人', r.contact],
-          ['联系电话', r.phone],
-        ])
-      )
-    }
-    case 'storage':
+    case 'companies':
+      return companyPanel(r, d)
     case 'sites':
-      return (
-        feature(
-          'Droplets',
-          r.storage + (r.level >= liquidLevelRule(d.rules).limit ? ' · 液位超限' : ' · 当前液位'),
-          r.level + '%',
-          '剩余容积 ' + fmt((r.capacity * (100 - r.level)) / 100) + ' m³',
-          dial(r.level),
-        ) +
-        facts([
-          ['总容积', fmt(r.capacity) + ' m³'],
-          ['今日用水', fmt(r.water) + ' m³'],
-        ])
-      )
+      return siteLevel(r, d.rules)
+    case 'storage':
+      return storagePanel(r, d.rules)
     case 'devices':
-      return (
-        feature(
-          'Gauge',
-          r.type + ' · 模拟读数',
-          r.reading == null || r.reading === '' ? '暂无读数' : r.reading + ' ' + (r.unit || ''),
-          '上次校准 ' + (r.calibration || '未登记'),
-          r.unit === '%' && r.reading !== '' && r.reading != null ? dial(r.reading) : '',
-        ) +
-        facts([
-          ['安装位置', r.site],
-          ['维护记录', r.note || '暂无记录'],
-        ])
-      )
+      return instrumentPanel(r)
     case 'vehicles':
-      return (
-        feature('Truck', '车辆核载', fmt(r.capacity) + ' 吨', '可收运代码 ' + r.codes) +
-        facts([
-          ['驾驶员', r.driver],
-          ['登记容积', r.volume ? fmt(r.volume) + ' m³' : '未登记'],
-          ['可用时段', r.availableFrom ? r.availableFrom + ' – ' + r.availableTo : '未登记'],
-          ['资质到期', r.expiry],
-        ])
-      )
+      return vehiclePanel(r)
     case 'people':
-      return (
-        feature('UserRound', '岗位', r.role, r.company) +
-        facts([
-          ['联系电话', r.phone],
-          ['资质到期', r.expiry],
-        ])
-      )
+      return peoplePanel(r)
     case 'contracts':
-      return (
-        feature('CalendarDays', '有效期至', r.expiry, '登记日期 ' + r.date) +
-        facts([
-          ['产废企业', r.company],
-          ['处置单位', r.destination],
-        ])
-      )
+      return contractPanel(r, c.today)
     case 'wastes':
-      return (
-        feature('Recycle', r.category, r.code, '包装方式 ' + r.package) +
-        facts([
-          ['关联点位', d.sites.filter((s) => s.code === r.code).length + ' 个'],
-          ['产废批次', d.batches.filter((b) => b.code === r.code).length + ' 批'],
-        ])
-      )
+      return wastePanel(r, d)
     case 'reagents':
       return (
         feature('Droplets', '试剂消耗量', fmt(r.usage) + ' kg', r.site) +
@@ -96,7 +65,7 @@ function contents(c, r) {
 
 function tone(c, r) {
   if (['离线', '已到期', '已终止', '停用'].includes(r.status)) return 'amber'
-  if (['sites', 'storage'].includes(c.page) && r.level >= liquidLevelRule(c.data.rules).limit) return 'amber'
+  if (c.page === 'sites') return 'teal'
   if (c.page === 'reagents' || c.page === 'people') return 'violet'
   return ['devices', 'storage', 'wastes'].includes(c.page) || r.type === '处置单位' ? 'teal' : 'blue'
 }
@@ -115,20 +84,27 @@ export function recordCards(c, actions) {
       companies: r.type,
       sites: r.company,
       storage: r.name,
-      vehicles: '收运车辆',
-      people: r.role,
-      contracts: r.company,
+      vehicles: '驾驶员 · ' + (r.driver || '未登记'),
+      people: r.zone,
+      contracts: r.zone,
       devices: r.company,
       wastes: r.category,
       reagents: r.company,
     }[c.page]
-    const foot = ['companies', 'sites', 'storage'].includes(c.page)
-      ? link('关联批次' + icon('ArrowUpRight', 14), 'trace/' + r.id, 'compact ghost')
-      : icon('MapPin', 15) + esc(r.zone)
+    let foot = icon('MapPin', 15) + esc(r.zone)
+    if (['companies', 'sites', 'storage'].includes(c.page)) {
+      foot = link('关联批次' + icon('ArrowUpRight', 14), 'trace/' + r.id, 'compact ghost')
+    } else if (['people', 'vehicles'].includes(c.page)) {
+      foot = qualification(r, c.today)
+    } else if (c.page === 'contracts') {
+      foot = icon('FileCheck2', 15) + '合同与资质'
+    }
     return card(c, r, {
       status: ['sites', 'storage'].includes(c.page) ? '档案' + r.status : r.status,
       title: c.page === 'storage' ? r.storage : r.name,
-      sub: [r.zone, subtitle].filter(Boolean).join(' · '),
+      sub: ['people', 'contracts', 'devices', 'wastes'].includes(c.page)
+        ? subtitle
+        : [r.zone, subtitle].filter(Boolean).join(' · '),
       tone: tone(c, r),
       body: contents(c, r),
       foot,

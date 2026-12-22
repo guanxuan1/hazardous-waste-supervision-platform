@@ -37,8 +37,9 @@ export function usePageFlow(request: RouteInfo) {
 
   useLayoutEffect(() => {
     const container = main.current!
-    const nodes = Array.from(container.children) as HTMLElement[]
-    const section = nodes[pageOrder.indexOf(request.page)]
+    // Hidden sections stay mounted to retain filters, but have no scroll position.
+    const nodes = Array.from(container.querySelectorAll<HTMLElement>(':scope > .fleet-shell:not([hidden])'))
+    const section = nodes.find(node => node.dataset.page === request.page)!
     let current = section
     let start = current.offsetTop
     let offset = 0
@@ -69,7 +70,7 @@ export function usePageFlow(request: RouteInfo) {
       if (stale) measure()
       // A different account, sidebar width or report range can resize all preceding
       // sections at once. Keep this section at its previous position below the header.
-      const held = tops[pageOrder.indexOf(current.dataset.page!)]
+      const held = tops[nodes.indexOf(current)]
       if (held !== start) {
         start = held
         const max = Math.max(0, current.offsetHeight - Math.min(210, (innerHeight - container.offsetTop) * 0.3) - 1)

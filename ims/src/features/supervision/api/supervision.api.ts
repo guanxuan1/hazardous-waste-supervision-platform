@@ -51,12 +51,15 @@ export interface Batch extends Row {
   handover: number | null
   received: number | null
   disposed: number | null
+  manifest?: string | null
+  receipt?: string | null
 }
 export interface Alert extends Row {
   company: string
   type: string
   reason: string
   level: string
+  batch?: string | null
   events: Array<{ time: string }>
 }
 export type Dataset = {

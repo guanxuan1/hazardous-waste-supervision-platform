@@ -4,15 +4,21 @@ import { defineConfig, loadEnv } from 'vite'
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'WASTE_')
+  // API takes priority: the workbench falls back to HTML for unknown paths.
   const proxy = {
-    '/ims': {
-      target: env.WASTE_IMS_ORIGIN || 'http://127.0.0.1:5176',
-      changeOrigin: true,
-      ws: true,
-    },
     '/api': {
       target: env.WASTE_API_ORIGIN || 'http://127.0.0.1:18091',
       changeOrigin: false,
+    },
+    '^/ims/api': {
+      target: env.WASTE_API_ORIGIN || 'http://127.0.0.1:18091',
+      changeOrigin: false,
+      rewrite: (path: string) => path.replace(/^\/ims/, ''),
+    },
+    '/ims': {
+      target: env.WASTE_IMS_ORIGIN || 'http://127.0.0.1:5180',
+      changeOrigin: true,
+      ws: true,
     },
   }
 

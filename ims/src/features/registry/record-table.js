@@ -11,6 +11,17 @@ function textColumns(fields) {
   ])
 }
 
+const searchHints = {
+  companies: '搜索企业、编号或联系人',
+  sites: '搜索产废点、企业或废物代码',
+  storage: '搜索暂存点、产废点或企业',
+  vehicles: '搜索车牌、驾驶员或废物代码',
+  people: '搜索姓名、岗位或单位',
+  devices: '搜索设备、安装位置或单位',
+  wastes: '搜索废物名称、代码或包装',
+  contracts: '搜索合同名称、编号或签约单位',
+}
+
 function summaryCards(title, rows, counters, key) {
   return kpis(
     [
@@ -96,7 +107,7 @@ export function recordTable(context, record, view = {}) {
       : gallery
         ? recordCards(context, rowActions)
         : undefined,
-    search: gallery ? '搜索名称、编号或关联信息' : undefined,
+    search: gallery ? searchHints[context.page] || '搜索名称、编号或关联信息' : undefined,
     actions,
     columns: [...columns, ['状态', (row) => tag(row.status)], ['操作', rowActions]],
     filters,

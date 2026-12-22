@@ -12,23 +12,23 @@ const files = import.meta.glob<Menu>('../features/*/menu.json', { eager: true, i
 const catalog = Object.entries(files)
   .map(([path, menu]) => ({ ...menu, feature: path.split('/').at(-2)! }))
   .sort((a, b) => a.order - b.order)
-const sidebar = catalog.filter(({ feature }) => feature !== 'workspace')
-export const landings = sidebar.map(({ landing, pages }) => landing ?? pages[0].id)
 
-export const menus: Section[] = sidebar.map(({ title, icon, pages }) => [
+export const defaultPage = 'workbench'
+const business = catalog.filter(({ feature }) => feature !== 'workspace')
+export const landings = business.map(({ landing, pages }) => landing ?? pages[0].id)
+export const menus: Section[] = business.map(({ title, icon, pages }) => [
   title,
   icon,
-  Object.fromEntries(pages.map((p) => [p.id, p.title])),
+  Object.fromEntries(pages.map(({ id, title }) => [id, title])),
 ])
 
-// Follow the sidebar, with the separate public announcements after the seven business groups.
-export const pageOrder = [...menus.flatMap(([, , entries]) => Object.keys(entries)), 'notices']
+export const pageOrder = [defaultPage, ...business.flatMap(({ pages }) => pages.map(({ id }) => id)), 'notices']
 
 const routes = new Map(
   catalog.flatMap((menu) =>
     menu.pages.map(
       ({ id, title }) =>
-        [id, { title, feature: menu.feature, section: sidebar.indexOf(menu), banner: menu.banner }] as const,
+        [id, { title, feature: menu.feature, section: business.indexOf(menu), banner: menu.banner }] as const,
     ),
   ),
 )
@@ -42,7 +42,7 @@ export function identify(pathname: string, search = '') {
   const key = ['routes', 'tracking'].includes(requested) ? 'dispatch' : requested
   const transitOnly = key === 'dispatch' && (rawId === 'in-transit' || (requested === 'tracking' && !rawId))
   const fallback = !routes.has(key)
-  const page = fallback ? landings[0] : key
+  const page = fallback ? (requested === 'home' ? 'registry' : defaultPage) : key
   const pageId = !fallback && !transitOnly && rawId && /^[a-zA-Z0-9_-]+$/.test(rawId) ? rawId : ''
   const { section, feature, banner } = routes.get(page)!
   // A focused task only changes the map. Keep the list and its filters mounted.

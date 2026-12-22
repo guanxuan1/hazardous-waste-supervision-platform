@@ -15,5 +15,5 @@ const wastes = {
 }
 
 export default function WastesPage(context) {
-  return recordTable(context, wastes)
+  return recordTable(context, wastes, { filters: [['package', '全部包装']] })
 }

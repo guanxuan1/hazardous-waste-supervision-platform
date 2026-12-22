@@ -59,18 +59,9 @@ body.ims:before {
   letter-spacing: 1.85px;
   color: #abd3d7;
 }
-.top nav,
-.identity-scope,
-.navTop {
+.identity-scope {
   color: var(--muted);
 }
-.top nav svg {
-  color: #6a8895;
-}
-.top nav span {
-  color: var(--ink);
-}
-.top nav a:hover,
 .topTools button:hover,
 .bell:hover {
   color: var(--at-accent);
@@ -96,63 +87,10 @@ body.ims:before {
   color: var(--at-accent);
   box-shadow: inset 0 0 0 1px #88fff54f;
 }
-#rail {
-  background: linear-gradient(180deg, #0c1f25, #0a141b 50%, #101523);
-  border-color: #7998ad32;
-}
 #rail .railScroll,
 .fleet-desk .lg-work .scroll,
 .ims .scroll {
   scrollbar-color: #375461 transparent;
-}
-#rail .navItem {
-  color: #d6e5ed;
-  border-radius: 25px;
-  font-weight: 500;
-  transition: background 0.3s var(--at-ease);
-}
-#rail .navItem a svg {
-  color: #a2c7d5;
-  transition:
-    transform 0.34s var(--at-ease),
-    color 0.3s;
-}
-#rail .navItem.active {
-  background: linear-gradient(105deg, #174347, #16303b 78%, #133039);
-  color: #c7fffc;
-  box-shadow:
-    inset 0 0 0 1px #7debda59,
-    0 2px 15px #4fdfe811;
-}
-#rail .navItem:is(.active, :hover) a svg {
-  color: var(--at-accent);
-  transform: scale(1.07);
-}
-#rail .navItem:not(.active):hover,
-.navBottom > :hover,
-#rail .sub a:hover {
-  color: var(--at-accent);
-  background: #8bc8eb0e;
-}
-#rail .sub {
-  border-color: #325057;
-}
-#rail .sub a,
-.navBottom > * {
-  color: #abc2cc;
-}
-#rail .sub a.on,
-.navBottom [aria-current] {
-  background: #51fff40c;
-  color: var(--at-accent);
-  font-weight: 500;
-}
-#rail .sub a.on:before {
-  background: var(--at-accent);
-  box-shadow: 0 0 9px #88fff591;
-}
-.navBottom {
-  border-color: #283644;
 }
 .workspace-flow,
 .workspace-flow .fleet-shell {

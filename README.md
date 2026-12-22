@@ -12,8 +12,8 @@
 
 | 需求 | 操作 | 入口 |
 | --- | --- | --- |
-| 查看本机预览 | Windows 双击 `Start-preview.cmd`。已有构建产物时只需 Java 21 | [门户](http://127.0.0.1:8791/) · [工作台](http://127.0.0.1:8791/ims/#registry) |
-| 开发调试 | 双击 `start-dev.cmd` 或运行 `node scripts/workspace.mjs dev` | [开发门户](http://127.0.0.1:5175/) · [开发工作台](http://127.0.0.1:5175/ims/#registry) |
+| 查看本机预览 | Windows 双击 `Start-preview.cmd`。已有构建产物时只需 Java 21 | [门户](http://127.0.0.1:8791/) · [工作台](http://127.0.0.1:8791/ims/) |
+| 开发调试 | 双击 `start-dev.cmd` 或运行 `node scripts/workspace.mjs dev` | [开发门户](http://127.0.0.1:5175/) · [开发工作台](http://127.0.0.1:5175/ims/) |
 | 重建后预览 | `node scripts/workspace.mjs preview` | [同源预览](http://127.0.0.1:8791/) |
 | 检查菜单和页面 | `node scripts/check-pages.mjs` | 无需安装依赖。修改菜单后加 `--write` 同步模块索引 |
 | 检查与构建 | `node scripts/workspace.mjs check` | 依次处理两个前端与 Maven 工程。在本地用例可用时执行测试 |

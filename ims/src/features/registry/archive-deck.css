@@ -1,0 +1,126 @@
+.fleet-shell[data-feature='registry'] .fleet-desk .lg-work .archive-deck {
+  position: relative;
+  overflow: clip;
+  border-radius: 24px;
+  isolation: isolate;
+  background: radial-gradient(ellipse at bottom,#331e55, #0d0b1c 65%, #050714);
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 38% -18% 64px;
+    border-radius: 50%;
+    border-bottom: 2px solid #c796ff;
+    box-shadow: 0 2px 9px #b663ff,0 16px 46px #8f48fc99;
+  }
+  .record-deck {
+    grid-template-columns: min(87%, clamp(328px, 31.5cqw, 490px));
+    justify-content: center;
+    gap: 0;
+    padding: 20px 0 16px;
+    touch-action: pan-y pinch-zoom;
+    outline-offset: -3px;
+    user-select: none;
+  }
+  .record-card {
+    grid-area: 1 / 1;
+    opacity: calc(1 - var(--depth) * .15);
+    padding: 16px clamp(15px, 1.4cqw, 24px);
+    gap: 7px;
+    .batch-foot { padding-top: 7px; }
+    .record-feature { min-height: 100px; padding: 12px; margin-top: 3px; }
+    .record-feature strong { margin: 5px 0; font-size: clamp(22px, 2cqw, 30px); }
+    .record-dial { max-height: 90px; }
+    transform: translateX(calc(var(--slot) * 102% + var(--offset, 0px))) perspective(1000px)
+      rotateY(calc(var(--slot) * 15deg)) scale(calc(1 - var(--depth) * .075));
+    transition: transform .48s var(--record-ease), opacity .4s, box-shadow .4s;
+
+    &[inert] { visibility: hidden; transition: none; }
+    &[data-distance="0"] {
+      border-color: #d4adff;
+      box-shadow: 0 0 18px #954aff77, inset 0 0 15px #b277ff32;
+    }
+    &:not([data-distance="0"]) {
+      cursor: pointer;
+      & > * { pointer-events: none; }
+      &:hover { opacity: 1; }
+    }
+  }
+  .record-deck:has(> :only-child) { padding-bottom: 32px; }
+  &:has(.archive-paging[hidden])::before { bottom: 15px; }
+  .archive-paging:not([hidden]) {
+    display: flex;
+    position: relative;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    height: 64px;
+    color: #f4eaff;
+    font: 14px var(--at-mono);
+
+    & > button {
+      width: 38px;
+      height: 38px;
+      border: 1px solid #cfa5ff7d;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: #251a42;
+    }
+    & > button:first-child svg { transform: rotate(180deg); }
+    & > button:hover { background: #7645b4; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .record-card { transition: none; }
+  }
+}
+.archive-paging .record-index {
+  button { position: static; }
+  display: flex;
+  max-width: 54%;
+  width: max-content;
+  button {
+    display: grid;
+    place-items: center;
+    width: clamp(14px,1.3cqw,26px);
+    min-width: 0;
+    height: 38px;
+    padding: 0;
+    &::before {
+      content: '';
+      width: 3px;
+      height: 14px;
+      background: #c2b7dd70;
+      border-radius: 5px;
+    }
+    &:hover::before, &:focus-visible::before, &[aria-pressed=true]::before {
+      height: 24px;
+      width: 65%;
+      max-width: 9px;
+      background: var(--folio);
+      box-shadow: 0 0 10px color-mix(in srgb,var(--folio) 55%,transparent);
+    }
+  }
+}
+.archive-paging .record-index button:hover::after,
+.archive-paging .record-index:not(:has(button:hover)) button:focus-visible::after {
+  content: attr(aria-label);
+  pointer-events: none;
+  position: absolute;
+  left: 50%;
+  bottom: 90%;
+  translate: -50% 0;
+  color: white;
+  background: #17162e;
+  border: 1px solid #8f7ec2;
+  padding: 6px 12px;
+  border-radius: 8px;
+  width: max-content;
+  max-width: 85%;
+  font: 13px/1.3 Arial, sans-serif;
+  overflow-wrap: anywhere;
+  z-index: 4;
+}
+@container desk (max-width: 540px) {
+  .record-index:has(button:nth-child(15)) { display: none; }
+}

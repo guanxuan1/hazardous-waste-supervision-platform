@@ -30,7 +30,7 @@ function Test-WastePreview {
 }
 function Show-WastePortal {
     Write-Host "Portal $base"
-    Write-Host ("Workspace " + $base + "ims/#registry")
+    Write-Host ("Workspace " + $base + "ims/")
     if (!$NoBrowser) { Start-Process -FilePath $base }
 }
 

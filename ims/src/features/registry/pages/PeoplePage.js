@@ -16,5 +16,5 @@ const people = {
 }
 
 export default function PeoplePage(context) {
-  return recordTable(context, people, { byZone: true })
+  return recordTable(context, people, { byZone: true, filters: [['role', '全部岗位']] })
 }

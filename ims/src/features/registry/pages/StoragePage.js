@@ -1,3 +1,4 @@
+import { levelMetrics } from '../level-metrics.js'
 import { fmt, tag } from '../../../components/operations/ui.js'
 import { recordTable } from '../record-table.js'
 import { sites } from '../resources/sites.js'
@@ -6,7 +7,7 @@ export default function StoragePage(context) {
   return recordTable(context, sites, {
     page: 'storage',
     byZone: true,
-    summary: ['正常', '停用'],
+    metrics: levelMetrics(context, '暂存设施总数'),
     columns: [
       ['暂存点', 'storage'],
       ['产废点', 'name'],

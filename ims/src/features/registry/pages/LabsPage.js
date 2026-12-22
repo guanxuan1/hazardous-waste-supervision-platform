@@ -1,5 +1,6 @@
 import {
   btn,
+  esc,
   form,
   fmt,
   kv,
@@ -10,8 +11,10 @@ import {
   table,
   tag,
 } from '../../../components/operations/ui.js'
-import { card, deck, facts, feature, priority } from '../../shared/record-cards.js'
-import { workArea, info } from '../../logistics/components/shared.js'
+import { card, facts, feature, priority } from '../../shared/record-cards.js'
+import { archiveDeck as deck } from '../archive-deck.js'
+import { glassware } from '../archive-art.js'
+import { workArea } from '../../logistics/components/shared.js'
 import { forecastBySite, nextPeriod, weeklyRecords } from '../../logistics/domain/forecast.js'
 
 function edit(c, r) {
@@ -112,9 +115,9 @@ export default function LabsPage(c) {
     (c.can('企业经办人') ? btn(r.version ? '更新档案' : '建档', () => edit(c, r), 'primary compact') : '')
   return workArea(
     head,
-    info('企业经办人可按产废点登记或更新改造档案。每次保存形成独立版本，近 28 天签收量只计本站。'),
     table({
       title: '点位改造',
+      search: '搜索点位、企业或废物代码',
       rows,
       filters: [
         ['status', '投用情况'],
@@ -128,15 +131,17 @@ export default function LabsPage(c) {
           body:
             feature(
               'Layers',
-              r.version ? 'V' + r.version + ' · ' + r.project.experiment : '暂无改造版本',
+              r.version ? 'V' + r.version + ' · ' + r.project.experiment : '废物代码',
               r.code,
-              r.project?.pipeline || '请核实收集管路与包装方式',
+              r.project ? [r.project.pipeline, r.project.packaging].filter(Boolean).join(' · ') : '管路与包装待确认',
+              glassware(),
             ) +
             facts([
-              ['本站签收', fmt(r.quantity) + ' 吨'],
+              ['本站签收 · 近28天', fmt(r.quantity) + ' 吨'],
               ['收集节奏', r.project?.rhythm || '待确认'],
               ...(r.peer ? [['相似参考', r.peer.t.company + ' · ' + r.peer.t.name]] : []),
             ]),
+          foot: esc(r.zone),
           actions: actions(r),
         }),
       ),

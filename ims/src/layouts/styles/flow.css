@@ -7,7 +7,7 @@
   position: relative;
   background: #f5f7fb;
 }
-.workspace-flow .fleet-shell:not(:last-child, [data-page='tasks']) .fleet-desk {
+.workspace-flow .fleet-shell:not(:last-child, [data-page='tasks'], [data-page='workbench']) .fleet-desk {
   min-height: 0;
   padding-bottom: clamp(24px, 2.2vw, 42px);
 }
@@ -17,6 +17,9 @@
   inset: 0 var(--x) auto;
   height: 1px;
   background: #d7dfe8;
+}
+.workspace-flow > .fleet-shell[hidden] {
+  display: none;
 }
 .workspace-flow .fleet-shell {
   contain: layout style;

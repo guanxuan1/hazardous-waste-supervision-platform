@@ -82,36 +82,11 @@
   color: #48546b;
   font-size: 13px;
 }
-.record-dial,
-.record-campus {
+.record-dial {
   width: 28%;
   max-width: 112px;
   flex: none;
   color: var(--stage);
-}
-.record-campus {
-  width: 35%;
-  transition: transform 0.4s;
-}
-.record-card:hover .record-campus {
-  transform: translateY(-4px);
-}
-.record-campus g {
-  animation: record-rise 0.65s cubic-bezier(0.19, 0.74, 0.26, 1) both;
-  transform-box: fill-box;
-  transform-origin: bottom;
-}
-.record-campus g:nth-of-type(2) {
-  animation-delay: 0.06s;
-}
-.record-campus g:nth-of-type(3) {
-  animation-delay: 0.12s;
-}
-@keyframes record-rise {
-  from {
-    scale: 1 0.15;
-    opacity: 0.15;
-  }
 }
 .record-dial circle + circle {
   animation: record-fill 0.8s ease-out;
@@ -120,41 +95,6 @@
   from {
     stroke-dasharray: 0 100;
   }
-}
-.record-portfolio {
-  padding-block: 10px;
-  min-height: 134px;
-}
-.record-metrics {
-  display: flex;
-  gap: clamp(14px, 1.6vw, 40px);
-  margin-top: 15px;
-}
-.record-metrics b {
-  font-size: clamp(23px, 2vw, 36px);
-  line-height: 1.1;
-  font-weight: 500;
-  display: block;
-  margin-bottom: 5px;
-}
-.record-metrics small {
-  white-space: nowrap;
-}
-.record-metrics a {
-  display: block;
-  border-bottom: 1px solid transparent;
-}
-.record-metrics a:hover,
-.record-metrics a:focus-visible,
-.record-card .record-contract:hover {
-  color: var(--stage);
-  border-color: currentColor;
-}
-.record-contract {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  border-bottom: 1px solid transparent;
 }
 .record-scope {
   display: flex;
@@ -312,12 +252,6 @@
   }
 }
 @media (max-width: 365px) {
-  .record-campus {
-    width: 27%;
-  }
-  .record-metrics {
-    gap: 11px;
-  }
   .trace-track b {
     font-size: 11px;
   }

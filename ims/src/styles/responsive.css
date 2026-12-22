@@ -1,24 +1,3 @@
-@media (min-width: 961px) {
-  .compactNav {
-    --side: 76px;
-  }
-  .compactNav .brand {
-    overflow: hidden;
-  }
-  .compactNav .brand div,
-  .compactNav .navTop span,
-  .compactNav .navItem span,
-  .compactNav .navBottom span,
-  .compactNav .sub {
-    display: none;
-  }
-  .compactNav .navTop {
-    padding: 10px 5px;
-  }
-  .compactNav .navItem {
-    justify-content: center;
-  }
-}
 @media (max-width: 1430px) {
   .trend {
     width: 29%;
@@ -42,15 +21,6 @@
   }
 }
 @media (max-width: 1270px) {
-  .searcher span,
-  .searcher kbd {
-    display: none;
-  }
-  .searcher {
-    width: 38px;
-    justify-content: center;
-    padding: 0;
-  }
   .trend {
     display: none;
   }
@@ -59,12 +29,6 @@
   }
   .legend span:last-of-type {
     display: none;
-  }
-  .top nav {
-    gap: 6px;
-  }
-  .topTools {
-    gap: 14px;
   }
   .stats .kpi {
     padding: 13px;
@@ -84,59 +48,10 @@
   .trend {
     display: block;
   }
-  .top nav a,
-  .actor {
-    font-size: 14px;
-  }
-  .actor {
-    padding-left: 12px;
-  }
 }
 @media (max-width: 960px) {
   :root {
     --side: 0px;
-    --top: 62px;
-  }
-  .mobileOnly {
-    display: block;
-  }
-  .top {
-    gap: 10px;
-    padding: 0 16px;
-  }
-  .brand {
-    padding: 0;
-    width: auto;
-  }
-  .brand img {
-    width: 34px;
-  }
-  .brand small {
-    font-size: 8px;
-    letter-spacing: 1.25px;
-  }
-  .top nav {
-    display: none;
-  }
-  #rail {
-    display: none;
-    width: 252px;
-    z-index: 30;
-  }
-  .drawerOpen #rail {
-    display: flex;
-  }
-  .drawerOpen .backdrop {
-    position: fixed;
-    inset: 0;
-    background: #0c201a73;
-    z-index: 14;
-  }
-  .drawerOpen {
-    overflow: hidden;
-  }
-  .drawerOpen .sub a {
-    padding-block: 11px;
   }
   .btn,
   input,
@@ -150,26 +65,6 @@
   :root {
     --x: 13px;
     --gap: 13px;
-  }
-  .actor > .glyph,
-  .brand small,
-  .bell {
-    display: none;
-  }
-  .actor {
-    padding-left: 0;
-    border: none;
-  }
-  .topTools {
-    gap: 10px;
-  }
-  .brand {
-    font-size: 17px;
-    gap: 5px;
-  }
-  .top {
-    padding: 0 12px;
-    gap: 5px;
   }
   .scope {
     width: 100%;

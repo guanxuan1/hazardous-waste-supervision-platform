@@ -1,7 +1,7 @@
 import { Component, type ComponentType, type ReactNode } from 'react'
 import { OperationPage, type Renderer } from '../components/operations/OperationPage'
 import type { Operations } from '../features/supervision/operations'
-import { identify, titles } from './navigation'
+import { defaultPage, identify, titles } from './navigation'
 
 type Props = { context: Operations }
 const components = import.meta.glob<{ default: ComponentType<Props> }>('../features/*/pages/*Page.tsx', {
@@ -32,8 +32,8 @@ export class PageBoundary extends Component<{ children: ReactNode }> {
     return (
       <div className="panel stack" role="alert">
         页面加载失败，请刷新重试。
-        <a className="btn ghost" href="#registry">
-          返回档案总览
+        <a className="btn ghost" href={'#' + defaultPage}>
+          返回监管工作台
         </a>
         <button className="btn" onClick={() => location.reload()}>
           刷新页面

@@ -30,7 +30,7 @@
 
 ## 视觉与验收
 
-门户和工作区共用 `frontend/src/components/active-theme.css` 的深色背景、青绿色操作色、紫色和雾蓝色光效及 NB 数字字体。账号组件位于 `frontend/src/components/account/`。`inertiaScroll.ts` 在门户和工作台入口把离散滚轮步进转成短暂减速滑行；偏好减弱动效、弹窗、侧栏与表格等内部滚动及三维画廊保留原生行为。服务端 Cookie 表示登录会话，`localStorage` 只发送跨标签页刷新时间。七模块在 `layouts/Workspace.tsx` 中切换内容，`Navigation.tsx` 按菜单顺序展示一级与二级入口。工作区的玻璃高光由 `useGlass` 复用单一浮层。卡片、任务看板和工具栏通过 `desk` 容器宽度适配侧栏开合。注意验证与处置监管共用的批次操作、表单及弹窗。状态同时显示文字。门户动效关闭后仍能完整阅读；工作台确认弹窗需说明办理对象与结果。验证桌面 1440 像素和手机 390 像素下的键盘导航、空态、报错、分页、下钻与返回。共享照片、地图和品牌图形放在 `frontend/public/assets`，工作台的打包文件使用 `/ims/assets/` 前缀。
+门户和工作区共用 `frontend/src/components/active-theme.css` 的深色背景、青绿色操作色、紫色和雾蓝色光效及 NB 数字字体。账号组件位于 `frontend/src/components/account/`。`inertiaScroll.ts` 在门户和工作台入口把离散滚轮步进转成短暂减速滑行；偏好减弱动效、弹窗、侧栏与表格等内部滚动及三维画廊保留原生行为。服务端 Cookie 表示登录会话，`localStorage` 只发送跨标签页刷新时间。七模块在 `layouts/Workspace.tsx` 中切换内容，`WorkspaceHeader.tsx` 展示一级入口。基础档案由环形画廊提供二级入口。`useArchiveMotion.ts` 管理轮播、指针跟随、拖动和悬停，画廊不可见时停止逐帧更新。`archive-flight.ts` 在路由切换时保留封面，减弱动态效果时使用普通链接。其余模块通过 `Navigation.tsx` 展示二级菜单。工作区的玻璃高光由 `useGlass` 复用单一浮层。卡片、任务看板和工具栏通过 `desk` 容器宽度适配侧栏开合。注意验证与处置监管共用的批次操作、表单及弹窗。状态同时显示文字。门户动效关闭后仍能完整阅读；工作台确认弹窗需说明办理对象与结果。验证桌面 1440 像素和手机 390 像素下的键盘导航、空态、报错、分页、下钻与返回。共享照片、地图和品牌图形放在 `frontend/public/assets`，工作台的打包文件使用 `/ims/assets/` 前缀。
 
 ### 门户开场与模块画廊
 
@@ -41,6 +41,8 @@
 四个总览在各自的菜单中用 `landing` 声明，样式在 `shared/module-views.css`。保持原有业务页链接与岗位权限。处置和计量视图用 `shared/weights.js` 按全部筛选结果设定条形刻度。运营分析的趋势、排行和企业对比卡使用同一统计周期与辖区。验证总览指标跳转后筛选条件可重置，图形与表格导出内容一致。
 
 ### 档案与溯源数据视图
+
+基础档案总览由 `ArchiveGallery.tsx` 使用 CSS 透视变换展示九类档案和「一企一档」。`archives.ts` 将封面和分类绑定到菜单 ID。「一企一档」使用 `#registry?view=records`，各页通过「返回档案」回到画廊。带记录编号或指标的链接直接显示对应列表。`archive-deck.js` 为本模块的记录提供环览模式，复用档案卡的渲染及操作权限。环览每页最多 36 条，筛选后重新编号。`record-visuals.js` 将档案数据映射到卡片，`archive-art.js` 提供配图。产废点与暂存设施使用 `level-metrics.js` 生成统计项，液位柱与当页记录顺序一致，储罐、余量刻度、液位柱和统计筛选共用 `liquidLevelRule` 的阈值。减弱动态效果时关闭过渡，未选择过视图的记录列表默认使用网格。
 
 档案与溯源在统一工作区加载，两组导航分别读取对应菜单。图形视图共用 `shared/record-cards.js`，业务卡片在各自模块下。表格的展示偏好以 `record-view:<页面ID>` 分开存储。企业、点位和批次链接使用现有编号，关联范围、状态与计量按[业务验收](../../prd/监管业务.md#档案和批次追踪)核对。
 

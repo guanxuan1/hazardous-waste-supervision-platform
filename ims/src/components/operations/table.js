@@ -43,20 +43,28 @@ export function table({
     cache.p = 1
     cache.focus = visual.focus
   }
-  // Both presentations read the same filtered records and export the same columns.
-  const pageSize = () => (cache.graphic && visual ? (visual.size ?? size) : size)
-  if (visual && cache.graphic === undefined) {
-    cache.graphic = true
+  // Every presentation reads the same filtered records and exports the same columns.
+  const graphic = () => visual && cache.mode !== 'table'
+  const pageSize = () => {
+    if (!graphic()) return size
+    return cache.mode === 'carousel' ? visual.carouselSize : (visual.size ?? size)
+  }
+  if (visual && cache.mode === undefined) {
+    let mode
     try {
-      cache.graphic = sessionStorage.getItem(visual.key) !== 'table'
+      mode = sessionStorage.getItem(visual.key)
     } catch {
       /* Storage may be disabled. */
     }
+    const preferCarousel = !mode && !visual.focus && !matchMedia('(prefers-reduced-motion: reduce)').matches
+    cache.mode = mode === 'table' ? 'table' : 'graphic'
+    if (visual.carousel && (mode === 'carousel' || preferCarousel)) cache.mode = 'carousel'
   }
   const variant = visual
     ? `<div class="view-switch" role="group" aria-label="展示方式">
-    <button type="button" aria-pressed="${cache.graphic}" data-view="graphic">${icon(visual.icon || 'Layers', 15)}${esc(visual.label)}</button>
-    <button type="button" aria-pressed="${!cache.graphic}" data-view="table"><svg width="15" height="15" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="1.5" y="2" width="15" height="14" rx="2"/><path d="M2 7h14M2 11.5h14M7 7v9"/></svg>表格</button>
+    ${visual.carousel ? `<button type="button" aria-pressed="${cache.mode === 'carousel'}" data-view="carousel">${icon('ScanLine', 15)}环览</button>` : ''}
+    <button type="button" aria-pressed="${cache.mode === 'graphic'}" data-view="graphic">${icon(visual.icon || 'Layers', 15)}${esc(visual.label)}</button>
+    <button type="button" aria-pressed="${cache.mode === 'table'}" data-view="table"><svg width="15" height="15" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="1.5" y="2" width="15" height="14" rx="2"/><path d="M2 7h14M2 11.5h14M7 7v9"/></svg>表格</button>
   </div>`
     : ''
   const options = filters
@@ -90,9 +98,9 @@ export function table({
       .filter((i) => i > 0 && i <= count)
       .sort((a, b) => a - b)
     const display =
-      cache.graphic && visual
+      graphic()
         ? part.length
-          ? visual.render(part, list)
+          ? cache.mode === 'carousel' ? visual.carousel(part, list) : visual.render(part, list)
           : '<div class="empty">未找到符合条件的记录</div>'
         : `<div class="scroll"><table><thead><tr>${columns.map(([t]) => '<th>' + esc(t) + '</th>').join('')}</tr></thead><tbody>${part.map((r) => '<tr>' + columns.map(([header, k]) => '<td data-label="' + esc(header) + '">' + (typeof k === 'function' ? (k(r) ?? '') : esc(r[k] ?? '—')) + '</td>').join('') + '</tr>').join('')}</tbody></table>${!list.length ? '<div class="empty">未找到符合条件的记录</div>' : ''}</div>`
     return `${display}<div class="pager bar"><small>共 ${list.length} 条</small><div class="flex">${pager
@@ -104,7 +112,7 @@ export function table({
             () => {
               cache.p = n
               const section = update()
-              if (cache.graphic && section) {
+              if (graphic() && section) {
                 if (section.getBoundingClientRect().top < 0) section.scrollIntoView({ block: 'start' })
                 $('button[aria-current="page"]', section)?.focus({ preventScroll: true })
               }
@@ -119,7 +127,7 @@ export function table({
     if (!section) return
     const node = $('.results', section)
     node.innerHTML = contents()
-    section.toggleAttribute('data-graphic', !!(cache.graphic && visual && node.querySelector('.lg-visual')))
+    section.toggleAttribute('data-graphic', !!(graphic() && node.querySelector('.lg-visual')))
     $('.pager .primary', node)?.setAttribute('aria-current', 'page')
     clean(node)
     return section
@@ -144,13 +152,13 @@ export function table({
       const buttons = node.querySelectorAll('[data-view]')
       for (const button of buttons)
         button.onclick = () => {
-          const graphic = button.dataset.view === 'graphic'
-          if (graphic === cache.graphic) return
+          const mode = button.dataset.view
+          if (button.getAttribute('aria-pressed') === 'true') return
           const offset = (cache.p - 1) * pageSize()
-          cache.graphic = graphic
+          cache.mode = mode
           cache.p = Math.floor(offset / pageSize()) + 1
           try {
-            sessionStorage.setItem(visual.key, graphic ? 'graphic' : 'table')
+            sessionStorage.setItem(visual.key, mode)
           } catch {
             /* Keep the in-memory setting. */
           }
@@ -173,7 +181,7 @@ export function table({
     )
   })
   const heading = '<h2>' + esc(title) + '</h2>'
-  return `${metric?.html ?? ''}<section class="panel gridcard${visual ? ' has-visual' : ''}" id="${id}" ${cache.graphic && visual && filtered().length ? 'data-graphic' : ''}><div class="bar">${visual ? '<div class="view-heading">' + heading + variant + '</div>' : heading}<div class="flex">${btn(icon('Download', 16) + '导出', download)}${actions}</div></div>
+  return `${metric?.html ?? ''}<section class="panel gridcard${visual ? ' has-visual' : ''}" id="${id}" ${graphic() && filtered().length ? 'data-graphic' : ''}><div class="bar">${visual ? '<div class="view-heading">' + heading + variant + '</div>' : heading}<div class="flex">${btn(icon('Download', 16) + '导出', download)}${actions}</div></div>
  <div class="flex filters"><label class="lookup">${icon('Search', 16)}<input type="search" aria-label="${esc(search)}" placeholder="${esc(search)}" value="${esc(cache.q)}"></label>${options}${btn(
    '重置',
    () => {
