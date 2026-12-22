@@ -1,5 +1,19 @@
 # 工程整理验收记录
 
+## 2026-12-22 收运调度大屏嵌入工作台
+
+- 在东莞预览中从工作台用键盘进入收运调度，核对顶部七个业务模块、全局搜索、帮助和左侧八个收运入口。切换八个入口时保留地图和已选园区。核对桌面侧栏收放、手机抽屉、跨模块跳转、主动全屏及退出。
+- `smoke.mjs`、`verify-dispatch-entries.cjs`、`verify-dispatch-screen.cjs`、`verify-screen-modules.cjs`、`verify-detail-map.cjs` 和 `verify-dongguan-ui.cjs` 均通过，覆盖六种视口和十六种面板布局。预览使用访客只读样本，含 213 批任务和 47 个点位。
+- 运行 `node scripts/check-pages.mjs --write` 并复检，仍为 8 组菜单、58 个页面、11 个门户目标。使用独立 Git 索引导出源码，执行 `node scripts/workspace.mjs check`，门户、工作台构建和 Java 打包通过。导出内容不含下节所列本机旧测试。
+
+## 2026-12-22 收运调度统一到大屏
+
+- 运行 `node scripts/check-pages.mjs --write` 并复检。8 组菜单共 58 个页面、11 个门户目标。工作台连续区保留 57 个页面，收运调度从顶栏直接打开大屏。旧链接重定向到对应任务、点位或筛选。
+- 由独立 Git 索引导出源码运行 `node scripts/workspace.mjs check`，两端生产构建与 Java 打包通过。导出目录没有本机单测源码。普通和东莞两次 `verify-lab.mjs` 分别完成 118、131 次调用，均核对 12 个证据节点并办结工单。
+- 在东莞预览运行 `smoke.mjs` 及 Chrome 回归脚本 `verify-dispatch-entries.cjs`、`verify-dispatch-screen.cjs`、`verify-screen-modules.cjs`、`verify-detail-map.cjs`、`verify-dongguan-ui.cjs`。六种视口、16 种布局、视图切换、勾选保留、回放、键盘和触屏宽度入口均通过。普通库另跑统一入口检查。两套访客样本分别核对普通库 73 批任务、63 批已完成签收、12 个点位，东莞库 213 批、203 批、47 个点位。
+- 使用临时东莞库核对四个岗位的可见范围、司机登录及退出。演示管理员走通预约、单批派车、改派、批量派车、司机节点、计量交接、签收、处置、回单、异常、档案版本、周计划、路线保存、筛选导出、附件下载和并发版本拦截。另核对拼车的载重、容积临界值、缺失体积与不相容条件。
+- 本机忽略目录内的旧用例仍有失败。门户 6 项和工作台 5 项 Vitest 使用旧函数、旧入口与旧快照。门户本地类型检查被旧测试引用的 `wrapStage`、`stageAtProgress` 阻塞。`tests/dev.cjs` 与 `tests/integration.cjs all`、`flow` 分别在旧选择器 `.mast .console` 和 `.workspace .stats` 处超时。
+
 ## 2026-12-22 主分支合并验证
 
 - 合并监管工作台首页、基础档案画廊与收运调度大屏。默认工作台入口、东莞驾驶舱和大屏直达入口分别保留。页面索引与浏览器校验同步为 8 组菜单、65 个入口和 13 个门户目标。

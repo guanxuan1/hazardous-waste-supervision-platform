@@ -30,7 +30,7 @@
 
 ## 视觉与验收
 
-门户和工作区共用 `frontend/src/components/active-theme.css` 的深色背景、青绿色操作色、紫色和雾蓝色光效及 NB 数字字体。账号组件位于 `frontend/src/components/account/`。`inertiaScroll.ts` 在门户和工作台入口把离散滚轮步进转成短暂减速滑行；偏好减弱动效、弹窗、侧栏与表格等内部滚动及三维画廊保留原生行为。服务端 Cookie 表示登录会话，`localStorage` 只发送跨标签页刷新时间。七模块在 `layouts/Workspace.tsx` 中切换内容，`WorkspaceHeader.tsx` 展示一级入口。基础档案由环形画廊提供二级入口。`useArchiveMotion.ts` 管理轮播、指针跟随、拖动和悬停，画廊不可见时停止逐帧更新。`archive-flight.ts` 在路由切换时保留封面，减弱动态效果时使用普通链接。其余模块通过 `Navigation.tsx` 展示二级菜单。工作区的玻璃高光由 `useGlass` 复用单一浮层。卡片、任务看板和工具栏通过 `desk` 容器宽度适配侧栏开合。注意验证与处置监管共用的批次操作、表单及弹窗。状态同时显示文字。门户动效关闭后仍能完整阅读；工作台确认弹窗需说明办理对象与结果。验证桌面 1440 像素和手机 390 像素下的键盘导航、空态、报错、分页、下钻与返回。共享照片、地图和品牌图形放在 `frontend/public/assets`，工作台的打包文件使用 `/ims/assets/` 前缀。
+门户和工作区共用 `frontend/src/components/active-theme.css` 的深色背景、青绿色操作色、紫色和雾蓝色光效及 NB 数字字体。账号组件位于 `frontend/src/components/account/`。`inertiaScroll.ts` 在门户和工作台入口把离散滚轮步进转成短暂减速滑行；偏好减弱动效、弹窗、侧栏与表格等内部滚动及三维画廊保留原生行为。服务端 Cookie 表示登录会话，`localStorage` 只发送跨标签页刷新时间。常规模块在 `layouts/Workspace.tsx` 中切换内容，收运调度在大屏中办理，`WorkspaceHeader.tsx` 展示一级入口。基础档案由环形画廊提供二级入口。`useArchiveMotion.ts` 管理轮播、指针跟随、拖动和悬停，画廊不可见时停止逐帧更新。`archive-flight.ts` 在路由切换时保留封面，减弱动态效果时使用普通链接。其余模块通过 `Navigation.tsx` 展示二级菜单。工作区的玻璃高光由 `useGlass` 复用单一浮层。卡片、任务看板和工具栏通过 `desk` 容器宽度适配侧栏开合。注意验证与处置监管共用的批次操作、表单及弹窗。状态同时显示文字。门户动效关闭后仍能完整阅读；工作台确认弹窗需说明办理对象与结果。验证桌面 1440 像素和手机 390 像素下的键盘导航、空态、报错、分页、下钻与返回。共享照片、地图和品牌图形放在 `frontend/public/assets`，工作台的打包文件使用 `/ims/assets/` 前缀。
 
 ### 门户开场与模块画廊
 
@@ -48,16 +48,11 @@
 
 ### 收运数据视图
 
-收运各页通过 `features/logistics/components/BatchTable.js` 向共用表格传入可选的 `visual` 配置。`components/operations/table.js` 负责搜索、筛选、视图选择、分页及 CSV 导出。`render(part, filtered)` 的第一个参数是当前页，第二个参数是所有命中记录，用于统一图表刻度。展示偏好按 `lg-view:<页面ID>` 保存在本标签页，浏览器禁用会话存储时当前页面仍可切换。
+收运调度仅在 `#cockpit/screen` 渲染。`router/navigation.ts` 兼容原批次、预约、任务、交接、司机反馈、路线、周计划、预测及沙盘地址。无旧地址参数时按现有岗位选择常用视图。菜单只登记 `DispatchPage.tsx`。`WorkspaceLayout` 复用顶栏、全局弹窗及左侧导航，`dispatchViews` 提供大屏内部的八个切换入口。嵌入时内容区高度扣除实际顶栏高度，宽度跟随左栏开关，手机可从标题前的菜单打开抽屉。原收运页不加入工作台连续滚动区。
 
-任务看板、路线图册、需求对比图、预约卡和计量卡由对应页面独立接入。批次操作复用 `actionFor`，地图和卡片共用 `previewTrip`，车辆图复用配载方案的在执行批次。预约与交接预览只更新界面，提交仍由原有表单和业务命令完成。处置监管等未传 `visual` 的页面保留原表格。
+`features/analysis/screen/TaskStrip.jsx` 与 `TaskCards.jsx` 共用筛选集合和勾选集合，表格及 CSV 使用全部命中记录。交接双环和点位需求图按各自的全部筛选结果计算刻度。`useTableView` 在当前标签页按视图记忆图表或表格偏好，存储不可用时仍可切换。`ForecastWork` 查询点位与计划，改造档案操作与基础档案共用。
 
-
-### 收运任务工作台
-
-`#dispatch` 可带批次编号，`#dispatch/in-transit` 默认选中在途。旧 `#routes` 与 `#tracking` 只作兼容跳转，菜单只登记 `DispatchPage.tsx`。工作台由 `DispatchSession` 管理三个视图和勾选集合，角色切换后清除勾选。`domain/tripState.js` 负责展示状态、告警归类和路线所需的配载信息。状态筛选器支持一条记录同时属于运输阶段和异常集合。表格与卡片共用勾选状态，导出跳过选择框。
-
-`RouteBoard` 按当前阶段组织数据和操作，`RouteMap` 负责方案比较和轨迹。`#dispatch/optimize` 预选待派车任务。`requestPlan` 读取模型方案，`batchPlan` 按编号关联当前版本的车辆和批次。`BatchPlanner` 与园区沙盘只在确认后提交 `adoptPlan`。`VehicleView` 按车辆展示在执行批次和历史记录，点击批次回到详情。
+`CityMap` 使用东莞或普通园区的模拟路网。批次路线调用 `previewTrip`，预演调用 `requestPlan` 与 `batchPlan`，仅在调度员确认后提交 `adoptPlan`。办理动作由 `logistics/actions` 提供，处置监管仍复用批次表格、表单和计量组件。
 
 ### 实验室与废水业务
 

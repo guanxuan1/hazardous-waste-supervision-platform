@@ -37,21 +37,21 @@ flowchart TD
 
 ## 模块画廊与构建资源
 
-`/` 从平台标志开场，`/#about` 介绍从产废申报到处置回执的业务流程。两段均可直接进入画廊，`/#modules/booking` 等路径可定位指定卡片。点击卡片进入 `/ims/#booking` 等原业务地址。画廊使用用户提供的 Active-Theory 源码改编，保留材质、粒子、相机与指针效果。模型、纹理和字体位于 `frontend/public/assets/active`。本地预览在门户目录仅允许读取 `spine.raw`、`chainlink.raw`、`flower.raw` 三个几何资源。`scripts/smoke.mjs` 会检查模型数据长度和字体可用性。工作区无需加载 WebGL 场景。
+`/` 从平台标志开场，`/#about` 介绍从产废申报到处置回执的业务流程。两段均可直接进入画廊，`/#modules/dispatch` 和旧地址 `/#modules/booking` 都能定位收运卡片，点击进入 `/ims/#cockpit/screen`。画廊使用用户提供的 Active-Theory 源码改编，保留材质、粒子、相机与指针效果。模型、纹理和字体位于 `frontend/public/assets/active`。本地预览在门户目录仅允许读取 `spine.raw`、`chainlink.raw`、`flower.raw` 三个几何资源。`scripts/smoke.mjs` 会检查模型数据长度和字体可用性。工作区无需加载 WebGL 场景。
 
 门户开场与画廊共用一个 WebGL 上下文和动画循环。切换时才合成两个场景。对话框打开时降低背景帧率，循环按当前打开状态恢复，避免组件卸载后丢失关闭通知。
 
 ## 页面和业务边界
 
-[工作台页面索引](../CONTRIBUTING.md)列出了每个模块的入口和共用逻辑。路径通过各模块 `menu.json` 匹配，由 `FeaturePage.tsx` 注册全部页面。空地址或未知地址进入 `#workbench`，旧 `#home` 进入 `#registry`。工作台首页、七个业务模块和公告共用持续挂载的 `Workspace`。`router/navigation.ts` 按模块菜单的 `order`、`landing` 与 `pages` 生成顶部导航、默认入口和左侧二级菜单。返回门户时仍使用各模块的画廊地址。
+[工作台页面索引](../CONTRIBUTING.md)列出了每个模块的入口和共用逻辑。路径通过各模块 `menu.json` 匹配，由 `FeaturePage.tsx` 注册全部页面。空地址或未知地址进入 `#workbench`，旧 `#home` 进入 `#registry`。工作台首页、七个模块和公告共用 `WorkspaceLayout` 的顶栏、导航及弹窗。`WorkspaceFlow` 挂载常规页面，收运调度在同一布局的内容区挂载 `DispatchPage`。`router/navigation.ts` 按模块菜单的 `order`、`landing` 与 `pages` 生成顶部导航、默认入口和左侧二级菜单。返回门户时仍使用各模块的画廊地址。
 
 基础档案使用全宽环形画廊代替侧栏，进入模块后只显示目标页。其余业务区按菜单顺序连续展示，公告排在最后。隐藏页面保留挂载，不参与滚动定位。`usePageFlow` 跟踪视口和区块尺寸，滚动时更新当前项与地址，不替换业务 DOM。侧栏点击、深链及前进后退可直接定位。每区保留独立表单事件和表格状态，统计图在接近视口时绘制。业务页可在哈希路径后用 `metric` 和 `group` 指定已登记的指标和分组。页面从当前数据快照计算明细，表格和图形视图共享该结果。切换指标时清空旧的表格筛选，刷新链接后可重新定位。表单从当前账号读取办理人姓名，办理命令由服务端核对会话、角色、所属企业及记录版本。
 
-公告、运营分析中的七页和收运任务工作台使用 React 入口。工作台通过 `DispatchSession` 管理视图、当前批次与跨页勾选，和其他 55 个操作页共用 HTML 渲染组件，由 `OperationPage.tsx` 在限定的内容区域挂载和清理，弹窗、事件、表格和文件导出各有独立实现。后续可以逐页迁移到 TSX，保留原链接与操作上下文。
+收运入口 `DispatchPage.tsx` 复用 `features/analysis/screen/DispatchScreen.jsx`。`dispatchTarget` 将旧路径转成 `view`、`id` 和筛选参数，`screenEntry` 在当前会话可见的快照中定位。身份变化时重新挂载，清空勾选、表单和回放。`ScreenOperations` 在右栏挂载原有办理表单，保留版本检查和服务端授权。其余操作页继续通过 `OperationPage.tsx` 挂载。
 
 门户和工作区共用个人中心。会话 Cookie 只携带随机令牌，服务端根据账号编号和凭据版本解析当前身份。企业凭据绑定企业编号，员工继承企业，平台岗位关联原有用户档案。`SqliteAccounts` 在启动时增量创建凭据和审计表。`AccountService` 校验密码并约束可分配岗位，`AccessPolicy` 限制工作快照、附件和写操作。访客固定浏览脱敏的内置样本。外部统一身份和运营商号码核验尚未接入。
 
-顶部的收运调度进入收运预约 `#booking`，其余六个模块直接展示各自总览。处置总览使用 `#disposalOverview`，处置记录使用 `#disposal`。运营总览和报表共用 `useReport`、`ScopeControls` 和企业明细组件。
+顶部的收运调度直达 `#cockpit/screen`，其余六个模块直接展示各自总览。处置总览使用 `#disposalOverview`，处置记录使用 `#disposal`。运营总览和报表共用 `useReport`、`ScopeControls` 和企业明细组件。
 
 ## 设计边界
 
@@ -78,7 +78,7 @@ flowchart TD
 
 ## 东莞调度大屏
 
-`#cockpit/screen` 是综合驾驶舱的独立显示模式。App 复用会话与工作台快照，进入后不挂载其他业务页面。代码位于 `ims/src/features/analysis/screen/`。screenData 从当前账号的可见数据归集任务、企业、设备、预警及废水单据，收运路线复用 routePlan 和服务端方案预演。地图浏览、悬停、回放和方案预演只读。显示位置为模拟，载荷和状态取业务记录，不为无任务车辆虚构坐标。
+`#cockpit/screen` 是收运调度唯一业务界面，综合驾驶舱也可直达。工作台复用会话与快照，在导航下方的内容区嵌入大屏。`dispatchViews` 提供八项二级导航和搜索入口，点击导航直接切换大屏内容，不重新创建地图。代码位于 `ims/src/features/analysis/screen/`。screenData 从当前账号的可见数据归集任务、企业、设备、预警及废水单据，收运路线复用 routePlan 和服务端方案预演。地图浏览、悬停、回放和方案预演只读。显示位置为模拟，载荷和状态取业务记录，不为无任务车辆虚构坐标。
 
 大屏与工作台共用 Accounts、useWorkspace 和 operations。TaskStrip 负责分栏与表格，LogisticsPanel 承载单批任务与沙盘，ForecastWork 展示预测依据和周计划。ScreenOperations 把原表单和记录详情挂入右栏，复用原有校验、回调和命令。表单保留打开时的版本，后台同步不重新构造控件。提交仍经工作台的版本检查和原服务端授权、流转与审计流程。账号或角色变化会重建大屏。
 
@@ -90,7 +90,7 @@ flowchart TD
 
 全市总览沿用 SVG。放大后由 `analysis/components/DetailMap.jsx` 和 `dongguanTiles.js` 按视窗绘制 Canvas，点位及轨迹继续使用同一坐标。街区数据按 8 × 6 的网格拆分，本地加载相交分块并按要素编号去重。显示层通过 `dongguan-lines.js` 还原路段中间折点，派车矩阵、计费依据和历史路线编号保持原值。素材均位于 `frontend/public/assets/`，由本地服务提供。
 
-`VehiclePreview.jsx` 对照当前可见任务与车辆资料绘制浮卡，挂载到全屏元素或文档根层。大屏和驾驶舱直接绑定车辆，调度预演和单车页面通过 `LogisticsMapTools.jsx` 在工作区内识别批次。悬停不提交业务命令。
+`VehiclePreview.jsx` 对照当前可见任务与车辆资料绘制浮卡，挂载到全屏元素或文档根层。大屏、预演和回放共用 `CityMap` 绑定车辆，驾驶舱使用相同的浮卡。悬停不提交业务命令。
 
 ### 大屏侧栏布局
 
