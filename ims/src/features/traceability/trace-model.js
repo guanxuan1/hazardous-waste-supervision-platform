@@ -1,5 +1,5 @@
 import { http } from '../../api/http/client'
-import { btn, esc, fmt, form, kv, modal, tag } from '../../components/operations/ui.js'
+import { btn, esc, fmt, form, kv, tag } from '../../components/operations/ui.js'
 import { field } from '../shared/record-controls.js'
 import './trace-model.css'
 
@@ -18,9 +18,12 @@ export function findTrace(c) {
 }
 
 export async function traceModel(c, ref) {
+  const revision = c.viewRevision?.()
   const result = await http.get('/trace', (x) => x?.batch?.id && x?.checks && x?.stages?.length === 12, {
     params: { ref },
   })
+  // A delayed lookup must not replace a different record or an open editor.
+  if (revision !== c.viewRevision?.()) return
   if (c.version !== result.version) throw Error('数据已更新，请刷新工作区')
   const { batch: b, stages, checks, issues, weeklyPlan, observations } = result
   const saved = b.dispatchDecision
@@ -46,7 +49,7 @@ export async function traceModel(c, ref) {
         '</div>',
     )
     .join('')
-  modal(
+  c.modal(
     '全过程校验 · ' + b.id,
     '<div class="bar"><b>' +
       esc(b.company) +

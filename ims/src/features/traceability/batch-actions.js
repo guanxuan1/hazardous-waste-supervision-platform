@@ -1,4 +1,4 @@
-import { btn, form } from '../../components/operations/ui.js'
+import { btn } from '../../components/operations/ui.js'
 import { field, note, reviewer } from '../shared/record-controls.js'
 
 export function declare(c, original, siteId) {
@@ -9,7 +9,7 @@ export function declare(c, original, siteId) {
   const old = sites.find(
     (s) => s.id === siteId || (s.name === original?.site && s.company === original.company),
   )
-  form(
+  c.form(
     original ? '重新提交申报' : '新增产废申报',
     [
       field('siteId', '产废企业与产废点', 'select', old?.id || '', {
@@ -36,7 +36,7 @@ export function declare(c, original, siteId) {
 }
 
 function approve(b, c, ok) {
-  form(
+  c.form(
     (ok ? '审批通过' : '退回申报') + '　' + b.id,
     [reviewer(c, '审批人'), note('审批意见', ok ? '已核对企业、产废点与申报资料。' : '')],
     (v) => c.act(ok ? 'approve' : 'reject', 'batches', b.id, v),
@@ -49,7 +49,7 @@ export function canLinkManifest(c) {
 }
 
 export function linkManifest(b, c) {
-  form(
+  c.form(
     '关联电子联单',
     [
       field('manifest', '外部联单编号', 'text', b.manifest, {

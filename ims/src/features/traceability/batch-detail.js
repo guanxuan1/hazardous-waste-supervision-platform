@@ -1,4 +1,4 @@
-import { btn, esc, form, icon, kv, modal, tag, toast } from '../../components/operations/ui.js'
+import { btn, esc, icon, kv, tag } from '../../components/operations/ui.js'
 import { field, ghost, listHistory, note } from '../shared/record-controls.js'
 import { traceModel } from './trace-model.js'
 import { batchOps, canLinkManifest, linkManifest } from './batch-actions.js'
@@ -6,13 +6,13 @@ import { addEvidence, attachments, exportEvidence, quantities } from './batch-ev
 
 export function batchDetail(id, c) {
   const b = c.data.batches.find((x) => x.id === id)
-  if (!b) return toast('未找到批次')
+  if (!b) return c.toast('未找到批次')
   const contract = c.data.contracts.find(
     (x) => x.company === b.company && (!b.destination || b.destination === x.destination),
   )
   const issues = c.data.alerts.filter((r) => r.batch === id)
   const correct = () =>
-    form(
+    c.form(
       '更正签收记录',
       [
         field('received', '更正后签收量（吨）', 'number', b.received, {
@@ -25,7 +25,7 @@ export function batchDetail(id, c) {
       (v) => c.act('correct', 'batches', id, v),
       '确认更正',
     )
-  modal(
+  c.modal(
     '批次溯源　' + b.id,
     `<div class="bar"><h3>${esc(b.company)}</h3>${tag(b.status)}</div>
  ${kv([
