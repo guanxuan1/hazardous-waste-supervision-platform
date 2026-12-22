@@ -8,7 +8,7 @@ import '../styles/demand.css'
 const frequency = (r) =>
   r.frequency ? r.recommendation : r.recommendation === '待核对' ? '待核对' : r.recommendation + '（档案）'
 
-function showForecast(r, c) {
+export function showForecast(r, c) {
   c.modal(
     '测算明细 · ' + r.site,
     kv([
@@ -29,7 +29,7 @@ function showForecast(r, c) {
       info(
         '近 28 天至少有 3 个签收日且近 14 天有签收时，按收运间隔估算产废速度，近期样本权重更高。否则参考最多 3 个同代码点位，综合容量、实验类型和园区。取预测量与待安排量的较大值，按参考单次量与可用核载的较小值估算车次。',
       ) +
-      `<div class="lg-samples">${r.history.map((b) => `<div class="bar">${jump(esc(b.id), 'trace', b.id)}${esc(b.date)}<b>${tons(b.received)}</b></div>`).join('')}</div>`,
+      `<div class="lg-samples">${r.history.map((b) => `<div class="bar">${c.inline ? btn(esc(b.id), () => c.detail(b.id)) : jump(esc(b.id), 'trace', b.id)}${esc(b.date)}<b>${tons(b.received)}</b></div>`).join('')}</div>`,
   )
 }
 

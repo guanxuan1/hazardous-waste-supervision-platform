@@ -1,4 +1,4 @@
-import { btn, esc, form, link, tag, table, kpis } from '../../../components/operations/ui.js'
+import { btn, esc, link, tag, table, kpis } from '../../../components/operations/ui.js'
 import { card, deck, facts, feature } from '../../shared/record-cards.js'
 import { workArea, info, tons } from '../components/shared.js'
 import { stageRows } from '../domain/stages.js'
@@ -6,28 +6,31 @@ import { actionFor } from '../components/BatchTable.js'
 import '../../registry/record-views.css'
 import '../../shared/extensions.css'
 
-function next(r) {
+export function driverNext(r) {
   if (r.status === '在途') return r.driverNode === '离开' ? '待签收' : '离开'
   return !r.driverNode ? '接单' : r.driverNode === '接单' ? '到达' : '现场交接'
 }
+export function driverRecord(c, r, node) {
+  c.form(
+    '司机' + node + ' · ' + r.id,
+    [
+      {
+        key: 'note',
+        label: node === '异常' ? '异常地点与原因' : '现场备注',
+        type: 'textarea',
+        required: node === '异常',
+        hint: r.plate + ' · ' + r.site + ' → ' + r.destination,
+      },
+    ],
+    (v) => c.act('driverNode', 'batches', r.id, { node, ...v }),
+    node === '异常' ? '上报并生成预警' : '确认' + node,
+  )
+}
 export default function DriverPage(c) {
-  const rows = stageRows(c.data.batches, ['已派车', '在途'], c.pageId).map((r) => ({ ...r, next: next(r) }))
-  function record(r, node) {
-    form(
-      '司机' + node + ' · ' + r.id,
-      [
-        {
-          key: 'note',
-          label: node === '异常' ? '异常地点与原因' : '现场备注',
-          type: 'textarea',
-          required: node === '异常',
-          hint: r.plate + ' · ' + r.site + ' → ' + r.destination,
-        },
-      ],
-      (v) => c.act('driverNode', 'batches', r.id, { node, ...v }),
-      node === '异常' ? '上报并生成预警' : '确认' + node,
-    )
-  }
+  const rows = stageRows(c.data.batches, ['已派车', '在途'], c.pageId).map((r) => ({
+    ...r,
+    next: driverNext(r),
+  }))
   function actions(r) {
     const detail = btn('记录', () => c.detail(r.id), 'compact')
     if (!c.can('驾驶员')) return detail + link('调度详情', 'dispatch/' + r.id, 'compact')
@@ -36,8 +39,8 @@ export default function DriverPage(c) {
         ? ''
         : r.next === '现场交接'
           ? actionFor(r, c)
-          : btn(r.next, () => record(r, r.next), 'primary compact')
-    return detail + btn('报异常', () => record(r, '异常'), 'compact') + submit
+          : btn(r.next, () => driverRecord(c, r, r.next), 'primary compact')
+    return detail + btn('报异常', () => driverRecord(c, r, '异常'), 'compact') + submit
   }
   const count = (s) => rows.filter((r) => r.next === s).length
   return workArea(

@@ -1,23 +1,12 @@
-import {
-  btn,
-  form,
-  fmt,
-  kv,
-  kpis,
-  link,
-  metricURL,
-  sum,
-  table,
-  tag,
-} from '../../../components/operations/ui.js'
+import { btn, fmt, kv, kpis, link, metricURL, sum, table, tag } from '../../../components/operations/ui.js'
 import { card, deck, feature, facts, priority } from '../../shared/record-cards.js'
 import { workArea, info, tons } from '../components/shared.js'
 import { forecastBySite, nextPeriod, weeklyRecords } from '../domain/forecast.js'
 import '../../registry/record-views.css'
 import '../../shared/extensions.css'
 
-function decide(c, r) {
-  const editor = form(
+export function decide(c, r) {
+  const editor = c.form(
     '周计划 · ' + r.site,
     [
       {
@@ -56,6 +45,31 @@ function decide(c, r) {
   editor.elements.decision.onchange = sync
   sync()
 }
+export function weekHistory(c, r) {
+  c.modal(
+    '决定记录 · ' + r.site,
+    r.records
+      .map((p) =>
+        kv([
+          ['记录', p.id],
+          ['决定', p.decision],
+          ['时间', p.recorded],
+          ['经办账号', p.operator],
+          ['改造版号', p.project],
+          ['代码', p.code],
+          ['测算依据', p.basis],
+          ['样本明细', p.sampleIds],
+          ['周预测', tons(p.week)],
+          ['待安排', tons(p.pending)],
+          ['建议', p.recommendation],
+          ['确认节奏', p.rhythm || '未采纳'],
+          ['理由', p.note],
+        ]),
+      )
+      .join(''),
+  )
+}
+
 export default function WeeklyPage(c) {
   const next = nextPeriod(c.today)
   const rows = priority(
@@ -86,32 +100,8 @@ export default function WeeklyPage(c) {
       { filter: { status: '已排计划' } },
     ],
   )
-  function history(r) {
-    c.modal(
-      '决定记录 · ' + r.site,
-      r.records
-        .map((p) =>
-          kv([
-            ['记录', p.id],
-            ['决定', p.decision],
-            ['时间', p.recorded],
-            ['经办账号', p.operator],
-            ['改造版号', p.project],
-            ['代码', p.code],
-            ['测算依据', p.basis],
-            ['样本明细', p.sampleIds],
-            ['周预测', tons(p.week)],
-            ['待安排', tons(p.pending)],
-            ['建议', p.recommendation],
-            ['确认节奏', p.rhythm || '未采纳'],
-            ['理由', p.note],
-          ]),
-        )
-        .join(''),
-    )
-  }
   const actions = (r) =>
-    (r.records.length ? btn('决定记录', () => history(r), 'compact') : '') +
+    (r.records.length ? btn('决定记录', () => weekHistory(c, r), 'compact') : '') +
     link('改造档案', 'labs/' + r.id, 'compact') +
     (c.can('调度员') ? btn(r.latest ? '重新决定' : '处理建议', () => decide(c, r), 'primary compact') : '')
   return workArea(
