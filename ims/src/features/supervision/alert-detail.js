@@ -1,11 +1,11 @@
-import { esc, kv, modal, tag } from '../../components/operations/ui.js'
+import { esc, kv, tag } from '../../components/operations/ui.js'
 import { ghost, listHistory } from '../shared/record-controls.js'
 import { attachments, quantities } from '../traceability/batch-evidence.js'
 import { reviewActions } from './alert-actions.js'
 
 export function alertDetail(r, c) {
   const b = c.data.batches.find((b) => b.id === r.batch)
-  modal(
+  c.modal(
     '工单核查　' + r.id,
     `<div class="bar"><h3>${esc(r.type)}　${tag(r.level)}</h3>${tag(r.status)}</div>
  ${kv([
