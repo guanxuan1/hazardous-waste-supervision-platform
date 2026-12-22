@@ -68,6 +68,49 @@ async function main() {
       }
     }
     await page.setViewportSize({ width: 1920, height: 1080 })
+    // All stages stay mounted and each queue scrolls without moving the map.
+    assert.equal(await ui('.ds-lane').count(), 5)
+    assert.equal(await ui('.ds-lane details').count(), 0)
+    for (const lane of await ui('.ds-lane').all()) {
+      assert.equal(
+        await lane.locator('.ds-lane-items button').count(),
+        Number(await lane.locator('b').innerText()),
+      )
+    }
+    const before = await ui('.ds-map').boundingBox()
+    const lastLane = ui('.ds-lane-items').last()
+    await lastLane.evaluate((el) => {
+      el.scrollTop = el.scrollHeight
+    })
+    assert.ok(await lastLane.evaluate((el) => el.scrollTop > 0))
+    assert.equal(
+      await ui('.ds-lane-items')
+        .first()
+        .evaluate((el) => el.scrollTop),
+      0,
+    )
+    assert.deepEqual(await ui('.ds-map').boundingBox(), before)
+    await page.getByLabel('切换表格').click()
+    await page.getByLabel('搜索收运任务').fill('PC-2612-086')
+    assert.equal(await ui('.ds-mini-table tbody tr').count(), 1)
+    await ui('.ds-mini-table tbody button').click()
+    await clickText('.ds-work-foot', '查看回单')
+    await ui('.ds-inline').waitFor()
+    await page.getByLabel('关闭办理面板').click()
+    await close()
+    await page.getByLabel('重置任务筛选').click()
+    await clickText('.ds-fleet', '车队')
+    await page.getByLabel('搜索车队').fill('PC-2612-085')
+    assert.equal(await ui('.ds-vehicle').count(), 1)
+    assert.match(await ui('.ds-vehicle').innerText(), /T0002/)
+    await clickText('.ds-fleet', '执行中')
+    await ui('.ds-forecast-link').click()
+    await ui('.ds-forecast-row').first().click()
+    await clickText('.ds-work-foot', '测算明细')
+    assert.match(await ui('.ds-inline').innerText(), /签收样本/)
+    await page.getByLabel('关闭办理面板').click()
+    await close()
+    assert.ok(page.url().endsWith('#cockpit/screen'))
     await page.getByLabel('全屏显示').click()
     await page.waitForFunction(() => document.fullscreenElement?.classList.contains('ds-screen'))
     await page.getByLabel('退出全屏').click()
@@ -113,6 +156,12 @@ async function main() {
       .first()
       .waitFor()
     assert.equal(await ui('.ds-paths g.gold').count(), 3)
+    await clickText('.ds-fleet', '清空')
+    assert.equal(await ui('.ds-paths g.gold').count(), 0)
+    await page.getByLabel('勾选 PC-2612-082').check()
+    await ui('.ds-car-plan').first().waitFor()
+    assert.match(await ui('.ds-work-summary').innerText(), /已选 1 批/)
+    assert.equal(await ui('.ds-work-foot .ds-run').count(), 0)
     await checkMode('风险预警')
     await ui('.ds-severity .red').click()
     assert.equal(await ui('.ds-case').count(), 1)
@@ -151,7 +200,7 @@ async function main() {
     await ui('.dg-board').waitFor()
     assert.deepEqual(failures, [])
     console.log(
-      'Dispatch screen OK: six viewport sizes, fullscreen, layers, search, vehicles, routing model, risk, forecast, water, devices, tour, refresh and return',
+      'Dispatch screen OK: six viewport sizes, task board, fleet, receipt, forecasting, read-only plan selection, fullscreen, layers, search, vehicles, routing model, risk, forecast, water, devices, tour, refresh and return',
     )
   } finally {
     if (failures.length) console.error(failures)
