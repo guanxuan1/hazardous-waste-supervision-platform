@@ -53,14 +53,94 @@ function Label({ color, children }) {
   return <em className={'ds-tag ' + color}>{children}</em>
 }
 
+function Vehicles({ model, c, openBatch, preview, openTrip }) {
+  const [query, search] = useState('')
+  const [status, filter] = useState('')
+  const q = query.trim().toLowerCase()
+  const list = model.fleet
+    .map((v) => {
+      const task = model.trucks.find((t) => t.plate === v.plate)
+      const state = v.status !== '在线' ? '离线' : task?.status === '在途' ? '在途' : task ? '待收运' : '空闲'
+      const rows = c.data.batches.filter((b) => b.plate === v.plate && (!model.zone || b.zone === model.zone))
+      return { v, task, state, rows }
+    })
+    .filter(
+      ({ v, state, rows }) =>
+        (!status || status === state) &&
+        [v.plate, v.driver, ...rows.map((b) => b.id)].join(' ').toLowerCase().includes(q),
+    )
+  return (
+    <>
+      <div className="ds-point-tools">
+        <input
+          type="search"
+          aria-label="搜索车队"
+          placeholder="车牌、司机或批次"
+          value={query}
+          onChange={(e) => search(e.target.value)}
+        />
+        <select aria-label="车辆状态" value={status} onChange={(e) => filter(e.target.value)}>
+          <option value="">全部车辆</option>
+          {['在途', '待收运', '空闲', '离线'].map((t) => (
+            <option key={t}>{t}</option>
+          ))}
+        </select>
+      </div>
+      {list.map(({ v, task, state, rows }) => {
+        const content = (
+          <>
+            <div>
+              <strong>{v.plate}</strong>
+              <Label color={state === '离线' ? 'red' : 'aqua'}>
+                {state} · {task?.records.length || 0} 批执行中
+              </Label>
+            </div>
+            <p>
+              {v.driver}　核载 {v.capacity} 吨　{task ? '当前 ' + amount(task.load) + ' 吨' : '无模拟定位'}
+            </p>
+            {task && <Bar percent={(100 * task.load) / v.capacity} />}
+          </>
+        )
+        return (
+          <div key={v.id} className="ds-vehicle">
+            {task ? (
+              <button className="ds-row" {...preview(task)} onClick={() => openTrip(task)}>
+                {content}
+              </button>
+            ) : (
+              <div className="ds-row">{content}</div>
+            )}
+            {rows.length > 0 && (
+              <details open={!!q && rows.some((b) => b.id.toLowerCase().includes(q))}>
+                <summary>同车批次与历史记录 · {rows.length} 批</summary>
+                {rows.map((b) => (
+                  <button key={b.id} className="ds-stop" onClick={() => openBatch(b)}>
+                    {b.id} · {b.status} →
+                  </button>
+                ))}
+              </details>
+            )}
+          </div>
+        )
+      })}
+      {!list.length && <Empty>暂无匹配车辆</Empty>}
+    </>
+  )
+}
+
 export function FleetPanel({
+  appointments,
+  openBatch,
+  selected,
+  setIds,
+  c,
+  changeView,
   hideModule,
   preview,
   model,
   mode,
   fleet,
   showFleet,
-  focus,
   openTrip,
   changeMode,
   active,
@@ -69,21 +149,49 @@ export function FleetPanel({
 }) {
   const { queue, trucks } = model
   const groups = mode === 'dispatch' ? draft : []
+  const shortcut = c.role === '驾驶员' ? '司机任务反馈' : c.role === '处置员' ? '现场计量与交接' : '收运预约'
   function pick(next) {
     if (next === '待派车' && mode !== 'dispatch') changeMode('dispatch')
+    if (next !== '待派车' && mode === 'dispatch') changeMode('overview')
     showFleet(next)
   }
   return (
     <section className="ds-panel ds-fleet">
-      <Head
-        onHide={() => hideModule('fleet')}
-        icon="Truck"
-        title="车辆调度"
-        count={model.fleet.length}
-        href="dispatch"
-      />
-      <Tabs list={['执行中', '待派车', '车队']} value={fleet} onPick={pick} />
+      <Head onHide={() => hideModule('fleet')} icon="Truck" title="车辆调度" count={model.fleet.length}>
+        <button
+          className="ds-inline-link"
+          onClick={() => {
+            pick(shortcut === '收运预约' ? '待预约' : '执行中')
+            changeView(shortcut)
+          }}
+        >
+          {shortcut}
+        </button>
+      </Head>
+      <Tabs list={['执行中', '待派车', '待预约', '车队']} value={fleet} onPick={pick} />
       <div className="ds-scroll" key={fleet}>
+        {fleet === '待预约' &&
+          (appointments.length ? (
+            appointments.map((r) => (
+              <button
+                key={r.id}
+                className="ds-row"
+                aria-pressed={active === r.id}
+                onClick={() => openBatch(r)}
+              >
+                <div>
+                  <strong>{compact(r.company)}</strong>
+                  <b>{amount(r.amount)} 吨</b>
+                </div>
+                <p>
+                  {r.id} · {r.waste}
+                </p>
+                <p className="ds-suggest">{c.can('企业经办人', '调度员') ? '预约收运' : '待预约'} →</p>
+              </button>
+            ))
+          ) : (
+            <Empty>暂无已批准待预约批次</Empty>
+          ))}
         {fleet === '执行中' &&
           (trucks.length ? (
             trucks.map((t) => (
@@ -117,61 +225,55 @@ export function FleetPanel({
             <>
               <div className="ds-callout">
                 <span>
-                  {queue.length} 批 · {amount(total(queue, 'amount'))} 吨
+                  已选 {selected.length}/{queue.length} 批 · {amount(total(selected, 'amount'))} 吨
                 </span>
-                <a href="#dispatch/optimize">去派车 ↗</a>
+                <button onClick={() => setIds(selected.length === queue.length ? [] : null)}>
+                  {selected.length === queue.length ? '清空' : '全选'}
+                </button>
+                <button onClick={() => setIds(selected.map((b) => b.id))}>预演</button>
               </div>
               {queue.map((r) => {
                 const group = groups.find((g) => g.added.includes(r.id))
                 return (
-                  <button className="ds-row" key={r.id} onClick={() => focus(r.company, '批次', r.id)}>
-                    <div>
-                      <strong>{compact(r.company)}</strong>
-                      <b>{amount(r.amount)} 吨</b>
-                    </div>
-                    <p>
-                      {r.slot?.slice(11)} · {r.waste}
-                    </p>
-                    <p className="ds-suggest">
-                      {group
-                        ? '建议 ' + group.plate + ' · ' + group.eta[group.order.indexOf(r.id)] + ' 到达'
-                        : plan?.feasible === false
-                          ? '暂无可行方案'
-                          : compact(r.destination)}
-                    </p>
-                  </button>
+                  <div className="ds-pickrow" key={r.id}>
+                    <input
+                      type="checkbox"
+                      aria-label={'勾选 ' + r.id}
+                      checked={selected.includes(r)}
+                      onChange={(e) =>
+                        setIds(
+                          e.target.checked
+                            ? [...selected.map((b) => b.id), r.id]
+                            : selected.filter((b) => b.id !== r.id).map((b) => b.id),
+                        )
+                      }
+                    />
+                    <button className="ds-row" aria-pressed={active === r.id} onClick={() => openBatch(r)}>
+                      <div>
+                        <strong>{compact(r.company)}</strong>
+                        <b>{amount(r.amount)} 吨</b>
+                      </div>
+                      <p>
+                        {r.slot?.slice(11)} · {r.waste}
+                      </p>
+                      <p className="ds-suggest">
+                        {group
+                          ? '建议 ' + group.plate + ' · ' + group.eta[group.order.indexOf(r.id)] + ' 到达'
+                          : plan?.feasible === false
+                            ? '暂无可行方案'
+                            : compact(r.destination)}
+                      </p>
+                    </button>
+                  </div>
                 )
               })}
             </>
           ) : (
             <Empty>暂无待派任务</Empty>
           ))}
-        {fleet === '车队' &&
-          model.fleet.map((v) => {
-            const t = trucks.find((r) => r.plate === v.plate)
-            const content = (
-              <>
-                <div>
-                  <strong>{v.plate}</strong>
-                  <Label color={v.status === '在线' ? 'aqua' : 'red'}>
-                    {v.status} · {t?.status || '无执行批次'}
-                  </Label>
-                </div>
-                <p>
-                  {v.driver}　核载 {v.capacity} 吨　{t ? '当前 ' + amount(t.load) + ' 吨' : '无模拟定位'}
-                </p>
-              </>
-            )
-            return t ? (
-              <button key={v.id} {...preview(t)} className="ds-row" onClick={() => openTrip(t)}>
-                {content}
-              </button>
-            ) : (
-              <div className="ds-row" key={v.id}>
-                {content}
-              </div>
-            )
-          })}
+        {fleet === '车队' && (
+          <Vehicles model={model} c={c} openBatch={openBatch} preview={preview} openTrip={openTrip} />
+        )}
       </div>
     </section>
   )
@@ -292,7 +394,16 @@ export function RiskPanel({ hideModule, model, focus, risk, setRisk, changeMode 
   )
 }
 
-export function ForecastPanel({ hideModule, model, mode, focus, changeMode, loadTab: tab, setLoadTab: set }) {
+export function ForecastPanel({
+  openSite,
+  hideModule,
+  model,
+  mode,
+  focus,
+  changeMode,
+  loadTab: tab,
+  setLoadTab: set,
+}) {
   const devices = mode === 'device'
   const sorted = model.rows
     .filter((c) => (devices ? c.hardware.length : !c.center))
@@ -306,7 +417,7 @@ export function ForecastPanel({ hideModule, model, mode, focus, changeMode, load
         onHide={() => hideModule('forecast')}
         icon={devices ? 'Activity' : 'Gauge'}
         title={devices ? '设备监测' : '点位负荷'}
-        href={devices ? 'devices' : 'forecast'}
+        href={devices ? 'devices' : undefined}
       >
         {!devices && (
           <Tabs
@@ -319,6 +430,11 @@ export function ForecastPanel({ hideModule, model, mode, focus, changeMode, load
           />
         )}
       </Head>
+      {!devices && (
+        <button className="ds-forecast-link" onClick={() => openSite()}>
+          需求预测 · 收运周计划 <Icon name="ArrowRight" size={14} />
+        </button>
+      )}
       <div className="ds-scroll" key={devices ? 'devices' : tab}>
         {sorted.map((r) => {
           const v = tab === '液位' ? r.level : r.week
@@ -337,7 +453,11 @@ export function ForecastPanel({ hideModule, model, mode, focus, changeMode, load
             <button
               key={r.id}
               className="ds-row ds-load"
-              onClick={() => focus(r.name, devices ? '设备' : '概况')}
+              onClick={() =>
+                !devices && r.estimates.length
+                  ? openSite(r.estimates[0].siteId)
+                  : focus(r.name, devices ? '设备' : '概况')
+              }
             >
               <div>
                 <strong>{compact(r.name)}</strong>
@@ -386,7 +506,7 @@ function Metric({ name, value }) {
     </div>
   )
 }
-function TripDetail({ task, replay, seek }) {
+export function TripDetail({ task, replay, seek, openBatch }) {
   const { plan, plate } = task
   const pct = replay?.plate === plate ? replay.percent : task.percent
   const [playing, play] = useState(false)
@@ -445,11 +565,24 @@ function TripDetail({ task, replay, seek }) {
           </div>
         </>
       )}
-      <a href={'#dispatch/' + task.id}>打开收运任务 ↗</a>
+      {openBatch && <button onClick={() => openBatch(task)}>打开收运任务 →</button>}
     </div>
   )
 }
-export function Details({ selection, company: r, task, focus, close, seek, replay, review, openTrip }) {
+export function Details({
+  c,
+  openBatch,
+  openSite,
+  selection,
+  company: r,
+  task,
+  focus,
+  close,
+  seek,
+  replay,
+  review,
+  openTrip,
+}) {
   const tab = selection.tab
   const active = selection.id
   return (
@@ -471,7 +604,9 @@ export function Details({ selection, company: r, task, focus, close, seek, repla
             onPick={(k) => focus(r.name, k)}
           />
           <div className="ds-scroll" key={r.id + tab + active}>
-            {task && <TripDetail key={task.id} task={task} replay={replay} seek={seek} />}
+            {task && (
+              <TripDetail openBatch={openBatch} key={task.id} task={task} replay={replay} seek={seek} />
+            )}
             {tab === '概况' && (
               <>
                 <div className="ds-facts">
@@ -505,10 +640,10 @@ export function Details({ selection, company: r, task, focus, close, seek, repla
                   <p>
                     档案 {r.status} · {r.staff.length} 人 · {r.reagents.length} 条试剂记录
                   </p>
-                  <a href={'#trace/' + r.id}>企业关联批次 ↗</a>
+                  <button onClick={() => focus(r.name, '批次')}>企业关联批次 →</button>
                 </div>
                 {r.pending.map((t) => (
-                  <button key={t.id} className="ds-row" onClick={() => focus(r.name, '批次', t.id)}>
+                  <button key={t.id} className="ds-row" onClick={() => openBatch(t)}>
                     {t.id} · 待派 {amount(t.amount)} 吨 →
                   </button>
                 ))}
@@ -532,7 +667,7 @@ export function Details({ selection, company: r, task, focus, close, seek, repla
                       <p>
                         {forecast?.recommendation} · {forecast?.basis}
                       </p>
-                      <a href={'#weekly/' + s.id}>查看收运周计划 ↗</a>
+                      <button onClick={() => openSite(s.id)}>需求预测与收运周计划 →</button>
                     </div>
                   )
                 })}
@@ -580,9 +715,11 @@ export function Details({ selection, company: r, task, focus, close, seek, repla
                         </button>
                       )}
                     <div>
-                      <a href={'#trace/' + b.id}>追溯批次 ↗</a>
-                      {['待派车', '已派车', '在途', '已签收', '已处置'].includes(b.status) && (
-                        <a href={'#dispatch/' + b.id}>调度详情 ↗</a>
+                      <button onClick={() => c.detail(b.id)}>追溯批次</button>
+                      {['已批准', '待派车', '已派车', '在途', '已签收', '已处置'].includes(b.status) && (
+                        <button onClick={() => openBatch(b)}>
+                          {b.status === '已批准' ? '收运预约' : '调度详情'} →
+                        </button>
                       )}
                     </div>
                   </>
@@ -638,15 +775,11 @@ export function Details({ selection, company: r, task, focus, close, seek, repla
                         {d.indicator} {d.reading} {d.unit} · 对照值 {d.limit}
                       </p>
                     )}
-                    <a
-                      href={
-                        ['project', 'weekly'].includes(d.kind)
-                          ? '#weekly'
-                          : '#' + (r.center ? 'outfall/' : 'water/') + d.id
-                      }
-                    >
-                      查看记录 ↗
-                    </a>
+                    {['project', 'weekly'].includes(d.kind) ? (
+                      <button onClick={() => openSite(d.source)}>查看周计划 →</button>
+                    ) : (
+                      <a href={'#' + (r.center ? 'outfall/' : 'water/') + d.id}>查看记录 ↗</a>
+                    )}
                   </>
                 )}
               />
@@ -688,9 +821,9 @@ export function Details({ selection, company: r, task, focus, close, seek, repla
                     <p>{a.reason}</p>
                     {a.owner && <p>处理人 {a.owner}</p>}
                     <div>
-                      <a href="#alerts">预警工单 ↗</a>
+                      <button onClick={() => c.alert(a)}>预警工单 →</button>
                       {a.batch ? (
-                        <a href={'#trace/' + a.batch}>追溯批次 ↗</a>
+                        <button onClick={() => c.detail(a.batch)}>追溯批次 →</button>
                       ) : a.source?.startsWith('YW-') ? (
                         <button onClick={() => focus(r.name, '废水', a.source)}>关联联单 →</button>
                       ) : null}
@@ -703,7 +836,7 @@ export function Details({ selection, company: r, task, focus, close, seek, repla
         </>
       ) : (
         <div className="ds-scroll">
-          {task && <TripDetail key={task.id} task={task} replay={replay} seek={seek} />}
+          {task && <TripDetail openBatch={openBatch} key={task.id} task={task} replay={replay} seek={seek} />}
           <p className="ds-empty">当前范围内没有对应企业档案</p>
         </div>
       )}

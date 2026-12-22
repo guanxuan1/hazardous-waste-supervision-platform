@@ -2,13 +2,15 @@ import { useState, useLayoutEffect, useRef, useEffect } from 'react'
 import { useStreetCurves } from '../components/useStreetCurves'
 import { DetailMap, MAX_ZOOM, nextZoom } from '../components/DetailMap'
 import { Icon } from '../../../components/icons/Icon'
-import { interpolate, compact, amount, colors, total } from './screenData'
+import { interpolate, compact, amount, colors, total, routeColor } from './screenData'
 
 const layerNames = {
   sites: '产废企业',
   centers: '处置单位',
   risk: '风险标记',
   cars: '执行车辆',
+  routes: '执行路线',
+  planned: '预演路线',
   water: '废水线路',
   labels: '企业名称',
 }
@@ -227,7 +229,11 @@ function Tracks({ items, selection }) {
             selection.name === t.company ||
             selection.name === t.destination)
         return (
-          <g className={color + (bright ? ' highlighted' : '')} key={t.id + i}>
+          <g
+            className={color + (bright ? ' highlighted' : '')}
+            key={t.id + i}
+            style={t.kind === 'draft' ? { color: t.color, opacity: t.dim ? 0.19 : 1 } : undefined}
+          >
             <polyline points={path} stroke="#06151e" strokeWidth="8" />
             <polyline points={path} stroke="currentColor" opacity=".25" strokeWidth="10" />
             <polyline
@@ -267,10 +273,14 @@ export function CityMap({
   focus,
   openTrip,
   draft,
+  selected: selectedJobs,
+  highlight,
   month,
   risk,
   query,
   zone,
+  resetCount,
+  route,
   close,
   plan,
   planError,
@@ -296,8 +306,13 @@ export function CityMap({
   const streetRoute = (t) => ({ ...t, path: trace(t.path) })
   const vehicles = rawTrips.map(streetRoute)
   const transfer = !historyTrip && layers.water ? waterLines.filter(match).map(streetRoute) : []
-  const proposals = draft.filter(match).map(streetRoute)
-  const lines = [...vehicles, ...transfer, ...proposals]
+  const proposals = layers.planned
+    ? (route ? [route] : draft)
+        .map((t, i) => ({ ...t, color: routeColor(i), dim: !route && !!highlight && highlight !== t.plate }))
+        .filter(match)
+        .map(streetRoute)
+    : []
+  const lines = [...(layers.routes ? vehicles : []), ...transfer, ...proposals]
   const offsets = callouts(vehicles, transfer, active, replay, view)
   const blockers = [...active.map((r) => r.xy)]
   for (const offset of offsets.values()) {
@@ -313,7 +328,7 @@ export function CityMap({
     view.reset()
     tip(null)
     toggle(false)
-  }, [mode, zone])
+  }, [zone, resetCount])
   useEffect(() => {
     if (query.trim()) view.reset()
   }, [query])
@@ -496,25 +511,34 @@ export function CityMap({
           ))}
         </div>
       )}
-      {mode === 'dispatch' && (
+      {route ? (
         <div className="ds-strategy">
-          <button aria-pressed={metric === 0} onClick={() => choose(0)}>
-            里程优先
-          </button>
-          <button aria-pressed={metric === 1} onClick={() => choose(1)}>
-            时间优先
-          </button>
           <span>
-            {!model.queue.length
-              ? '无待派任务'
-              : planError ||
-                (!plan
-                  ? '计算中…'
-                  : plan.feasible
-                    ? plan.km.toFixed(1) + ' km · 共 ' + plan.mins + ' 分钟'
-                    : '当前组合不可行')}
+            {route.id} · {selection.metric === 'km' ? '里程优先' : '时间优先'} · {route.km.toFixed(1)} km ·{' '}
+            {route.mins} 分钟
           </span>
         </div>
+      ) : (
+        mode === 'dispatch' && (
+          <div className="ds-strategy">
+            <button aria-pressed={metric === 0} onClick={() => choose(0)}>
+              里程优先
+            </button>
+            <button aria-pressed={metric === 1} onClick={() => choose(1)}>
+              时间优先
+            </button>
+            <span>
+              {!selectedJobs.length
+                ? '请勾选待派任务'
+                : planError ||
+                  (!plan
+                    ? '计算中…'
+                    : plan.feasible
+                      ? plan.km.toFixed(1) + ' km · 共 ' + plan.mins + ' 分钟'
+                      : '当前组合不可行')}
+            </span>
+          </div>
+        )
       )}
       <div className="ds-map-foot">
         <div className="ds-legend">
