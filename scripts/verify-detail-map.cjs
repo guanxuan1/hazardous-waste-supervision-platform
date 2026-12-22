@@ -114,8 +114,8 @@ async function main() {
     await page.keyboard.press('Escape')
     await tip.waitFor({ state: 'hidden' })
     for (const [view, marker, stage, zoom] of [
-      ['campus', '.campus-vehicle'],
-      ['dispatch/PC-2612-085', '.lg-truck', '.lg-mapframe', '.lg-zoom'],
+      ['campus', '.ds-truck'],
+      ['dispatch/PC-2612-085', '.ds-truck', '.ds-map', '.ds-zoom'],
       ['cockpit', '.dg-car', '.dg-stage', '.dg-zoom'],
     ]) {
       await page.goto(base + view)
@@ -134,7 +134,7 @@ async function main() {
     }
     assert.deepEqual(failures, [])
     console.log(
-      'Detail map OK: local streets, 64x, four map views, vehicle and water cards, keyboard, fullscreen, playback and click-through',
+      'Detail map OK: local streets, 64x, screen, legacy links and cockpit, vehicle and water cards, keyboard, fullscreen, playback and click-through',
     )
   } finally {
     await browser.close()

@@ -65,12 +65,12 @@ export function WorkspaceHeader({
             <a
               id={'module-' + index}
               key={name}
-              href={'#' + landings[index]}
+              href={landings[index] === 'dispatch' ? '#cockpit/screen' : '#' + landings[index]}
               aria-current={section === index ? 'location' : undefined}
               className={selected === index ? 'selected' : ''}
               onClick={(event) => {
                 if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
-                if (landings[index] === 'registry') {
+                if (landings[index] === 'registry' || (landings[index] === 'dispatch' && index !== section)) {
                   setDrawer(null)
                   return
                 }
@@ -78,7 +78,8 @@ export function WorkspaceHeader({
                   event.preventDefault()
                   setDrawer(drawer === index ? null : index)
                 } else {
-                  if (collapsed && section === index) event.preventDefault()
+                  if (section === index && (collapsed || landings[index] === 'dispatch'))
+                    event.preventDefault()
                   expand()
                 }
               }}

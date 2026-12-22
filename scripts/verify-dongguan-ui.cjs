@@ -17,13 +17,16 @@ async function main() {
     await page.goto(base + 'registry')
     await page.locator('.archive-gallery').waitFor()
     assert.equal(await page.locator('.archive-slide').count(), 10)
-    assert.equal(await page.locator('.topTools .dg-launch').getAttribute('href'), '#cockpit/screen')
+    assert.equal(
+      await page.locator('.moduleNav a[href="#cockpit/screen"]').getAttribute('href'),
+      '#cockpit/screen',
+    )
     await page.goto(base + 'cockpit')
     const map = page.locator('.dg-board')
     await map.locator('.dg-dot').first().waitFor()
     await page.waitForFunction(() => document.querySelector('.dg-sheet img')?.naturalWidth === 1000)
     const sections = page.locator('.workspace-flow .fleet-shell')
-    assert.equal(await sections.count(), 65)
+    assert.equal(await sections.count(), 57)
     assert.deepEqual(
       await sections.evaluateAll((els) =>
         els
@@ -72,24 +75,28 @@ async function main() {
     assert.equal(await map.locator('.dg-dot').count(), 47)
     await page.setViewportSize({ width: 1440, height: 970 })
     await page.goto(base + 'campus')
-    await page.locator('.campus-draft polyline').first().waitFor({ state: 'attached' })
-    assert.equal(await page.locator('.campus-site').count(), 47)
-    assert.equal(await page.locator('.campus-destination').count(), 3)
-    await page.locator('.campus-site').first().click()
-    await dialog.waitFor()
-    assert.match(await dialog.innerText(), /周预测/)
-    await page.keyboard.press('Escape')
+    await page.locator('.ds-paths .gold polyline').first().waitFor({ state: 'attached' })
+    assert.equal(await page.locator('.ds-point:not(.is-center)').count(), 47)
+    assert.equal(await page.locator('.ds-point.is-center').count(), 3)
+    await page.getByText('图层', { exact: true }).click()
+    await page.getByLabel('周预测', { exact: true }).check()
+    await page.getByLabel('预警数', { exact: true }).check()
+    assert.ok(
+      await page
+        .locator('.ds-point span')
+        .filter({ hasText: /t · \d+单/ })
+        .count(),
+    )
     await page.goto(base + 'dispatch/PC-2612-085')
-    const route = page.locator('.lg-map[data-trip="PC-2612-085"]')
-    await route.waitFor()
-    assert.ok(await route.locator('.lg-road').evaluate((line) => line.getTotalLength() > 0))
-    await route.locator('[data-zoom="0.5"]').click()
-    assert.match(await route.locator('.lg-plane').getAttribute('style'), /150%/)
+    await page.locator('.ds-work .chosen').getByText('PC-2612-085', { exact: true }).waitFor()
+    const route = page.locator('.ds-paths .highlighted polyline').first()
+    assert.ok(await route.evaluate((line) => line.getTotalLength() > 0))
+    await page.getByLabel('放大地图').click()
+    await page.locator('.ds-map canvas[data-zoom="1.50"]').waitFor()
     await page.goto(base + 'dispatch/PC-2612-086')
-    const replay = page.locator('.lg-map[data-trip="PC-2612-086"]')
-    await replay.waitFor()
-    await replay.locator('input[type=range]').fill('37')
-    assert.equal(await replay.locator('output').innerText(), '37%')
+    await page.locator('.ds-work .chosen').getByText('PC-2612-086', { exact: true }).waitFor()
+    await page.getByLabel('预览车辆位置').fill('37')
+    await page.getByText('模拟进度 37%').waitFor()
     await page.goto(base + 'balance/2026-11')
     const gap = page.getByText('本月接收有量差 1 单')
     await gap.click()
@@ -101,7 +108,7 @@ async function main() {
     assert.equal(await page.getByText('页面加载失败，请刷新重试。').count(), 0)
     assert.deepEqual(failures, [])
     console.log(
-      '65 sections rendered, workbench and archive gallery, 50 markers, search, filters, dialogs, mobile, planning, replay and water balance OK',
+      '57 workspace sections and dispatch screen rendered, workbench and archive gallery, 50 markers, search, filters, dialogs, mobile, planning, replay and water balance OK',
     )
   } finally {
     if (failures.length) console.error(failures)

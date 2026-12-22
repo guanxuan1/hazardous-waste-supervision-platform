@@ -1,14 +1,14 @@
 import { useEffect, useMemo } from 'react'
-import { useLocation } from 'react-router-dom'
+import { Navigate, useLocation } from 'react-router-dom'
 import { identityChanged } from '../../frontend/src/components/account/api'
-import { identify } from './router/navigation'
-import { DispatchScreen } from './features/analysis/screen/DispatchScreen'
+import { dispatchTarget, identify } from './router/navigation'
 import { Workspace } from './layouts/Workspace'
 import { stopReading, useWorkspace } from './features/supervision/stores/workspace'
 
 export function App() {
   const { pathname, search } = useLocation()
-  const route = useMemo(() => identify(pathname, search), [pathname, search])
+  const screen = pathname === '/cockpit/screen'
+  const route = useMemo(() => identify(screen ? '/dispatch' : pathname, search), [screen, pathname, search])
   useEffect(() => {
     if (route.fallback) history.replaceState(history.state, '', '#' + route.page)
   }, [route])
@@ -45,7 +45,14 @@ export function App() {
         )}
       </div>
     )
-  if (route.page === 'cockpit' && route.pageId === 'screen')
-    return <DispatchScreen key={current.id + current.role} snapshot={state} current={current} />
-  return <Workspace state={state} route={route} current={current} />
+  if (route.feature === 'logistics' && !screen)
+    return <Navigate replace to={dispatchTarget(pathname, search)} />
+  return (
+    <Workspace
+      state={state}
+      route={route}
+      current={current}
+      entry={screen ? new URLSearchParams(search) : undefined}
+    />
+  )
 }

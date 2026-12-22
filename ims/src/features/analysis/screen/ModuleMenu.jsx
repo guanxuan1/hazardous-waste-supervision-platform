@@ -18,9 +18,12 @@ function readLayout(key) {
   return Object.fromEntries(allKeys.map((id) => [id, saved?.[id] !== false]))
 }
 
-export function useModules(current) {
+export function useModules(current, revealFleet = false) {
   const key = 'ims.dispatch.modules.v1.' + (current.account ? current.id + '.' + current.role : 'guest')
-  const [modules, setModules] = useState(() => readLayout(key))
+  const [modules, setModules] = useState(() => ({
+    ...readLayout(key),
+    ...(revealFleet ? { fleet: true } : {}),
+  }))
   const trigger = useRef(null)
   function update(keys, visible) {
     const next = { ...modules }

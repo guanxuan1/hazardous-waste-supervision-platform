@@ -1,6 +1,6 @@
-import { cityPoint, points, shortest } from '../../logistics/domain/roadNetwork.js'
+import { cityPoint, points, shortest, isCity } from '../../logistics/domain/roadNetwork.js'
 import { previewTrip } from '../../logistics/domain/tripState.js'
-import { routePlan, tripPercent } from '../../logistics/domain/routePlan.js'
+import { routePlan, tripPercent, sitePoint } from '../../logistics/domain/routePlan.js'
 
 export const compact = (s = '') => s.replace(/^东莞/, '').replace(/（模拟）$/, '')
 export const amount = (v) => (v == null ? '—' : Number(v.toFixed(3)).toString())
@@ -16,6 +16,22 @@ export const modes = [
 ]
 const priority = { 高风险: 0, 中风险: 1, 低风险: 2 }
 const located = (name) => cityPoint(name) != null
+// Center the 780 × 265.2 park map in the screen's 1000 × 740 coordinate system.
+const localPoint = (n) => [(points[n][0] * 1000) / 780, 200 + ((points[n][1] - 82) * 1000) / 780]
+const pathOf = (plan) => plan.nodes.map(isCity(plan) ? (n) => points[n] : localPoint)
+const cityData = (data) => data.companies.some((c) => c.scenario === 'dongguan' || located(c.name))
+function position(c, center, site, city) {
+  if (located(c.name)) return points[cityPoint(c.name)]
+  if (city) return null
+  const node = center
+    ? c.zone === '西部园区'
+      ? 0
+      : c.zone === '北部园区'
+        ? 15
+        : 17
+    : sitePoint({ company: c.name, zone: c.zone, site: site?.name || '' })
+  return localPoint(node)
+}
 const active = (b) => b.status === '已派车' || b.status === '在途'
 const mismatch = (d) =>
   d.collected != null &&
@@ -40,6 +56,7 @@ export function searchRows(rows, query) {
 export function buildModel(snapshot, zone) {
   const { data, forecast, today } = snapshot
   const { companies, sites, alerts, devices, batches, dossiers, vehicles, contracts, people, reagents } = data
+  const city = cityData(data)
   const inZone = (r) => !zone || r.zone === zone
   const issues = alerts
     .filter((a) => a.status !== '已办结' && inZone(a))
@@ -51,7 +68,7 @@ export function buildModel(snapshot, zone) {
       const records = running.filter((b) => b.plate === plate)
       const batch = records.find((b) => b.status === '在途') || records[0]
       const vehicle = vehicles.find((v) => v.plate === plate)
-      const canMap = [batch, ...records].every((b) => located(b.company) && located(b.destination))
+      const canMap = !city || records.every((b) => located(b.company) && located(b.destination))
       const plan = canMap ? routePlan(batch, snapshot) : null
       return {
         ...batch,
@@ -59,7 +76,7 @@ export function buildModel(snapshot, zone) {
         vehicle,
         plan,
         load: records.reduce((n, r) => n + (r.handover ?? r.amount), 0),
-        path: plan?.nodes.map((n) => points[n]) || [],
+        path: plan ? pathOf(plan) : [],
         percent: tripPercent(batch),
       }
     })
@@ -122,9 +139,19 @@ export function buildModel(snapshot, zone) {
       staff,
       reagents: reagents.filter(own),
       search,
-      xy: located(c.name) ? points[cityPoint(c.name)] : null,
+      xy: position(c, center, labs[0], city),
     }
   })
+  if (!city) {
+    const occupied = new Map()
+    for (const row of rows) {
+      const key = row.xy.join(',')
+      const index = occupied.get(key) || 0
+      occupied.set(key, index + 1)
+      // Separate markers sharing a road node without changing the route or its cost.
+      if (index) row.xy = [row.xy[0] + (index % 2 ? 1 : -1) * Math.ceil(index / 2) * 36, row.xy[1]]
+    }
+  }
   const fleet = vehicles.filter(
     (v) =>
       !zone ||
@@ -136,6 +163,7 @@ export function buildModel(snapshot, zone) {
   return {
     rows,
     byName,
+    city,
     zone,
     issues,
     trucks,
@@ -148,7 +176,9 @@ export function buildModel(snapshot, zone) {
     hardware,
     today,
     version: snapshot.version,
-    zones: [...new Set(companies.map((c) => c.zone))].sort(),
+    zones: [
+      ...new Set([...companies, ...batches, ...forecast.rows].map((r) => r.zone).filter(Boolean)),
+    ].sort(),
     months: [
       ...new Set([
         today.slice(0, 7),
@@ -176,7 +206,11 @@ export function waterTotals(tickets, month) {
 export function recordedTrip(snapshot, id) {
   if (!id) return null
   const b = snapshot.data.batches.find((r) => r.id === id)
-  if (!b || !['已签收', '已处置'].includes(b.status) || !located(b.company) || !located(b.destination))
+  if (
+    !b ||
+    !['已签收', '已处置'].includes(b.status) ||
+    (cityData(snapshot.data) && (!located(b.company) || !located(b.destination)))
+  )
     return null
   const plan = routePlan(b, snapshot, [])
   return {
@@ -186,7 +220,7 @@ export function recordedTrip(snapshot, id) {
     plan,
     load: b.handover ?? b.amount,
     kind: 'history',
-    path: plan.nodes.map((n) => points[n]),
+    path: pathOf(plan),
     percent: 0,
   }
 }
@@ -201,15 +235,16 @@ export const routeColor = (i) => ['#ffc162', '#59ead0', '#acb7ff', '#73c9ff', '#
 
 export function batchRoutes(row, snapshot) {
   if (!row || !['待派车', '已派车'].includes(row.status)) return null
-  const { available, trip } = previewTrip(row, snapshot)
+  const { available, trip, options } = previewTrip(row, snapshot)
   const metric = row.routeMetric || 'km'
   const other = metric === 'km' ? 'mins' : 'km'
   const alternative = routePlan(row, snapshot, available?.busy, other)
   const mapRoute = (plan) =>
-    located(row.destination) && plan.stops.every((b) => located(b.company))
-      ? { ...row, kind: 'draft', path: plan.nodes.map((n) => points[n]), km: plan.km, mins: plan.mins }
+    !cityData(snapshot.data) || (located(row.destination) && plan.stops.every((b) => located(b.company)))
+      ? { ...row, kind: 'draft', path: pathOf(plan), km: plan.km, mins: plan.mins }
       : null
   return {
+    options,
     available,
     [metric]: { ...trip, route: mapRoute(trip) },
     [other]: { ...alternative, route: mapRoute(alternative) },
@@ -227,7 +262,7 @@ export function asRoute(group, model) {
     records: stop,
     company: stop[0]?.company,
     destination: stop[0]?.destination,
-    path: group.nodes.map((n) => points[n]),
+    path: pathOf(group),
     kind: 'draft',
   }
 }

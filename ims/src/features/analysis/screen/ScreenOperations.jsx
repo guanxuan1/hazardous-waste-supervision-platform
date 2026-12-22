@@ -26,7 +26,7 @@ export function useScreenOperations(snapshot, current, stopTour) {
     const timer = setTimeout(() => setNotice(''), 3600)
     return () => clearTimeout(timer)
   }, [notice])
-  const c = operations(snapshot, current, identify('/tasks'), () => {})
+  const c = operations(snapshot, current, identify('/dispatch'), () => {})
   const host = {
     root,
     close,

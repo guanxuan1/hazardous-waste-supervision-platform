@@ -3,29 +3,9 @@
     padding: 16px 13px;
     gap: 8px;
   }
-  .lg-meta {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .lg-split {
-    grid-template-columns: minmax(0, 1fr) 290px;
-  }
-}
-@media (max-width: 1050px) {
-  .lg-split {
-    grid-template-columns: 1fr;
-  }
-  .lg-meta,
-  .lg-fields {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  .lg-mapframe {
-    flex: 0 0 auto;
-  }
 }
 @media (max-width: 740px) {
-  .lg-ribbon,
-  .lg-meta,
-  .lg-fields {
+  .lg-ribbon {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .lg-ribbon {
@@ -37,35 +17,13 @@
   .lg-ribbon a > svg:last-child {
     display: none;
   }
-  .lg-toggle button {
-    padding: 0 8px;
-  }
-  .lg-mapframe {
-    min-height: 180px;
-  }
-  .lg-plane {
-    min-width: 490px;
-  }
-  .lg-zoom {
-    right: 5px;
-    top: 5px;
-  }
-  .lg-zoom button {
-    width: 28px;
-    height: 28px;
-  }
-  .lg-truck {
-    width: 30px;
-    height: 30px;
-  }
   .lg-facilities {
     grid-template-columns: 1fr;
   }
   .lg-facilities button {
     padding: 12px;
   }
-  .lg-ticket b,
-  .lg-vehicle b {
+  .lg-ticket b {
     font-size: 16px;
   }
 }

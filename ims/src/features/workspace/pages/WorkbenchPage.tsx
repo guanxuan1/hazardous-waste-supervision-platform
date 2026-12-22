@@ -13,9 +13,9 @@ const weights = [
 ] as const
 
 const dispatchStages = [
-  ['待派车', 'dispatch'],
-  ['已派车', 'handover'],
-  ['在途', 'dispatch/in-transit'],
+  ['待派车', 'cockpit/screen?view=routes&metric=待派车'],
+  ['已派车', 'cockpit/screen?view=handover&metric=已派车'],
+  ['在途', 'cockpit/screen?view=tracking'],
   ['已签收', 'disposal'],
 ] as const
 
@@ -149,7 +149,9 @@ export default function WorkbenchPage({ context }: View) {
               const value = batch?.[key]
               return (
                 <li key={key} data-recorded={value != null}>
-                  <span className="workbench-node">{value != null && <Icon name="CheckCheck" size={15} />}</span>
+                  <span className="workbench-node">
+                    {value != null && <Icon name="CheckCheck" size={15} />}
+                  </span>
                   <strong>{label}</strong>
                   <small>{value == null ? '待登记' : fmt(value) + ' 吨'}</small>
                 </li>
@@ -174,10 +176,10 @@ export default function WorkbenchPage({ context }: View) {
           icon="Truck"
           actions={
             <>
-              <Entry to={canFollow ? 'dispatch/' + batch.id : 'dispatch'}>
-                {canFollow ? '打开本批次调度' : '进入调度台'}
+              <Entry to={canFollow ? 'cockpit/screen?id=' + encodeURIComponent(batch.id) : 'cockpit/screen'}>
+                {canFollow ? '打开本批次调度' : '进入调度大屏'}
               </Entry>
-              <a href="#tasks">任务看板</a>
+              <a href="#cockpit/screen?view=tasks">任务看板</a>
             </>
           }
         >
@@ -247,7 +249,7 @@ export default function WorkbenchPage({ context }: View) {
           <strong>{batches.filter((row) => row.status === '待审批').length}</strong>
           <Icon name="ChevronRight" size={16} />
         </a>
-        <a href="#dispatch">
+        <a href="#cockpit/screen?view=routes&metric=待派车">
           <Icon name="Route" size={19} />
           <span>待派车任务</span>
           <strong>{stageCounts[0]}</strong>

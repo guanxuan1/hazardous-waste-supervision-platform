@@ -1,9 +1,9 @@
 import { Icon } from '../../components/icons/Icon'
 const guide = [
   ['approval', '提交产废申报并审批'],
-  ['booking', '选择处置单位和预约时间'],
-  ['dispatch', '匹配运力并派车'],
-  ['handover', '登记现场交接量'],
+  ['cockpit/screen?view=booking', '选择处置单位和预约时间'],
+  ['cockpit/screen?view=routes&metric=待派车', '匹配运力并派车'],
+  ['cockpit/screen?view=handover', '登记现场交接量'],
   ['receive', '按实签收'],
   ['disposal', '完成处置并登记回执'],
   ['review', '核查差异并复核归档'],

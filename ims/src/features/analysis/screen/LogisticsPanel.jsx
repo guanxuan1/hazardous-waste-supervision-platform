@@ -1,10 +1,11 @@
 import { Icon } from '../../../components/icons/Icon'
 import { canProcess, workflow } from '../../logistics/domain/stages'
-import { signature } from '../../logistics/domain/vehiclePlans'
+import { vehicleLoad } from '../../logistics/components/VehicleLoad'
+import { canCombine } from '../../logistics/domain/vehiclePlans'
 import { offerAssignment } from '../../logistics/actions/assignment'
-import { driverNext, driverRecord } from '../../logistics/pages/DriverPage'
-import { receipt } from '../../logistics/components/RouteBoard'
-import { confirmPlan } from '../../logistics/components/BatchPlanner'
+import { driverNext, driverRecord } from '../../logistics/actions/driver'
+import { openReceipt } from '../../logistics/actions/receipt'
+import { confirmPlan } from '../../logistics/actions/confirmPlan'
 import { batchPlan } from '../../logistics/domain/batchPlan'
 import { amount, compact, total, routeColor } from './screenData'
 import { TripDetail } from './Panels'
@@ -135,7 +136,11 @@ export function PlanPanel({
                   {volume ? (used ? amount(used) + ' / ' : '核定 ') + volume + ' m³' : '容积未登记'}
                 </p>
                 <p>
-                  {trip.km.toFixed(1)} 公里 · {trip.mins} 分钟 · {compact(rows[0].destination)}
+                  {trip.km.toFixed(1)} 公里 · {trip.mins} 分钟（含作业 {trip.service} 分钟）
+                </p>
+                <p>
+                  {trip.volumeChecked ? '已校验容积' : '批次未登记体积，未校验容积'} ·{' '}
+                  {compact(rows[0].destination)}
                 </p>
                 {trip.stops.map((b, j) => (
                   <button key={b.id} className="ds-stop" onClick={() => openBatch(b)}>
@@ -249,8 +254,7 @@ export function BatchPanel({
   const schedule = c.can('调度员')
   const alerts = model.issues.filter((a) => a.batch === row.id || a.source === row.id)
   const available = options?.available
-  const companions =
-    waiting && schedule ? model.queue.filter((r) => r.id !== row.id && signature(r) === signature(row)) : []
+  const companions = waiting && options ? model.queue.filter((r) => canCombine(row, r, options.options)) : []
   const sameTruck = driver ? model.running.filter((r) => r.id !== row.id && r.plate === row.plate) : []
   const history = ['已签收', '已处置'].includes(row.status)
   const canAdvance = step && canProcess(step, c)
@@ -269,7 +273,7 @@ export function BatchPanel({
         </button>
       )}
       {!canAdvance && !driverStep && step && <small>{step[2]}办理</small>}
-      {history && <button onClick={() => receipt(row, c).open()}>查看回单</button>}
+      {history && <button onClick={() => openReceipt(row, c)}>查看回单</button>}
     </>
   )
   return (
@@ -285,7 +289,7 @@ export function BatchPanel({
           <em className="ds-tag aqua">{row.status}</em>
         </div>
         <p>
-          {compact(row.company)} · {row.site}
+          {compact(row.company)} · {row.zone} · {row.site}
         </p>
         <p>
           {row.waste} · {row.code} · {amount(row.amount)} 吨
@@ -304,7 +308,7 @@ export function BatchPanel({
       </div>
       {alerts.map((a) => (
         <button className="ds-link ds-warning" key={a.id} onClick={() => c.alert(a)}>
-          {a.type} · {a.status} →
+          {a.type} · {a.status} {a.reason} →
         </button>
       ))}
       {driver && task?.vehicle?.status === '离线' && <p className="ds-warning">执行车辆定位离线</p>}
@@ -325,7 +329,7 @@ export function BatchPanel({
           ))}
         </div>
       )}
-      {waiting && schedule && (
+      {waiting && options && (
         <>
           <div className="ds-record">
             <strong>
@@ -336,9 +340,30 @@ export function BatchPanel({
                 可用载重 {amount(available.remain)} 吨 · 核载 {available.v.capacity} 吨
               </p>
             )}
+            {available && (
+              <button
+                className="ds-stop"
+                onClick={() =>
+                  c.modal(
+                    '预计配载 · ' + available.v.plate,
+                    vehicleLoad(row, available.v, available.busy, '推荐车辆'),
+                  )
+                }
+              >
+                查看预计配载 →
+              </button>
+            )}
             {available?.busy.map((b) => (
-              <p key={b.id}>可拼车 · {b.id}</p>
+              <button className="ds-stop" key={b.id} onClick={() => openBatch(b)}>
+                可拼车 · {b.id} →
+              </button>
             ))}
+            {companions.map((b) => (
+              <button className="ds-stop" key={b.id} onClick={() => openBatch(b)}>
+                可一同调度 · {b.id} →
+              </button>
+            ))}
+            {!companions.length && available && !available.busy.length && <p>无可拼车任务，建议单独收运。</p>}
             {companions.length > 0 && (
               <button onClick={() => startPlan([row.id, ...companions.map((b) => b.id)])}>
                 同类同向同时段 · {companions.length + 1} 批试算
@@ -350,7 +375,7 @@ export function BatchPanel({
           </div>
         </>
       )}
-      {options && (
+      {options && schedule && (
         <RouteOptions
           row={row}
           c={c}
@@ -379,6 +404,29 @@ export function BatchPanel({
           )}
           {row.receipt && <p>回执 {row.receipt}</p>}
         </div>
+      )}
+      {task && (
+        <button
+          className="ds-link"
+          onClick={() =>
+            c.modal(
+              '配载 · ' + row.id,
+              vehicleLoad(row, task.vehicle, sameTruck, history ? '历史批次' : '执行车辆'),
+            )
+          }
+        >
+          查看配载明细 →
+        </button>
+      )}
+      {row.status === '已签收' && (
+        <a className="ds-link" href="#stock/available">
+          查看可处置库存 →
+        </a>
+      )}
+      {row.status === '已处置' && (
+        <a className="ds-link" href="#disposal/processed">
+          查看处置记录 →
+        </a>
       )}
       {task && <TripDetail key={task.id} task={task} replay={replay} seek={seek} />}
       {history && !task && <p className="ds-muted">缺少点位坐标，无法回放历史路线</p>}

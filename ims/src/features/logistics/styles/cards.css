@@ -20,8 +20,7 @@
   border-color: #a8b7d7;
   box-shadow: 0 5px 18px #182d5809;
 }
-.batch-card[aria-current],
-.queue-job[aria-current] {
+.batch-card[aria-current] {
   border-color: #526dc9;
   box-shadow: 0 0 0 1px #526dc9;
 }
@@ -88,56 +87,6 @@
 }
 .fleet-desk .lg-work .batch-foot .btn.compact {
   min-height: 34px;
-}
-.booking-period {
-  background: linear-gradient(120deg, var(--pale), #f5f7fd);
-}
-.booking-period > div:first-child {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  flex-wrap: wrap;
-  font-size: 13px;
-  color: var(--stage);
-}
-.booking-period > div:first-child > span {
-  margin-left: auto;
-  color: #424f68;
-}
-.booking-period strong {
-  display: block;
-  font-weight: 500;
-  font-size: clamp(23px, 1.8vw, 32px);
-  line-height: 1.25;
-  letter-spacing: -0.03em;
-  margin: 14px 0 9px;
-}
-.booking-period small {
-  display: block;
-  min-height: 32px;
-  line-height: 32px;
-}
-.booking-scale {
-  display: flex;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 4px;
-  font-size: 12px;
-  color: var(--muted);
-}
-.booking-scale > div {
-  width: 100%;
-  height: 10px;
-  background: repeating-linear-gradient(90deg, #adbad0 0 1px, transparent 1px 5%);
-  border-right: 1px solid #adbad0;
-  position: relative;
-}
-.booking-scale i {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  border-radius: 10px;
-  background: var(--stage);
 }
 .weight-pair {
   display: flex;

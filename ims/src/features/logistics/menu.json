@@ -3,39 +3,11 @@
   "title": "收运调度",
   "icon": "Truck",
   "banner": "road",
-  "landing": "booking",
+  "landing": "dispatch",
   "pages": [
     {
-      "id": "booking",
-      "title": "收运预约"
-    },
-    {
-      "id": "forecast",
-      "title": "收运需求预测"
-    },
-    {
-      "id": "tasks",
-      "title": "收运任务看板"
-    },
-    {
       "id": "dispatch",
-      "title": "收运任务工作台"
-    },
-    {
-      "id": "handover",
-      "title": "现场计量与交接"
-    },
-    {
-      "id": "weekly",
-      "title": "收运周计划"
-    },
-    {
-      "id": "campus",
-      "title": "园区调度沙盘"
-    },
-    {
-      "id": "driver",
-      "title": "司机任务反馈"
+      "title": "收运调度大屏"
     }
   ]
 }

@@ -1,6 +1,22 @@
 import { minutes } from './period.js'
 export const signature = (r) => [r.code, r.slot, r.destination].join('|')
 
+// A shared time window and destination alone do not imply that a vehicle can take both jobs.
+export function canCombine(row, other, options) {
+  if (row.id === other.id || signature(row) !== signature(other)) return false
+  const mass = Math.round(row.amount * 1000) + Math.round(other.amount * 1000)
+  return options.some(({ v, problems, busy, remain, freeLitres }) => {
+    if (problems.length || Math.round(remain * 1000) < mass) return false
+    const group = [row, other, ...busy]
+    if (!group.some((b) => b.volume)) return true
+    return (
+      !!v.volume &&
+      group.every((b) => b.volume) &&
+      Math.round(row.volume * 1000) + Math.round(other.volume * 1000) <= freeLitres
+    )
+  })
+}
+
 export function activeLoads(batches, plate, currentId) {
   return batches.filter(
     (b) => b.plate === plate && ['在途', '已派车'].includes(b.status) && b.id !== currentId,

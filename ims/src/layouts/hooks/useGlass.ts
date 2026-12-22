@@ -20,7 +20,7 @@ export function useGlass(main: RefObject<HTMLElement | null>) {
       const target =
         event.target instanceof Element
           ? event.target.closest<HTMLElement>(
-              '.kpi,.lg-ribbon a,.batch-card,.queue-job,.service-tile,.audit-ticket,.van-card,.reportCharts .panel',
+              '.kpi,.lg-ribbon a,.batch-card,.service-tile,.audit-ticket,.reportCharts .panel',
             )
           : null
       if (!target) {

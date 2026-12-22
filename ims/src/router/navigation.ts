@@ -22,7 +22,13 @@ export const menus: Section[] = business.map(({ title, icon, pages }) => [
   Object.fromEntries(pages.map(({ id, title }) => [id, title])),
 ])
 
-export const pageOrder = [defaultPage, ...business.flatMap(({ pages }) => pages.map(({ id }) => id)), 'notices']
+export const pageOrder = [
+  defaultPage,
+  ...business
+    .filter((menu) => menu.feature !== 'logistics')
+    .flatMap(({ pages }) => pages.map(({ id }) => id)),
+  'notices',
+]
 
 const routes = new Map(
   catalog.flatMap((menu) =>
@@ -36,10 +42,30 @@ export const titles: Readonly<Record<string, string>> = Object.freeze(
   Object.fromEntries(Array.from(routes, ([id, info]) => [id, info.title])),
 )
 
+// Bookmarks and inter-module links are addresses inside the one dispatch screen.
+export const dispatchViews = {
+  booking: '收运预约',
+  forecast: '收运需求预测',
+  tasks: '收运任务看板',
+  routes: '收运任务工作台',
+  handover: '现场计量与交接',
+  weekly: '收运周计划',
+  campus: '园区调度沙盘',
+  driver: '司机任务反馈',
+}
+const dispatchEntries = [...Object.keys(dispatchViews), 'dispatch', 'tracking']
+export function dispatchTarget(pathname: string, search: string) {
+  const [entry, id] = pathname.replace(/^\//, '').split('/')
+  const params = new URLSearchParams(search)
+  if (entry !== 'dispatch') params.set('view', entry)
+  if (id && /^[a-zA-Z0-9_-]+$/.test(id)) params.set('id', id)
+  return '/cockpit/screen' + (params.size ? '?' + params.toString() : '')
+}
+
 export function identify(pathname: string, search = '') {
   const [requested, rawId] = pathname.replace(/^\//, '').split('/')
   // Keep bookmarks issued before route planning and tracking shared a workbench.
-  const key = ['routes', 'tracking'].includes(requested) ? 'dispatch' : requested
+  const key = dispatchEntries.includes(requested) ? 'dispatch' : requested
   const transitOnly = key === 'dispatch' && (rawId === 'in-transit' || (requested === 'tracking' && !rawId))
   const fallback = !routes.has(key)
   const page = fallback ? (requested === 'home' ? 'registry' : defaultPage) : key

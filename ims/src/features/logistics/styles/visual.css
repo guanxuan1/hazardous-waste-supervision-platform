@@ -1,6 +1,4 @@
 @import './cards.css';
-@import './trip-gallery.css';
-@import './task-board.css';
 
 .fleet-desk .gridcard {
   scroll-margin-top: 90px;

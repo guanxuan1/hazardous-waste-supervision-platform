@@ -16,7 +16,7 @@ export const modules = [
     color: '#94a8ff',
   },
   {
-    route: 'booking',
+    route: 'dispatch',
     name: '收运调度',
     label: 'LOGISTICS',
     detail: '预约、派车与轨迹',
@@ -65,7 +65,7 @@ export const stages = [
   },
   {
     title: '收运交接',
-    route: 'handover',
+    route: 'dispatch',
     detail: '核对收运车次与产废批次，记录交接人、时间和现场重量。',
   },
   {
@@ -82,8 +82,10 @@ export const stages = [
 
 export type ImsRoute =
   | 'trace'
-  | 'dispatch'
+  | 'handover'
   | (typeof modules)[number]['route']
   | (typeof stages)[number]['route']
-export const imsHref = (route: ImsRoute) => '/ims/#' + route
+export const imsHref = (route: ImsRoute) =>
+  '/ims/#' +
+  (route === 'dispatch' ? 'cockpit/screen' : route === 'handover' ? 'cockpit/screen?view=handover' : route)
 export const numberLabel = (index: number) => String(index + 1).padStart(2, '0')

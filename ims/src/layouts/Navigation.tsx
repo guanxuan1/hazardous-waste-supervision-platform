@@ -1,15 +1,17 @@
 import { useLayoutEffect, useRef } from 'react'
-import { menus } from '../router/navigation'
+import { menus, dispatchViews } from '../router/navigation'
 import { Icon } from '../components/icons/Icon'
 
 export function Navigation({
   section,
   page,
   collapse,
+  onView,
 }: {
   section: number
   page: string
   collapse: () => void
+  onView?: (view: string) => void
 }) {
   const rail = useRef<HTMLElement>(null)
   const [name, icon, items] = menus[section]
@@ -29,10 +31,20 @@ export function Navigation({
         </button>
       </div>
       <nav className="railScroll sub" aria-label={name + '二级菜单'}>
-        {Object.entries(items).map(([id, label]) => (
+        {Object.entries(onView ? dispatchViews : items).map(([id, label]) => (
           <a
             key={id}
-            href={'#' + id}
+            href={onView ? '#cockpit/screen?view=' + id : '#' + id}
+            onClick={
+              onView
+                ? (e) => {
+                    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
+                    e.preventDefault()
+                    e.stopPropagation()
+                    onView(id)
+                  }
+                : undefined
+            }
             className={page === id ? 'on' : ''}
             aria-current={page === id ? 'page' : undefined}
           >

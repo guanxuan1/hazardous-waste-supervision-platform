@@ -60,7 +60,7 @@ function Vehicles({ model, c, openBatch, preview, openTrip }) {
   const list = model.fleet
     .map((v) => {
       const task = model.trucks.find((t) => t.plate === v.plate)
-      const state = v.status !== '在线' ? '离线' : task?.status === '在途' ? '在途' : task ? '待收运' : '空闲'
+      const state = v.status !== '在线' ? '离线' : task?.status === '在途' ? '在途' : task ? '已派车' : '空闲'
       const rows = c.data.batches.filter((b) => b.plate === v.plate && (!model.zone || b.zone === model.zone))
       return { v, task, state, rows }
     })
@@ -81,7 +81,7 @@ function Vehicles({ model, c, openBatch, preview, openTrip }) {
         />
         <select aria-label="车辆状态" value={status} onChange={(e) => filter(e.target.value)}>
           <option value="">全部车辆</option>
-          {['在途', '待收运', '空闲', '离线'].map((t) => (
+          {['在途', '已派车', '空闲', '离线'].map((t) => (
             <option key={t}>{t}</option>
           ))}
         </select>
@@ -96,7 +96,10 @@ function Vehicles({ model, c, openBatch, preview, openTrip }) {
               </Label>
             </div>
             <p>
-              {v.driver}　核载 {v.capacity} 吨　{task ? '当前 ' + amount(task.load) + ' 吨' : '无模拟定位'}
+              {v.driver}　核载 {v.capacity} 吨　
+              {task
+                ? '当前 ' + amount(task.load) + ' 吨 · 剩余 ' + amount(v.capacity - task.load) + ' 吨'
+                : '无模拟定位'}
             </p>
             {task && <Bar percent={(100 * task.load) / v.capacity} />}
           </>
@@ -539,6 +542,7 @@ export function TripDetail({ task, replay, seek, openBatch }) {
         <>
           <p>
             预计 {plan.km.toFixed(1)} 公里 · 行驶 {plan.mins} 分钟
+            {task.status === '在途' && <> · 预计还需 {Math.ceil((plan.mins * (100 - pct)) / 100)} 分钟</>}
           </p>
           <input
             type="range"
@@ -776,7 +780,7 @@ export function Details({
                       </p>
                     )}
                     {['project', 'weekly'].includes(d.kind) ? (
-                      <button onClick={() => openSite(d.source)}>查看周计划 →</button>
+                      <button onClick={() => openSite(d.source, true)}>查看周计划 →</button>
                     ) : (
                       <a href={'#' + (r.center ? 'outfall/' : 'water/') + d.id}>查看记录 ↗</a>
                     )}

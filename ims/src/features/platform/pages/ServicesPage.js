@@ -60,7 +60,19 @@ export default function ServicesPage(c) {
     count: states.length ? d.filter((r) => states.includes(r.status)).length : null,
   }))
   const actions = (r) =>
-    r.paths.map((path) => link(esc(names[path.split('/')[1]] || c.titles[path]), path, 'compact')).join('')
+    r.paths
+      .map((path) =>
+        link(
+          esc(
+            names[path.split('/')[1]] ||
+              { driver: '司机任务反馈', weekly: '收运周计划', campus: '园区调度沙盘' }[path] ||
+              c.titles[path],
+          ),
+          path,
+          'compact',
+        ),
+      )
+      .join('')
   const items = [
     ['企业待提交', rows[0].count, '单', 'Building2'],
     ['中心待办', rows[1].count, '单', 'Recycle'],

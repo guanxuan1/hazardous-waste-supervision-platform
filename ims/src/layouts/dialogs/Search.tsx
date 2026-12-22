@@ -2,7 +2,7 @@ import { Icon } from '../../components/icons/Icon'
 import type { DialogProps } from '../ShellDialogs'
 import { useState } from 'react'
 import { resourceDetail } from '../../features/registry/records.js'
-import { titles } from '../../router/navigation'
+import { dispatchViews, titles } from '../../router/navigation'
 export function Search({ context: c, close }: DialogProps) {
   const [value, set] = useState('')
   const q = value.trim().toLowerCase()
@@ -15,6 +15,10 @@ export function Search({ context: c, close }: DialogProps) {
     )
       hits.push({ label, category, run })
   }
+  if (q)
+    for (const [view, title] of Object.entries(dispatchViews)) {
+      hit(title, '收运调度大屏', () => c.go('cockpit/screen?view=' + view))
+    }
   Object.entries(titles).forEach(([k, title]) => hit(title, '功能入口', () => c.go(k)))
   c.data.batches.forEach((b) => hit(b.id + '　' + b.company, b.status, () => c.detail(b.id), b))
   for (const key of ['companies', 'vehicles', 'sites', 'devices'] as const) {

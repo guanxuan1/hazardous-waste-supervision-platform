@@ -1,13 +1,3 @@
-.lg-meta,
-.lg-fields {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-}
-.lg-meta {
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
-}
 .lg-caption {
   color: #6b8176;
   font-size: 13px;
@@ -20,11 +10,6 @@
   color: var(--ink);
   margin-top: 4px;
 }
-.lg-fields {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  row-gap: 15px;
-}
-.lg-vehicle,
 .lg-ticket {
   min-height: 80px;
   color: #cfdece;
@@ -33,12 +18,10 @@
   padding: 14px 16px;
   background: #164e38;
 }
-.lg-vehicle > svg,
 .lg-ticket > svg {
   color: var(--lime);
   margin-right: 4px;
 }
-.lg-vehicle b,
 .lg-ticket b {
   display: block;
   margin-top: 3px;
@@ -46,9 +29,6 @@
   color: white;
   font-size: 18px;
   overflow-wrap: anywhere;
-}
-.lg-focus > .bar:last-child {
-  margin-top: auto;
 }
 .lg-samples > .bar {
   border-bottom: 1px solid var(--line);

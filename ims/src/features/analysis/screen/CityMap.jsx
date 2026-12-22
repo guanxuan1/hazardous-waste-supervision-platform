@@ -13,15 +13,17 @@ const layerNames = {
   planned: '预演路线',
   water: '废水线路',
   labels: '企业名称',
+  week: '周预测',
+  alarmCounts: '预警数',
 }
 const place = ([x, y]) => ({ left: x / 10 + '%', top: y / 7.4 + '%' })
 const limit = (x, low, high) => Math.min(high, Math.max(low, x))
 const emptyView = { zoom: 1, dx: 0, dy: 0 }
-function useView(ref) {
+function useView(ref, city) {
   const [size, setSize] = useState([0, 0])
   const [view, setView] = useState(emptyView)
   const [w, h] = size
-  const base = Math.min(w, (h * 1000) / 740)
+  const base = Math.min(w, (h * 1000) / (city ? 740 : 410))
   const width = base * view.zoom,
     height = width * 0.74
   const maxX = Math.max(0, (width - w) / 2 + 18),
@@ -96,6 +98,8 @@ function useView(ref) {
   return {
     width,
     height,
+    viewportWidth: w,
+    viewportHeight: h,
     style: { width, height, left: (w - width) / 2 + dx, top: (h - height) / 2 + dy },
     events,
     center,
@@ -191,11 +195,18 @@ function callouts(vehicles, transfer, active, replay, view) {
     for (const [side, dx, dy] of candidates) {
       const a = x + dx,
         b = y + dy
+      // Keep the plate visible when workspace navigation narrows the map.
+      const left = a + view.style.left,
+        top = b + view.style.top
+      const edge =
+        left < half + 6 || left > view.viewportWidth - half - 6 || top < 13 || top > view.viewportHeight - 16
       const collisions =
+        (edge ? taken.length + plates.length + 1 : 0) +
         taken.filter(
           ([u, v], j) =>
             j !== active.length + i && Math.abs(u - a) < half + lift * 0.62 && Math.abs(v - b) < lift,
-        ).length + plates.filter(([u, v]) => Math.abs(u - a) < half * 2 && Math.abs(v - b) < lift).length
+        ).length +
+        plates.filter(([u, v]) => Math.abs(u - a) < half * 2 && Math.abs(v - b) < lift).length
       if (collisions < cost) {
         best = side
         cost = collisions
@@ -281,6 +292,7 @@ export function CityMap({
   zone,
   resetCount,
   route,
+  routeMetric,
   close,
   plan,
   planError,
@@ -288,7 +300,7 @@ export function CityMap({
   choose,
 }) {
   const ref = useRef(null)
-  const view = useView(ref)
+  const view = useView(ref, model.city)
   const trace = useStreetCurves()
   const [hover, tip] = useState(null)
   const [options, toggle] = useState(false)
@@ -303,7 +315,7 @@ export function CityMap({
     : layers.cars && ['overview', 'dispatch'].includes(mode)
       ? model.trucks.filter((t) => t.path.length && match(t))
       : []
-  const streetRoute = (t) => ({ ...t, path: trace(t.path) })
+  const streetRoute = (t) => ({ ...t, path: model.city ? trace(t.path) : t.path })
   const vehicles = rawTrips.map(streetRoute)
   const transfer = !historyTrip && layers.water ? waterLines.filter(match).map(streetRoute) : []
   const proposals = layers.planned
@@ -358,16 +370,34 @@ export function CityMap({
       ref={ref}
       {...view.events}
       tabIndex={0}
-      aria-label="东莞调度地图，滚轮缩放，方向键平移，0 复位"
+      aria-label={(model.city ? '东莞' : '园区') + '调度地图，滚轮缩放，方向键平移，0 复位'}
     >
-      <DetailMap dark view={view} points={blockers} />
+      {model.city && <DetailMap dark view={view} points={blockers} />}
       <div className="ds-world" style={view.style}>
-        <img className="ds-base" alt="东莞市道路和镇街" draggable={false} src="/assets/dongguan-screen.svg" />
+        {model.city ? (
+          <img
+            className="ds-base"
+            alt="东莞市道路和镇街"
+            draggable={false}
+            src="/assets/dongguan-screen.svg"
+          />
+        ) : (
+          <img className="ds-base ds-local" alt="园区模拟路网" draggable={false} src="/assets/streets.svg" />
+        )}
         <Tracks items={lines} selection={selection} />
         {active.map((r) => {
           const [color, tag] = markerStyle(r, mode, layers, month, risk, loadTab)
           const selected = picked === r.name
-          const label = selected || layers.labels || view.zoom >= 2.5 ? compact(r.name) : tag
+          const extra = [
+            layers.week && r.week != null && amount(r.week) + 't',
+            layers.alarmCounts && r.alarms.length > 0 && r.alarms.length + '单',
+          ].filter(Boolean)
+          const label = [
+            selected || layers.labels || view.zoom >= 2.5 ? compact(r.name) : extra.length ? null : tag,
+            ...extra,
+          ]
+            .filter(Boolean)
+            .join(' · ')
           return (
             <button
               key={r.id}
@@ -514,7 +544,7 @@ export function CityMap({
       {route ? (
         <div className="ds-strategy">
           <span>
-            {route.id} · {selection.metric === 'km' ? '里程优先' : '时间优先'} · {route.km.toFixed(1)} km ·{' '}
+            {route.id} · {routeMetric === 'km' ? '里程优先' : '时间优先'} · {route.km.toFixed(1)} km ·{' '}
             {route.mins} 分钟
           </span>
         </div>
@@ -607,9 +637,13 @@ export function CityMap({
             </span>
           )}
         </div>
-        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
-          © OpenStreetMap contributors · ODbL
-        </a>
+        {model.city ? (
+          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+            © OpenStreetMap contributors · ODbL
+          </a>
+        ) : (
+          <span>园区模拟路网</span>
+        )}
       </div>
     </div>
   )
