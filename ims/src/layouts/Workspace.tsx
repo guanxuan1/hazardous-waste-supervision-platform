@@ -4,6 +4,7 @@ import { FeaturePage, PageBoundary } from '../router/FeaturePage'
 import { useWorkspace } from '../features/supervision/stores/workspace'
 import type { Snapshot, Account } from '../features/supervision/api/supervision.api'
 import { operations } from '../features/supervision/operations'
+import { LogisticsMapTools } from '../features/logistics/components/LogisticsMapTools'
 import { DispatchSession, DispatchSwitch } from '../features/logistics/components/DispatchSession'
 import { archiveIndex, isGallery } from '../features/registry/archives'
 import { ArchiveHeading } from '../features/registry/ArchiveHeading'
@@ -39,9 +40,15 @@ const BusinessSection = memo(function BusinessSection({ route, state, current, h
           </div>
         </div>
       )}
-      <div className="workspace">
-        <FeaturePage context={context} />
-      </div>
+      {dispatch || page === 'campus' ? (
+        <LogisticsMapTools context={context}>
+          <FeaturePage context={context} />
+        </LogisticsMapTools>
+      ) : (
+        <div className="workspace">
+          <FeaturePage context={context} />
+        </div>
+      )}
     </section>
   )
   return (

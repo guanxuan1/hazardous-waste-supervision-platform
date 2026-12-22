@@ -1,5 +1,5 @@
 import { esc, event, icon } from '../../../components/operations/ui.js'
-import { points } from '../domain/roadNetwork.js'
+import { points, isCity, mapBox } from '../domain/roadNetwork.js'
 import { modes, sitePoint, tripPercent } from '../domain/routePlan.js'
 import { tiny, tons } from './shared.js'
 
@@ -44,8 +44,8 @@ export function mapPanel(r, trip, c, options) {
     `<button type="button" data-zoom="${factor}" aria-label="${txt}" title="${txt}">${icon(ic, 17)}</button>`
   return `<section class="panel lg-map" aria-label="路线${mode}" data-trip="${esc(r.id)}" data-mode="${esc(mode)}" data-minutes="${trip.mins}">
     ${canChoose ? strategies(options, same) : ''}
-    <div class="lg-mapframe"><div class="lg-canvas"><div class="lg-plane">
-      <svg aria-hidden="true" viewBox="0 82 780 265.2" preserveAspectRatio="none" width="100%" height="100%">
+    <div class="lg-mapframe ${isCity(trip) ? 'dg-base' : ''}"><div class="lg-canvas"><div class="lg-plane" data-via="${trip.nodes.join(',')}">
+      <svg aria-hidden="true" viewBox="${mapBox(trip)}" preserveAspectRatio="none" width="100%" height="100%">
       <polyline points="${way.join(' ')}" fill="none" stroke="var(--at-bg)" stroke-width="9" stroke-linejoin="round"/>
       <polyline class="lg-road" points="${way.join(' ')}" fill="none" stroke="var(--at-blue)" stroke-width="5.5" stroke-linejoin="round"/>
       <polyline points="${way.join(' ')}" fill="none" stroke="var(--at-panel)" stroke-width="2" stroke-dasharray="6 28"/>
@@ -56,12 +56,12 @@ export function mapPanel(r, trip, c, options) {
       ${trip.stops
         .map((stop, i) => {
           const [x, y] = points[sitePoint(stop)]
-          return `<button type="button" class="lg-waypoint" style="left:${x / 7.8}%;top:${(y - 82) / 2.652}%" aria-label="站点 ${i + 1} ${esc(stop.company)}" title="${esc(stop.company)}" ${event(() => c.detail(stop.id))}>${i + 1}</button>`
+          return `<button type="button" class="lg-waypoint" style="left:${isCity(trip) ? x / 10 : x / 7.8}%;top:${isCity(trip) ? y / 7.4 : (y - 82) / 2.652}%" aria-label="站点 ${i + 1} ${esc(stop.company)}" title="${esc(stop.company)}" ${event(() => c.detail(stop.id))}>${i + 1}</button>`
         })
         .join('')}
-      <div class="lg-truck" title="${esc(r.plate || '待派车')}">${icon('Truck', 21)}</div>
+      <div class="lg-truck" ${r.plate ? `tabindex="0" data-vehicle-task="${esc(r.id)}" data-km="${trip.km}" aria-label="${esc(r.plate)}"` : 'title="待派车"'}>${icon('Truck', 21)}</div>
     </div></div><div class="lg-zoom">${control('Plus', '放大地图', 0.5)}${control('Minus', '缩小地图', -0.5)}${control('Crosshair', '复位', 0)}</div>
-    <small>${live ? '模拟定位' : '模拟轨迹'} · ${route}</small></div>
+    <small>${live ? '模拟定位' : '模拟轨迹'} · ${route}${isCity(trip) ? ' · © OpenStreetMap contributors' : ''}</small></div>
     <div class="lg-play"><button class="btn compact" type="button" data-play>${icon(live ? 'Pause' : 'Play', 15)}${mode}</button>
     <input type="range" aria-label="${mode}进度" min="0" max="100" step="0.1" value="${p}"><output aria-live="off">${p}%</output></div>
     <div class="lg-stops">${trip.order.map((s, i) => `${i ? icon('ArrowRight', 17) : ''}${trip.stops[i] ? `<button type="button" ${event(() => c.detail(trip.stops[i].id))}>${i + 1}　${esc(s)}</button>` : `<b>${esc(s)}</b>`}`).join('')}</div>

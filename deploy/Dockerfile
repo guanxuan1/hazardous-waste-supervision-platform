@@ -11,6 +11,7 @@ WORKDIR /build/ims
 COPY ims/package.json ims/package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm,sharing=locked npm ci --no-audit --no-fund
 COPY ims/ ./
+COPY backend/waste-regulation/src/main/resources/demo/dongguan-routes.json /build/backend/waste-regulation/src/main/resources/demo/dongguan-routes.json
 COPY frontend/src/components/ /build/frontend/src/components/
 RUN ln -s /build/ims/node_modules /build/frontend/node_modules
 RUN npm run build && test -s dist/index.html && test -d dist/assets

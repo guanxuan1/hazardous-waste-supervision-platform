@@ -1,8 +1,8 @@
-import { csv, delta, esc, fmt, form, icon, pct } from '../../components/operations/ui.js'
+import { csv, delta, esc, fmt, icon, pct } from '../../components/operations/ui.js'
 import { field, note } from '../shared/record-controls.js'
 
 export function addEvidence(b, c, collection = 'batches') {
-  const f = form(
+  const f = c.form(
     '添加原始凭证',
     [
       field('attachment', '选择文件', 'file', '', {

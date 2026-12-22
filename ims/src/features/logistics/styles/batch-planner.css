@@ -334,6 +334,14 @@
     font-size: 13px;
   }
 }
+.bp-compare span:first-child {
+  flex-wrap: wrap;
+}
+.bp-compare span:first-child small {
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 @media (pointer: coarse) {
   .bp-remove {
     width: 42px;

@@ -1,0 +1,112 @@
+.dg-detail {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.dg-detail-scale {
+  position: absolute;
+  z-index: 4;
+  bottom: 3.8em;
+  left: 1em;
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  color: #d3e8f2;
+  font-size: clamp(11px, 0.72vw, 18px);
+  padding: 5px 9px 7px;
+  background: #091f2de6;
+  border-radius: 5px;
+  pointer-events: none;
+}
+.dg-detail-scale div {
+  text-align: center;
+  white-space: nowrap;
+  line-height: 1.1;
+  padding-bottom: 2px;
+  border-bottom: 2px solid currentColor;
+  position: relative;
+}
+.dg-detail-scale div::after,
+.dg-detail-scale div::before {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  height: 5px;
+  border-left: 2px solid currentColor;
+}
+.dg-detail-scale div::before {
+  left: 0;
+}
+.dg-detail-scale div::after {
+  right: 0;
+}
+.dg-stage .dg-detail-scale {
+  background: #fffe;
+  color: #315469;
+  bottom: 3.4em;
+}
+.dg-detail:not([hidden]) ~ .ds-world .ds-base,
+.dg-detail:not([hidden]) ~ .dg-window .dg-sheet img {
+  display: none;
+}
+.dg-detail:not([hidden]) ~ .ds-world .ds-paths g.highlighted {
+  filter: none;
+}
+.dg-detail:not([hidden]) ~ .ds-world .ds-paths polyline,
+.dg-sheet > svg polyline {
+  vector-effect: non-scaling-stroke;
+}
+.dg-detail:not([hidden]) ~ .ds-world .ds-paths polyline:nth-child(3) {
+  stroke-width: 3.2;
+}
+.dg-detail:not([hidden]) ~ .ds-world .ds-paths polyline.ds-flow {
+  stroke-width: 2;
+}
+.ds-screen .ds-world .ds-truck > span[data-plate],
+.dg-board .dg-car > span[data-plate] {
+  display: block;
+  pointer-events: auto;
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 50%;
+  translate: -50%;
+  font-size: max(0.81em, 11px);
+  color: #e3f5ff;
+  font-weight: 600;
+  white-space: nowrap;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #0a2137f5;
+  border: 1px solid var(--c, #4478ba);
+  line-height: 1.4;
+}
+[data-plate]::before {
+  content: '';
+  position: absolute;
+  inset: -5px 0 0;
+}
+.ds-screen .ds-world .ds-truck:is(:hover, :focus-visible),
+.dg-board .dg-car:is(:hover, :focus-visible) {
+  z-index: 5;
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+@media (max-width: 650px) {
+  .ds-screen .ds-world .ds-truck:not(:hover, :focus-visible) > span[data-plate] {
+    display: none;
+  }
+  .ds-screen .dg-detail-scale {
+    bottom: 2.5em;
+  }
+}
+
+.ds-screen .ds-world .ds-truck > span[data-plate] {
+  top: calc(50% + var(--plate-y));
+  left: calc(50% + var(--plate-x));
+  translate: -50% -50%;
+}
+.ds-screen .ds-world .ds-truck [data-plate]::before {
+  inset: -5px -6px;
+}

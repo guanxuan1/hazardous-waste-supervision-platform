@@ -1,0 +1,616 @@
+import { useState, useLayoutEffect, useRef, useEffect } from 'react'
+import { useStreetCurves } from '../components/useStreetCurves'
+import { DetailMap, MAX_ZOOM, nextZoom } from '../components/DetailMap'
+import { Icon } from '../../../components/icons/Icon'
+import { interpolate, compact, amount, colors, total, routeColor } from './screenData'
+
+const layerNames = {
+  sites: '产废企业',
+  centers: '处置单位',
+  risk: '风险标记',
+  cars: '执行车辆',
+  routes: '执行路线',
+  planned: '预演路线',
+  water: '废水线路',
+  labels: '企业名称',
+}
+const place = ([x, y]) => ({ left: x / 10 + '%', top: y / 7.4 + '%' })
+const limit = (x, low, high) => Math.min(high, Math.max(low, x))
+const emptyView = { zoom: 1, dx: 0, dy: 0 }
+function useView(ref) {
+  const [size, setSize] = useState([0, 0])
+  const [view, setView] = useState(emptyView)
+  const [w, h] = size
+  const base = Math.min(w, (h * 1000) / 740)
+  const width = base * view.zoom,
+    height = width * 0.74
+  const maxX = Math.max(0, (width - w) / 2 + 18),
+    maxY = Math.max(0, (height - h) / 2 + 18)
+  // Retain the geographic center when a sidebar changes the available map width.
+  const dx = limit(view.dx * base, -maxX, maxX),
+    dy = limit(view.dy * base, -maxY, maxY)
+  function set({ zoom, dx, dy }) {
+    setView({ zoom, dx: dx / (base || 1), dy: dy / (base || 1) })
+  }
+  const drag = useRef(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    function measure() {
+      setSize([el.clientWidth, el.clientHeight])
+    }
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    measure()
+    return () => ro.disconnect()
+  }, [ref])
+  const reset = () => set(emptyView)
+  function zoomBy(delta, px = 0, py = 0, point) {
+    const zoom = nextZoom(view.zoom, delta)
+    if (zoom === 1) return reset()
+    if (point) {
+      const ratio = (base * zoom) / 1000
+      return set({ zoom, dx: px - (point[0] - 500) * ratio, dy: py - (point[1] - 370) * ratio })
+    }
+    const k = zoom / view.zoom
+    set({ zoom, dx: px - (px - dx) * k, dy: py - (py - dy) * k })
+  }
+  function center(xy, zoom = Math.max(1.7, view.zoom)) {
+    if (xy) set({ zoom, dx: ((500 - xy[0]) * base * zoom) / 1000, dy: ((370 - xy[1]) * base * zoom) / 1000 })
+  }
+  const events = {
+    onWheel(e) {
+      if (e.ctrlKey || e.metaKey) return
+      const box = ref.current.getBoundingClientRect()
+      const marker = e.target.closest('.ds-truck,.ds-point,.ds-liquid')
+      const xy = marker && [parseFloat(marker.style.left) * 10, parseFloat(marker.style.top) * 7.4]
+      zoomBy(e.deltaY > 0 ? -0.25 : 0.25, e.clientX - box.left - w / 2, e.clientY - box.top - h / 2, xy)
+    },
+    onDoubleClick(e) {
+      if (e.target.closest('button,a,input,label,summary,details')) return
+      const box = ref.current.getBoundingClientRect()
+      zoomBy(0.75, e.clientX - box.left - w / 2, e.clientY - box.top - h / 2)
+    },
+    onPointerDown(e) {
+      if (e.button !== 0 || e.target.closest('button,a,input,label,summary,details')) return
+      drag.current = { x: e.clientX - dx, y: e.clientY - dy }
+      ref.current.setPointerCapture(e.pointerId)
+    },
+    onPointerMove(e) {
+      if (drag.current && view.zoom > 1)
+        set({ zoom: view.zoom, dx: e.clientX - drag.current.x, dy: e.clientY - drag.current.y })
+    },
+    onLostPointerCapture() {
+      drag.current = null
+    },
+    onKeyDown(e) {
+      const shift = { ArrowLeft: [60, 0], ArrowUp: [0, 60], ArrowRight: [-60, 0], ArrowDown: [0, -60] }[e.key]
+      if (shift) {
+        e.preventDefault()
+        set({ zoom: view.zoom, dx: dx + shift[0], dy: dy + shift[1] })
+      }
+      if (e.key === '+' || e.key === '=') zoomBy(0.5)
+      if (e.key === '-') zoomBy(-0.5)
+      if (e.key === '0') reset()
+    },
+  }
+  return {
+    width,
+    height,
+    style: { width, height, left: (w - width) / 2 + dx, top: (h - height) / 2 + dy },
+    events,
+    center,
+    reset,
+    zoomBy,
+    zoom: view.zoom,
+  }
+}
+
+function markerStyle(r, mode, layers, month, risk, loadTab) {
+  const alert = r.alarms.find((a) => risk === '全部' || risk === a.level)
+  const alarms = layers.risk && alert
+  if (r.center) return ['violet', null]
+  if (mode === 'device')
+    return [r.offline.length ? 'red' : 'aqua', r.hardware.length ? r.hardware.length + '台' : null]
+  if (mode === 'risk')
+    return alarms
+      ? [colors[alert.level], r.alarms.filter((a) => risk === '全部' || a.level === risk).length + '单']
+      : ['dim', null]
+  if (mode === 'forecast' && loadTab === '周预测')
+    return [r.week == null ? 'dim' : 'cyan', r.week != null ? amount(r.week) + 't' : null]
+  if (mode === 'forecast')
+    return [r.level >= 85 ? 'red' : r.level >= 70 ? 'gold' : 'aqua', r.level != null ? r.level + '%' : null]
+  if (mode === 'water') {
+    const tickets = r.water.filter((t) => t.collectDay?.startsWith(month))
+    const gap = r.diff.some((t) => t.receiveDay?.startsWith(month))
+    return gap
+      ? ['red', '量差']
+      : tickets.length
+        ? ['cyan', amount(total(tickets, 'collected')) + 't']
+        : ['dim', null]
+  }
+  if (mode === 'dispatch')
+    return r.pending.length ? ['gold', '待派'] : r.trips.length ? ['blue', null] : ['dim', null]
+  return [alarms ? colors[alert.level] : r.offline.length ? 'red' : 'aqua', null]
+}
+
+// Attach offset symbols to their actual route positions. Resolve collisions in display pixels.
+function callouts(vehicles, transfer, active, replay, view) {
+  const projected = (xy) => xy.map((v) => (v * view.width) / 1000)
+  const taken = active.map((r) => projected(r.xy))
+  const gap = Math.min(42, Math.max(23, view.width / 32 / view.zoom))
+  const offsets = [
+    [0, 0],
+    [1, -1],
+    [-1, 1],
+    [1, 1],
+    [-1, -1],
+    [0, -1.45],
+    [0, 1.45],
+    [1.45, 0],
+    [-1.45, 0],
+    [2, -1],
+    [-2, 1],
+    [2, 1],
+    [-2, -1],
+  ]
+  const result = new Map()
+  for (const t of [...vehicles, ...transfer]) {
+    const pos = interpolate(
+      t.path,
+      t.kind === 'water' ? 0.56 : replay?.plate === t.plate ? replay.percent / 100 : t.percent / 100,
+    )
+    const [x, y] = projected(pos)
+    const [a, b] = offsets.find(([u, v]) =>
+      taken.every(([px, py]) => Math.hypot(px - x - u * gap, py - y - v * gap) > gap * 0.91),
+    ) || [0, 0]
+    const dx = a * gap,
+      dy = b * gap
+    taken.push([x + dx, y + dy])
+    result.set(t, {
+      ...place(pos),
+      marginLeft: dx,
+      marginTop: dy,
+      '--len': Math.hypot(dx, dy) + 'px',
+      '--rot': Math.atan2(-dy, -dx) + 'rad',
+    })
+  }
+  // Plate labels also need room around the pin. Reserve their boxes before drawing the next plate.
+  const plates = []
+  const half = Math.max(30, gap * 1.22)
+  const lift = Math.max(24, gap)
+  for (const [i, t] of vehicles.entries()) {
+    const [x, y] = taken[active.length + i]
+    const candidates = [
+      ['bottom', 0, lift],
+      ['top', 0, -lift],
+      ['right', half + lift * 0.65, 0],
+      ['left', -half - lift * 0.65, 0],
+    ]
+    let best = 'bottom',
+      cost = Infinity
+    for (const [side, dx, dy] of candidates) {
+      const a = x + dx,
+        b = y + dy
+      const collisions =
+        taken.filter(
+          ([u, v], j) =>
+            j !== active.length + i && Math.abs(u - a) < half + lift * 0.62 && Math.abs(v - b) < lift,
+        ).length + plates.filter(([u, v]) => Math.abs(u - a) < half * 2 && Math.abs(v - b) < lift).length
+      if (collisions < cost) {
+        best = side
+        cost = collisions
+      }
+    }
+    const [, dx, dy] = candidates.find(([side]) => side === best)
+    plates.push([x + dx, y + dy])
+    result.get(t)['--plate-x'] = dx + 'px'
+    result.get(t)['--plate-y'] = dy + 'px'
+  }
+  return result
+}
+function Tracks({ items, selection }) {
+  return (
+    <svg
+      className="ds-paths"
+      viewBox="0 0 1000 740"
+      fill="none"
+      strokeLinejoin="round"
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
+      {items.map((t, i) => {
+        const color =
+          t.kind === 'water' ? 'cyan' : t.kind === 'draft' ? 'gold' : t.status === '在途' ? 'blue' : 'violet'
+        const path = t.path.join(' ')
+        const bright =
+          selection &&
+          (selection.id === t.id ||
+            selection.plate === t.plate ||
+            selection.name === t.company ||
+            selection.name === t.destination)
+        return (
+          <g
+            className={color + (bright ? ' highlighted' : '')}
+            key={t.id + i}
+            style={t.kind === 'draft' ? { color: t.color, opacity: t.dim ? 0.19 : 1 } : undefined}
+          >
+            <polyline points={path} stroke="#06151e" strokeWidth="8" />
+            <polyline points={path} stroke="currentColor" opacity=".25" strokeWidth="10" />
+            <polyline
+              points={path}
+              stroke="currentColor"
+              strokeWidth="4.5"
+              strokeDasharray={t.kind === 'draft' ? '10 7' : undefined}
+            />
+            <polyline
+              points={path}
+              className="ds-flow"
+              stroke="white"
+              strokeWidth="2.5"
+              strokeDasharray="2 32"
+            />
+          </g>
+        )
+      })}
+    </svg>
+  )
+}
+
+export function CityMap({
+  preview,
+  model,
+  mode,
+  historyTrip,
+  loadTab,
+  setLoadTab,
+  rows,
+  layers,
+  setLayers,
+  company,
+  selection,
+  replay,
+  waterLines,
+  focus,
+  openTrip,
+  draft,
+  selected: selectedJobs,
+  highlight,
+  month,
+  risk,
+  query,
+  zone,
+  resetCount,
+  route,
+  close,
+  plan,
+  planError,
+  metric,
+  choose,
+}) {
+  const ref = useRef(null)
+  const view = useView(ref)
+  const trace = useStreetCurves()
+  const [hover, tip] = useState(null)
+  const [options, toggle] = useState(false)
+  const active = rows.filter((r) => r.xy && (r.center ? layers.centers : layers.sites))
+  const match = (t) =>
+    !query.trim() ||
+    rows.some(
+      (r) => r.name === t.company || r.name === t.destination || t.records?.some((b) => b.company === r.name),
+    )
+  const rawTrips = historyTrip
+    ? [historyTrip]
+    : layers.cars && ['overview', 'dispatch'].includes(mode)
+      ? model.trucks.filter((t) => t.path.length && match(t))
+      : []
+  const streetRoute = (t) => ({ ...t, path: trace(t.path) })
+  const vehicles = rawTrips.map(streetRoute)
+  const transfer = !historyTrip && layers.water ? waterLines.filter(match).map(streetRoute) : []
+  const proposals = layers.planned
+    ? (route ? [route] : draft)
+        .map((t, i) => ({ ...t, color: routeColor(i), dim: !route && !!highlight && highlight !== t.plate }))
+        .filter(match)
+        .map(streetRoute)
+    : []
+  const lines = [...(layers.routes ? vehicles : []), ...transfer, ...proposals]
+  const offsets = callouts(vehicles, transfer, active, replay, view)
+  const blockers = [...active.map((r) => r.xy)]
+  for (const offset of offsets.values()) {
+    const scale = 1000 / (view.width || 1000)
+    blockers.push([
+      parseFloat(offset.left) * 10 + offset.marginLeft * scale,
+      parseFloat(offset.top) * 7.4 + offset.marginTop * scale,
+    ])
+  }
+  const hovered = model.byName.get(hover)
+  const picked = selection?.name
+  useEffect(() => {
+    view.reset()
+    tip(null)
+    toggle(false)
+  }, [zone, resetCount])
+  useEffect(() => {
+    if (query.trim()) view.reset()
+  }, [query])
+  useEffect(() => {
+    const selected = vehicles.find((t) => t.plate === selection?.plate)
+    const coord = selected
+      ? interpolate(selected.path, (replay?.percent ?? selected.percent) / 100)
+      : company?.xy
+    if (coord && view.zoom > 1) view.center(coord, view.zoom)
+    tip(null)
+  }, [picked, selection?.plate])
+  const title =
+    mode === 'forecast'
+      ? loadTab
+      : mode === 'device'
+        ? '设备数量'
+        : mode === 'water'
+          ? month + ' 收运量'
+          : mode === 'dispatch'
+            ? '收运点位'
+            : mode === 'risk'
+              ? '风险点位'
+              : '业务点位'
+  return (
+    <div
+      className="ds-map"
+      ref={ref}
+      {...view.events}
+      tabIndex={0}
+      aria-label="东莞调度地图，滚轮缩放，方向键平移，0 复位"
+    >
+      <DetailMap dark view={view} points={blockers} />
+      <div className="ds-world" style={view.style}>
+        <img className="ds-base" alt="东莞市道路和镇街" draggable={false} src="/assets/dongguan-screen.svg" />
+        <Tracks items={lines} selection={selection} />
+        {active.map((r) => {
+          const [color, tag] = markerStyle(r, mode, layers, month, risk, loadTab)
+          const selected = picked === r.name
+          const label = selected || layers.labels || view.zoom >= 2.5 ? compact(r.name) : tag
+          return (
+            <button
+              key={r.id}
+              className={
+                'ds-point ' + color + (r.center ? ' is-center' : '') + (selected ? ' is-selected' : '')
+              }
+              style={place(r.xy)}
+              aria-label={r.name}
+              aria-pressed={selected}
+              onClick={() =>
+                focus(
+                  r.name,
+                  mode === 'water'
+                    ? '废水'
+                    : mode === 'device'
+                      ? '设备'
+                      : mode === 'dispatch'
+                        ? '批次'
+                        : mode === 'risk'
+                          ? '预警'
+                          : '概况',
+                )
+              }
+              onDoubleClick={() => view.center(r.xy, nextZoom(view.zoom, 0.8))}
+              onMouseEnter={() => tip(r.name)}
+              onMouseLeave={() => tip(null)}
+              onFocus={() => tip(r.name)}
+              onBlur={() => tip(null)}
+            >
+              {r.center ? <Icon name="Building2" size={15} /> : <i />}
+              {label && (
+                <span>
+                  {label}
+                  {selected && (
+                    <small>
+                      {mode === 'water'
+                        ? r.water.length + ' 份联单'
+                        : r.center
+                          ? r.batch.length + ' 批接收关联'
+                          : (r.level != null ? '液位 ' + r.level + '% · ' : '') + r.alarms.length + ' 单预警'}
+                    </small>
+                  )}
+                </span>
+              )}
+              {!label && r.center && <span>{r.zone.slice(0, 2)}中心</span>}
+            </button>
+          )
+        })}
+        {vehicles.map((t) => (
+          <button
+            className={'ds-truck ' + (t.status === '在途' ? 'blue' : 'violet')}
+            key={t.plate}
+            {...preview(t)}
+            style={offsets.get(t)}
+            aria-label={t.plate + ' ' + t.status}
+            onClick={() =>
+              t.kind === 'history'
+                ? view.center(interpolate(t.path, (replay?.percent || 0) / 100))
+                : openTrip(t)
+            }
+          >
+            <Icon name="Truck" size={16} />
+            <span data-plate>{t.plate}</span>
+          </button>
+        ))}
+        {transfer.map((t) => (
+          <button
+            key={t.id}
+            className="ds-liquid cyan"
+            style={offsets.get(t)}
+            aria-label={'收水联单 ' + t.id}
+            {...preview(t)}
+            onClick={() => focus(t.company, '废水', t.id)}
+          >
+            <Icon name="Droplets" size={16} />
+          </button>
+        ))}
+      </div>
+      <div className="ds-layer">
+        <button className="ds-btn" aria-expanded={options} onClick={() => toggle(!options)}>
+          <Icon name="Layers" size={15} />
+          图层
+          <Icon name="ChevronDown" size={13} />
+        </button>
+        {options && (
+          <div className="ds-options">
+            {Object.entries(layerNames).map(([key, name]) => (
+              <label key={key}>
+                <input
+                  type="checkbox"
+                  checked={layers[key]}
+                  onChange={() => setLayers({ ...layers, [key]: !layers[key] })}
+                />
+                {name}
+              </label>
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="ds-compass">
+        <span>N</span>
+        <i />
+      </div>
+      <div className="ds-zoom">
+        <button aria-label="放大地图" disabled={view.zoom >= MAX_ZOOM} onClick={() => view.zoomBy(0.5)}>
+          <Icon name="Plus" />
+        </button>
+        <button aria-label="缩小地图" disabled={view.zoom <= 1} onClick={() => view.zoomBy(-0.5)}>
+          <Icon name="Minus" />
+        </button>
+        <button aria-label="地图复位" onClick={view.reset}>
+          <Icon name="Crosshair" />
+        </button>
+      </div>
+      {historyTrip && (
+        <div className="ds-strategy">
+          <span>
+            历史模拟 · {historyTrip.id}　{replay?.percent || 0}%
+          </span>
+          <button onClick={close}>结束回放</button>
+        </div>
+      )}
+      {hovered && (
+        <div className="ds-tip">
+          <b>
+            {compact(hovered.name)}　{hovered.town}
+          </b>
+          <span>
+            {hovered.center ? '处置单位' : '液位 ' + (hovered.level ?? '—') + '%'}　{hovered.batch.length}{' '}
+            批　{hovered.alarms.length} 单预警
+          </span>
+        </div>
+      )}
+      {!active.length && <div className="ds-zero">当前图层或筛选下没有点位</div>}
+      {mode === 'forecast' && (
+        <div className="ds-strategy">
+          {['液位', '周预测'].map((tab) => (
+            <button key={tab} aria-pressed={loadTab === tab} onClick={() => setLoadTab(tab)}>
+              {tab}
+            </button>
+          ))}
+        </div>
+      )}
+      {route ? (
+        <div className="ds-strategy">
+          <span>
+            {route.id} · {selection.metric === 'km' ? '里程优先' : '时间优先'} · {route.km.toFixed(1)} km ·{' '}
+            {route.mins} 分钟
+          </span>
+        </div>
+      ) : (
+        mode === 'dispatch' && (
+          <div className="ds-strategy">
+            <button aria-pressed={metric === 0} onClick={() => choose(0)}>
+              里程优先
+            </button>
+            <button aria-pressed={metric === 1} onClick={() => choose(1)}>
+              时间优先
+            </button>
+            <span>
+              {!selectedJobs.length
+                ? '请勾选待派任务'
+                : planError ||
+                  (!plan
+                    ? '计算中…'
+                    : plan.feasible
+                      ? plan.km.toFixed(1) + ' km · 共 ' + plan.mins + ' 分钟'
+                      : '当前组合不可行')}
+            </span>
+          </div>
+        )
+      )}
+      <div className="ds-map-foot">
+        <div className="ds-legend">
+          <span>
+            <i className="aqua" />
+            {mode === 'overview' ? '单位' : title} · {active.length} 家
+          </span>
+          <span>
+            <i className="violet" />
+            处置
+          </span>
+          {mode === 'overview' && !historyTrip && (
+            <>
+              <span>
+                <i className="blue" />
+                在途
+              </span>
+              <span>
+                <i className="cyan" />
+                废水
+              </span>
+            </>
+          )}
+          {mode === 'risk' || mode === 'overview' ? (
+            <>
+              <span>
+                <i className="red" />
+                高风险
+              </span>
+              <span>
+                <i className="gold" />
+                中风险
+              </span>
+              <span>
+                <i className="blue" />
+                低风险
+              </span>
+            </>
+          ) : null}
+          {mode === 'forecast' && loadTab === '液位' && (
+            <>
+              <span>
+                <i className="gold" />≥ 70%
+              </span>
+              <span>
+                <i className="red" />≥ 85%
+              </span>
+            </>
+          )}
+          {mode === 'dispatch' && (
+            <span>
+              <i className="gold" />
+              待派预演
+            </span>
+          )}
+          {mode === 'device' && (
+            <span>
+              <i className="red" />
+              有离线设备
+            </span>
+          )}
+          {mode === 'water' && (
+            <span>
+              <i className="red" />
+              联单量差
+            </span>
+          )}
+        </div>
+        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+          © OpenStreetMap contributors · ODbL
+        </a>
+      </div>
+    </div>
+  )
+}

@@ -2,9 +2,23 @@
 
 本仓库包含公众门户、七模块监管工作台与 Spring Boot 服务。当前是可在本机运行的业务演示环境，使用虚构企业和样本，不接收真实凭证或个人信息。
 
+## 东莞调度大屏
+
+双击 `启动东莞调度大屏.cmd` 或在工作台点击“调度大屏”，进入[全屏调度地图](http://127.0.0.1:18850/ims/#cockpit/screen)。点击右上角“全屏”可隐藏浏览器工具栏。大屏与原工作台共用权限和测试数据库，操作参考[地图使用说明](docs/东莞场景测试指南.md#调度大屏)。
+
+## 东莞市离线测试版
+
+双击 `启动东莞测试.cmd` 进入[东莞市企业地图](http://127.0.0.1:18850/ims/#cockpit)。[测试指南](docs/东莞场景测试指南.md)包含登录方法、数量基准、月报核对和独立重测步骤。默认库 `data/dongguan.sqlite3` 与原演示库分开。底图为 OpenStreetMap 地理数据，50 家单位及业务记录均为虚构。
+
+## 实验室危废算法试点
+
+[模型说明、样例与回测](docs/lab-models.md) · [算法接口](docs/backend/lab-api.md) · [隔离验证](scripts/verify-lab.mjs)
+
+从已构建的本地副本运行 `Start-preview.cmd -Port 18793 -Database .\data\lab-demo.sqlite3 -Landing forecast`。进入需求预测后可查看点位测算明细或测算全部待派预约。
+
 ## 团队开发
 
-从[模块分工和 64 个页面入口](CONTRIBUTING.md)定位代码。每个模块独立维护菜单、页面和索引。已有页面的改动通常只需进入对应的 `pages/` 目录。参阅[三份方案功能核对与演示路径](prd/建设方案功能对照.md)。
+从[模块分工和 65 个页面入口](CONTRIBUTING.md)定位代码。每个模块独立维护菜单、页面和索引。已有页面的改动通常只需进入对应的 `pages/` 目录。参阅[三份方案功能核对与演示路径](prd/建设方案功能对照.md)。
 
 [工作台与公告](ims/src/features/workspace/README.md) · [基础档案](ims/src/features/registry/README.md) · [源头溯源](ims/src/features/traceability/README.md) · [收运调度](ims/src/features/logistics/README.md) · [处置监管](ims/src/features/disposal/README.md) · [智能校验与监管](ims/src/features/supervision/README.md) · [运营分析](ims/src/features/analysis/README.md) · [平台管理](ims/src/features/platform/README.md)
 

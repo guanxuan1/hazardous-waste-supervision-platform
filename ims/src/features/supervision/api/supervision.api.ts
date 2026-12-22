@@ -36,6 +36,7 @@ interface UserRow extends Row {
   role: string
 }
 export interface Company extends Row {
+  scenario?: string
   type: string
 }
 export interface Site extends Row {
@@ -76,6 +77,11 @@ export interface Snapshot {
   version: number
   today: string
   data: Dataset
+  forecast: {
+    version: number
+    rows: Array<{ company: string; site: string; recommendation: string; basis: string }>
+    backtest: Record<string, unknown>
+  }
 }
 export interface Command {
   version: number
@@ -122,6 +128,16 @@ export function isSnapshot(input: unknown): input is Snapshot {
     !record(input) ||
     (input.current !== null && !isAccountUser(input.current)) ||
     !Number.isSafeInteger(input.version) ||
+    !record(input.forecast) ||
+    input.forecast.version !== input.version ||
+    !Array.isArray(input.forecast.rows) ||
+    !input.forecast.rows.every(
+      (r) =>
+        record(r) &&
+        ['company', 'site', 'siteId', 'recommendation', 'basis'].every((k) => typeof r[k] === 'string') &&
+        ['history', 'samples', 'peers', 'pending'].every((k) => Array.isArray(r[k])),
+    ) ||
+    !record(input.forecast.backtest) ||
     typeof input.today !== 'string' ||
     !/^\d{4}-\d{2}-\d{2}$/.test(input.today)
   )

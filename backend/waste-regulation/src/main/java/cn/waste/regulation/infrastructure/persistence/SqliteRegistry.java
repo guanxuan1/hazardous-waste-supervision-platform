@@ -129,7 +129,8 @@ public final class SqliteRegistry implements RegistryRepository, AccountReposito
     }
 
     private Map<String,List<Map<String,Object>>> demo() {
-        try (var in = Objects.requireNonNull(getClass().getResourceAsStream("/demo/state.json"))) {
+        try (var in = Objects.requireNonNull(getClass().getResourceAsStream(
+                "dongguan".equals(System.getenv("WASTE_SCENARIO")) ? "/demo/dongguan.json" : "/demo/state.json"))) {
             return json.readValue(in, SNAPSHOT);
         } catch (IOException e) {
             throw new IllegalStateException("无法读取演示样本", e);

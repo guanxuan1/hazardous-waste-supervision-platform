@@ -43,7 +43,7 @@ export function reviewActions(r, c) {
           })
         : reviewer(c, '复核人')
     const fields = [actor, note(reviewNotes[action])]
-    form(title, fields, (v) => c.act(action, 'alerts', r.id, v), title)
+    c.form(title, fields, (v) => c.act(action, 'alerts', r.id, v), title)
   }
 
   if (r.status === '已办结') return ''

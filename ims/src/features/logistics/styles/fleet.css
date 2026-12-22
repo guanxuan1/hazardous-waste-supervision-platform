@@ -136,3 +136,97 @@ body.ims dialog .lg-meter i {
 body.ims .toasts div {
   background: #141724;
 }
+
+.fleet-shell .dg-base {
+  --street-map: url('/assets/dongguan.svg');
+  aspect-ratio: 1000 / 740;
+  align-self: center;
+  width: 100%;
+  flex: none;
+}
+.dg-base.lg-mapframe {
+  min-height: 0;
+}
+.dg-base .lg-road,
+.dg-base .campus-road {
+  stroke: #2452aa;
+}
+.dg-base .campus-preview {
+  stroke: #c45920;
+}
+.dg-base.campus-canvas {
+  min-width: 930px;
+}
+.dg-base .campus-site {
+  min-width: 25px;
+  padding: 3px;
+  border-radius: 50%;
+}
+.dg-base .campus-site small {
+  font-size: 10px;
+  padding: 0 3px;
+}
+.dg-base .campus-site b {
+  font-size: 10px;
+  min-width: 15px;
+  top: -6px;
+}
+.dg-source {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  background: #fff;
+  color: #334556;
+  font-size: 10px;
+  padding: 2px 4px;
+}
+.fleet-shell .dg-base .campus-destination {
+  background: #6247ba;
+  color: white;
+  min-width: 24px;
+  padding: 4px;
+  border-radius: 5px;
+}
+.fleet-shell .dg-base .campus-road {
+  stroke: #2654a4;
+}
+.fleet-shell .dg-base .campus-preview {
+  stroke: #c05918;
+}
+
+.fleet-shell .lg-truck[data-vehicle-task] {
+  pointer-events: auto;
+  cursor: help;
+}
+.fleet-shell .lg-truck[data-vehicle-task]:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 3px;
+}
+.dg-base.lg-mapframe .lg-plane {
+  aspect-ratio: 1000/740;
+}
+.dg-base.lg-mapframe:has(.dg-detail:not([hidden])) .lg-plane {
+  background: none;
+}
+.dg-base.lg-mapframe .lg-canvas {
+  z-index: 1;
+}
+.dg-base.lg-mapframe .lg-zoom,
+.dg-base.lg-mapframe > small {
+  z-index: 2;
+}
+.dg-base.lg-mapframe .lg-plane polyline:not(.lg-trail) {
+  vector-effect: non-scaling-stroke;
+}
+.dg-base.lg-mapframe .lg-plane .lg-trail {
+  stroke-width: calc(5.5px / var(--lg-zoom, 1));
+}
+.dg-base.lg-mapframe .dg-detail-scale {
+  background: #fffe;
+  color: #315469;
+}
+.dg-base.lg-mapframe:has(.dg-detail:not([hidden])) .lg-plane :is(circle, rect) {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(calc(1 / var(--lg-zoom, 1)));
+}

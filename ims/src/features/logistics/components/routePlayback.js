@@ -1,3 +1,6 @@
+import { loadStreetCurves } from '../../analysis/components/useStreetCurves'
+import { points } from '../domain/roadNetwork.js'
+import { nextZoom } from '../../analysis/components/DetailMap'
 import { icon } from '../../../components/operations/ui.js'
 
 // A simulated clock per in-transit batch keeps the marker moving across view changes.
@@ -14,7 +17,7 @@ export function setupMap(root) {
   const slider = root.querySelector('input[type=range]')
   const button = root.querySelector('[data-play]')
   const output = root.querySelector('output')
-  const distance = line.getTotalLength()
+  let distance = line.getTotalLength()
   const live = mode === '实时'
   const seed = +slider.value
   let frame = 0
@@ -31,8 +34,9 @@ export function setupMap(root) {
   const show = (n) => {
     position = Math.max(0, Math.min(live ? latest : 100, n))
     const p = line.getPointAtLength((distance * position) / 100)
-    truck.style.left = (p.x / 780) * 100 + '%'
-    truck.style.top = ((p.y - 82) / 265.2) * 100 + '%'
+    const box = line.ownerSVGElement.viewBox.baseVal
+    truck.style.left = (p.x / box.width) * 100 + '%'
+    truck.style.top = ((p.y - box.y) / box.height) * 100 + '%'
     trail.setAttribute('stroke-dasharray', position + ' 100')
     slider.value = position
     output.textContent = (live ? Math.floor(position) : Math.round(position)) + '%'
@@ -113,16 +117,30 @@ export function setupMap(root) {
     centerTruck()
   }
 
+  const city = !!plane.closest('.dg-base')
+  if (city && plane.dataset.via) {
+    loadStreetCurves()
+      .then((trace) => {
+        if (!root.isConnected) return
+        const path = trace(plane.dataset.via.split(',').map((id) => points[Number(id)])).join(' ')
+        for (const polyline of plane.querySelectorAll('polyline')) polyline.setAttribute('points', path)
+        distance = line.getTotalLength()
+        show(position)
+      })
+      .catch(() => {
+        /* Keep the original polyline when a preview omits optional curves. */
+      })
+  }
   const viewport = new ResizeObserver(centerTruck)
   viewport.observe(canvas)
   let zoom = 1
   for (const control of root.querySelectorAll('[data-zoom]')) {
     control.onclick = () => {
       const factor = +control.dataset.zoom
-      zoom = factor ? Math.max(1, Math.min(2.5, zoom + factor)) : 1
+      zoom = factor ? (city ? nextZoom(zoom, factor) : Math.max(1, Math.min(2.5, zoom + factor))) : 1
       plane.style.setProperty('--lg-zoom', String(zoom))
       plane.style.width = zoom * 100 + '%'
-      plane.style.height = zoom * 100 + '%'
+      plane.style.height = city && zoom > 1 ? 'auto' : zoom * 100 + '%'
       centerTruck()
     }
   }

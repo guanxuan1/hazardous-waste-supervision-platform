@@ -20,7 +20,7 @@ export function operations(state: Snapshot, actor: Account, route: RouteInfo, re
     can: (...roles: string[]) => role === '演示管理员' || roles.includes(role),
     act: async (action: string, key: Collection, id: string, fields: Record<string, unknown> = {}) => {
       const saved = await useWorkspace.getState().submit({ action, key, id, fields }, state.version)
-      ui.toast('已保存，相关记录已同步')
+      context.toast('已保存，相关记录已同步')
       return saved
     },
     alert: (row: Alert): void => alertDetail(row, context),

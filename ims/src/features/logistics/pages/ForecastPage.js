@@ -5,30 +5,37 @@ import { demandChart } from '../components/DemandChart.js'
 import { info, jump, links, tons, workArea } from '../components/shared.js'
 import '../styles/demand.css'
 
-const frequency = (r) => (r.frequency ? r.frequency + ' 车次 / 周' : '待核对')
+const frequency = (r) =>
+  r.frequency ? r.recommendation : r.recommendation === '待核对' ? '待核对' : r.recommendation + '（档案）'
 
-function showForecast(r, c) {
+export function showForecast(r, c) {
   c.modal(
     '测算明细 · ' + r.site,
     kv([
       ['产废企业', r.company],
-      ['参考企业', r.peer?.t.company || r.company],
-      ['参照点位', r.peer?.t.name || r.site],
+      ['测算依据', r.reference],
+      ['相似点位与相似度', r.peers.map((p) => p.name + ' · ' + fmt(p.score * 100) + '%').join('、') || '—'],
+      ['本站签收天数', r.days + ' 天'],
+      ['液位', r.level + '%' + (r.urgent ? ' · 已达预警线' : '')],
       ['签收样本', r.history.length + ' 批'],
-      ['近 28 天签收量', tons(sum(r.history, 'received'))],
-      ['周均量', tons(r.week)],
+      ['本站近 28 天签收量', tons(sum(r.own, 'received'))],
+      ['历史周均基线', tons(r.baseline)],
+      ['下周预测', tons(r.week)],
+      ['单次参考量', tons(r.typicalT)],
+      ['可用最大核载', r.capacityT ? tons(r.capacityT) : '未匹配'],
       ['待安排收运量', tons(r.qty)],
       ['建议频次', frequency(r)],
     ]) +
       info(
-        '按最近 28 天内申报且已签收的批次净重合计除以 4，得到周均需求。样本少于 2 批时在同废物代码点位中优先参考实验类型相同、暂存容量接近的点位。按周均量与待安排量较大值除以可用车型最大载重，向上取整。',
+        '近 28 天至少有 3 个签收日且近 14 天有签收时，按收运间隔估算产废速度，近期样本权重更高。否则参考最多 3 个同代码点位，综合容量、实验类型和园区。取预测量与待安排量的较大值，按参考单次量与可用核载的较小值估算车次。',
       ) +
-      `<div class="lg-samples">${r.history.map((b) => `<div class="bar">${jump(esc(b.id), 'trace', b.id)}${esc(b.date)}<b>${tons(b.received)}</b></div>`).join('')}</div>`,
+      `<div class="lg-samples">${r.history.map((b) => `<div class="bar">${c.inline ? btn(esc(b.id), () => c.detail(b.id)) : jump(esc(b.id), 'trace', b.id)}${esc(b.date)}<b>${tons(b.received)}</b></div>`).join('')}</div>`,
   )
 }
 
 export default function ForecastPage(context) {
-  const rows = forecastBySite(context.data, context.today)
+  const rows = forecastBySite(context)
+  const test = context.forecast.backtest
   function actions(r, chart = false) {
     const next = r.pending[0]
     return links(
@@ -48,7 +55,7 @@ export default function ForecastPage(context) {
     ['废物代码', 'code'],
     ['待安排', (r) => tons(r.qty)],
     ['下周预测', (r) => tons(r.week)],
-    ['建议频次', frequency],
+    ['建议频次', (r) => esc(frequency(r))],
     ['计算依据', (r) => tag(r.basis)],
     ['操作', (r) => actions(r)],
   ]
@@ -73,13 +80,24 @@ export default function ForecastPage(context) {
         { filter: { basis: '样本不足' } },
       ],
     ),
-    info('基于近 28 天签收量估算下周需求。样本不足的点位不计入预测合计。生成收运任务前，企业仍需确认预约。'),
+    info(
+      '签收量用于估计产废需求，样本不足的点位不计入合计。' +
+        (test.count
+          ? '上周回测覆盖 ' +
+            test.count +
+            ' 个点位，平均绝对误差 ' +
+            tons(test.maeT) +
+            '，周均基线误差 ' +
+            tons(test.baselineMaeT) +
+            '。'
+          : '暂无可回测点位。'),
+    ),
     list(
       context,
       '分点位需求预测',
       rows,
       columns,
-      jump('收运周计划', 'weekly') + jump('收运预约', 'booking'),
+      jump('收运周计划', 'weekly') + jump('收运预约', 'booking') + jump('待派试算', 'dispatch', 'optimize'),
       [
         ['zone', '全部园区'],
         ['basis', '全部依据'],

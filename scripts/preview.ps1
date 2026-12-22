@@ -1,12 +1,18 @@
 param(
     [ValidateRange(1, 65535)] [int]$Port = 8791,
     [string]$Database = '',
+    [ValidateSet('portal','forecast','dongguan','screen')] [string]$Landing = 'portal',
     [switch]$NoBrowser
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $root
+$landingPath = if ($Landing -eq 'screen') { 'ims/#cockpit/screen' } else { 'ims/#cockpit' }
+if ($Landing -in 'dongguan','screen') {
+    $env:WASTE_SCENARIO = 'dongguan'
+    if (!$Database) { $Database = Join-Path $root 'data\dongguan.sqlite3' }
+}
 if (!$Database) { $Database = Join-Path $root 'data\supervision.sqlite3' }
 $db = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Database)
 $jar = Join-Path $root 'backend\waste-bootstrap\target\waste-bootstrap.jar'
@@ -30,8 +36,13 @@ function Test-WastePreview {
 }
 function Show-WastePortal {
     Write-Host "Portal $base"
-    Write-Host ("Workspace " + $base + "ims/")
-    if (!$NoBrowser) { Start-Process -FilePath $base }
+    if ($Landing -in 'dongguan','screen') {
+        Write-Host ("Workspace " + $base + $landingPath)
+        $folder = if ($env:WASTE_INITIAL_DIR) { $env:WASTE_INITIAL_DIR } else { Join-Path $env:LOCALAPPDATA 'WasteSupervision' }
+        Write-Host ("Local role passwords: " + (Join-Path $folder ("platform-" + $instance.Substring(0,12) + ".txt")))
+    } else { Write-Host ("Workspace " + $base + "ims/") }
+    $url = if ($Landing -in 'dongguan','screen') { $base + $landingPath } elseif ($Landing -eq 'forecast') { $base + 'ims/#forecast' } else { $base }
+    if (!$NoBrowser) { Start-Process -FilePath $url }
 }
 
 if (Test-WastePreview) { Show-WastePortal; exit 0 }

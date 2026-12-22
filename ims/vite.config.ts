@@ -32,6 +32,12 @@ export default defineConfig({
     fs: {
       allow: [
         fileURLToPath(new URL('.', import.meta.url)),
+        fileURLToPath(
+          new URL(
+            '../backend/waste-regulation/src/main/resources/demo/dongguan-routes.json',
+            import.meta.url,
+          ),
+        ),
         fileURLToPath(new URL('../frontend/src/components', import.meta.url)),
       ],
     },

@@ -146,10 +146,15 @@ public final class AccessPolicy {
             if (row.containsKey("files")) row.put("files", List.of());
         }
         if (scoped || actor == null) {
+            // Proposals can include tasks and samples from other companies.
+            row.keySet().removeAll(Set.of("dispatchDecision", "plannedRoute", "weeklyPlans"));
+            if ("weekly".equals(row.get("kind"))) {
+                row.keySet().removeAll(Set.of("result", "sampleIds", "basis"));
+            }
             for (String key : List.of("operator", "collectBy", "receiveBy")) {
                 if (row.containsKey(key)) row.put(key, "—");
             }
-            for (String key : List.of("events", "files")) {
+            for (String key : List.of("events", "files", "observations")) {
                 if (!(row.get(key) instanceof List<?> entries) || entries.isEmpty()) continue;
                 row.put(key, history(row, key).stream().map(entry -> {
                     var copy = new LinkedHashMap<>(entry);

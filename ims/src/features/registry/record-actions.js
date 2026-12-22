@@ -44,6 +44,12 @@ export function showRecord(record, row, context) {
   const details = kv([
     ['编号', row.id],
     ['所属区域', row.zone],
+    ...(row.scenario === 'dongguan'
+      ? [
+          ['镇街', row.town],
+          ['模拟经纬度', [row.longitude, row.latitude].join(', ')],
+        ]
+      : []),
     ...record.fields.map(({ key, label }) => [label, row[key]]),
   ])
   const changes = history.length

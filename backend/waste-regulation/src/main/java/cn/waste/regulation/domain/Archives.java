@@ -89,6 +89,8 @@ final class Archives {
                 if (other == row) continue;
                 if (c.id.equals(other.get("source"))) return true;
                 boolean match = switch (c.key) {
+                    case "reagents" -> "batches".equals(kind) && TraceInput.observations(other).stream()
+                            .anyMatch(o -> c.id.equals(o.get("reagentId")));
                     case "companies" -> name.equals(other.get("company")) || name.equals(other.get("destination"));
                     case "people" -> name.equals(other.get("owner")) || name.equals(other.get("driver"));
                     case "sites" -> name.equals(other.get("site")) && row.get("company").equals(other.get("company"));
@@ -149,6 +151,14 @@ final class Archives {
             case "reagents" -> {
                 v.put("usage", quantity(v.get("usage"), "消耗量", 0, 100000000));
                 v.put("factor", quantity(v.get("factor"), "产废系数", 0, 100000000));
+                if (!old.isEmpty() && referenced(c, old)) {
+                    var allocated = c.rows("batches").stream().flatMap(b -> TraceInput.observations(b).stream())
+                            .filter(o -> c.id.equals(o.get("reagentId"))).map(o -> decimal(o.get("usageKg")))
+                            .reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add);
+                    require(decimal(v.get("usage")).compareTo(allocated) >= 0
+                            && List.of("company","site","date").stream().allMatch(k -> Objects.equals(v.get(k),old.get(k))),
+                            "不能修改已分摊台账的归属、日期或将消耗量调至已分摊量以下", 409);
+                }
                 require(c.rows("sites").stream().anyMatch(s -> s.get("name").equals(v.get("site")) &&
                         s.get("company").equals(v.get("company"))), "请核对试剂所属企业和产废点");
             }

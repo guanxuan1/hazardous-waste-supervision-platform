@@ -1,0 +1,21 @@
+.trace-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  gap: 8px;
+}
+.trace-grid > div {
+  padding: 12px;
+  border-radius: 6px;
+  background: rgb(255 181 99 / 12%);
+  color: #ffc380;
+  overflow-wrap: anywhere;
+}
+.trace-grid > div.complete {
+  background: rgb(102 235 202 / 10%);
+  color: #8be7ce;
+}
+.trace-grid small {
+  display: block;
+  color: inherit;
+  margin-top: 5px;
+}

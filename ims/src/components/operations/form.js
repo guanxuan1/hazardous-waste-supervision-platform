@@ -24,7 +24,7 @@ export function setChoices(select, choices, value = '', allowOther = true) {
   select.onchange()
 }
 
-export function form(title, fields, callback, submitText = '确认') {
+export function form(title, fields, callback, submitText = '确认', host = { modal, close }) {
   function field({
     key,
     label,
@@ -54,11 +54,11 @@ export function form(title, fields, callback, submitText = '确认') {
           : `<input type="${esc(type)}" ${attrs} value="${esc(value)}">`
     return `<div class="field ${type === 'textarea' || rest.full || fields.length === 1 ? 'wide' : ''}"><label for="editor-${esc(key)}">${esc(label)}${required ? '<em> *</em>' : ''}</label>${control}${rest.hint ? '<small>' + esc(rest.hint) + '</small>' : ''}</div>`
   }
-  modal(
+  host.modal(
     title,
-    `<form id="editor"><div class="formFields">${fields.map(field).join('')}</div><div class="errorText" role="alert"></div><div class="flex end">${btn('取消', close)}<button type="submit" class="btn primary">${esc(submitText)}</button></div></form>`,
+    `<form id="editor"><div class="formFields">${fields.map(field).join('')}</div><div class="errorText" role="alert"></div><div class="flex end">${btn('取消', host.close)}<button type="submit" class="btn primary">${esc(submitText)}</button></div></form>`,
   )
-  const f = $('#editor')
+  const f = $('#editor', host.root)
   for (const { key, options, value, allowOther } of fields) {
     const ctrl = f.elements.namedItem(key)
     ctrl.id = 'editor-' + key
@@ -77,7 +77,7 @@ export function form(title, fields, callback, submitText = '确认') {
           ctrl.type === 'number' && raw !== '' ? Number(raw) : typeof raw === 'string' ? raw.trim() : raw
         if (ctrl.required && values[k] === '') throw Error('请填写必填项目')
       }
-      if ((await callback(values)) !== false && f.isConnected) close()
+      if ((await callback(values)) !== false && f.isConnected) host.close()
     } catch (error) {
       $('.errorText', f).textContent = error.message
     } finally {
