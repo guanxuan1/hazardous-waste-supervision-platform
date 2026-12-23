@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
+import { ScenePicker } from './ScenePicker'
+import { Icon } from '../../../components/icons/Icon'
 import { useTableView } from './useTableView'
 import { csv } from '../../../components/operations/download'
 import { forecastBySite, nextPeriod, weeklyRecords } from '../../logistics/domain/forecast'
@@ -36,17 +38,13 @@ const metrics = {
   待补充样本: (r) => r.week == null,
   已排计划: (r) => r.status === '已排计划',
 }
-export function ForecastWork({ c, zone, siteId, weekly, initialMetric, openSite, openBatch, close }) {
-  const week = weekly
-  const [table, setTable] = useTableView(week ? '周计划' : '预测')
-  const [metric, setMetric] = useState(Object.hasOwn(metrics, initialMetric) ? initialMetric : '')
-
-  const [search, setSearch] = useState('')
-  const [filter, setFilter] = useState('')
+export function useForecastRows(c, zone, filters, enabled) {
+  const { search, filter } = filters
+  const metric = Object.hasOwn(metrics, filters.metric) ? filters.metric : ''
   const period = nextPeriod(c.today)
   const points = useMemo(
     () =>
-      forecastBySite(c)
+      (enabled ? forecastBySite(c) : [])
         .filter((r) => !zone || zone === r.zone)
         .map((r) => {
           const records = weeklyRecords(c.data.dossiers, r.id, period)
@@ -58,10 +56,8 @@ export function ForecastWork({ c, zone, siteId, weekly, initialMetric, openSite,
             status: records[0]?.status || '待决定',
           }
         }),
-    [c.data, c.forecast, zone, period],
+    [enabled, c.data, c.forecast, zone, period],
   )
-  const selected = points.find((r) => r.id === siteId)
-  const test = c.forecast.backtest
   const visible = points.filter(
     (r) =>
       (!filter || [r.basis, r.status].includes(filter)) &&
@@ -74,6 +70,104 @@ export function ForecastWork({ c, zone, siteId, weekly, initialMetric, openSite,
     visible.filter(metrics.待补充样本).length + ' 个',
     visible.filter(metrics.已排计划).length + ' 个',
   ]
+  return { rows, points, summary, period, metric, filter, search }
+}
+
+export function ForecastFilters({ c, forecastRows, setPoints, weekly: week, openSite }) {
+  const { rows, points, summary, period, metric, filter, search } = forecastRows
+  const change = (values) => setPoints({ metric, search, filter, ...values })
+  const setSearch = (search) => change({ search })
+  const setFilter = (filter) => change({ filter })
+  const setMetric = (metric) => change({ metric })
+  const test = c.forecast.backtest
+  const groups = [...new Set(points.map((p) => (week ? p.status : p.basis)))].filter(Boolean)
+  return (
+    <section className="ds-panel ds-point-scope">
+      <div className="ds-panel-head">
+        <Icon name="ChartSpline" size={17} />
+        <h2>{week ? '计划进度' : '需求分析'}</h2>
+        <b>{rows.length}</b>
+      </div>
+      <div className="ds-scroll">
+        <div className="ds-work-actions">
+          <button aria-pressed={!week} onClick={() => openSite(undefined, false)}>
+            需求预测
+          </button>
+          <button aria-pressed={week} onClick={() => openSite(undefined, true)}>
+            收运周计划
+          </button>
+        </div>
+        <div className="ds-point-tools">
+          <input
+            type="search"
+            placeholder="企业、点位或废物代码"
+            aria-label="筛选预测点位"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          <select aria-label="预测依据或计划状态" value={filter} onChange={(e) => setFilter(e.target.value)}>
+            <option value="">全部</option>
+            {[...new Set(points.flatMap((x) => [x.basis, x.status]))].map((k) => (
+              <option key={k}>{k}</option>
+            ))}
+          </select>
+        </div>
+        <div className="ds-forecast-stats">
+          {Object.keys(metrics).map((m, i) => (
+            <button key={m} aria-pressed={m === metric} onClick={() => setMetric(m === metric ? '' : m)}>
+              {m}
+              <b>{summary[i]}</b>
+            </button>
+          ))}
+        </div>
+        <p className="ds-muted">
+          {period} 起七日 · {week ? '排入计划后仍需预约、派车' : '样本不足的点位不计入合计'}
+        </p>
+
+        <div className="ds-record">
+          <strong>{week ? '计划状态' : '预测依据'}</strong>
+          {groups.map((key) => {
+            const count = rows.filter((p) => (week ? p.status : p.basis) === key).length
+            return (
+              <button
+                key={key}
+                className="ds-row"
+                aria-pressed={filter === key}
+                onClick={() => setFilter(filter === key ? '' : key)}
+              >
+                <div>
+                  <span>{key}</span>
+                  <b>{count} 个</b>
+                </div>
+                <div className="ds-load-bar">
+                  <i style={{ width: (count * 100) / (rows.length || 1) + '%', background: 'var(--cyan)' }} />
+                </div>
+              </button>
+            )
+          })}
+        </div>
+        <details>
+          <summary>上周回测 · 当前账号可见范围</summary>
+          <p>
+            {test.count
+              ? '覆盖 ' +
+                test.count +
+                ' 个点位，平均绝对误差 ' +
+                tons(test.maeT) +
+                '，周均基线误差 ' +
+                tons(test.baselineMaeT)
+              : '暂无可回测点位'}
+          </p>
+        </details>
+      </div>
+    </section>
+  )
+}
+
+export function ForecastStrip({ forecastRows, weekly, openSite, view, pickView, siteId }) {
+  const week = weekly
+  const { rows, period } = forecastRows
+  const [table, setTable] = useTableView(week ? '周计划' : '预测')
   const peak = Math.max(1, ...rows.flatMap((r) => [r.qty, r.week || 0]))
   const data = [
     [
@@ -110,14 +204,108 @@ export function ForecastWork({ c, zone, siteId, weekly, initialMetric, openSite,
     ]),
   ]
   const exportRows = () => csv((week ? '收运周计划-' : '收运需求预测-') + period, data)
-  const r = selected
+  return (
+    <section className="ds-board" aria-label={week ? '周计划点位' : '预测点位'}>
+      <div className="ds-board-tools ds-work-actions">
+        <ScenePicker view={view} pickView={pickView} />
+        <button aria-pressed={table} onClick={() => setTable(!table)}>
+          {table ? (week ? '计划卡' : '对比图') : '表格'}
+        </button>
+        <span>
+          {rows.length} 个点位 · 预测 {tons(total(rows, 'week'))}
+        </span>
+        <button className="ds-export" onClick={exportRows} disabled={!rows.length}>
+          <Icon name="Download" size={14} />
+          导出
+        </button>
+      </div>
+      {table ? (
+        <div className="ds-mini-table ds-site-table">
+          <table>
+            <thead>
+              <tr>
+                {data[0].map((f) => (
+                  <th key={f}>{f}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((p, i) => (
+                <tr key={p.id} data-selected={siteId === p.id}>
+                  {data[i + 1].map((v, j) => (
+                    <td key={j}>
+                      {j === 0 ? <button onClick={() => openSite(p.id, weekly)}>{v}</button> : (v ?? '—')}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div className="ds-jobs">
+          {rows.map((p) => (
+            <button
+              className="ds-row ds-forecast-row"
+              aria-pressed={siteId === p.id}
+              key={p.id}
+              onClick={() => openSite(p.id, weekly)}
+            >
+              <div>
+                <strong>{compact(p.company)}</strong>
+                <span>{p.status} →</span>
+              </div>
+              <p>
+                {p.site} · {frequency(p)}
+              </p>
+              {week ? (
+                <>
+                  <p>
+                    预测 {tons(p.week)} · {p.reference}
+                  </p>
+                  <p>
+                    近 28 天签收 {p.own.length} 批 · {tons(total(p.own, 'received'))}
+                  </p>
+                  <p>确定节奏 · {p.latest?.rhythm || p.latest?.decision || '尚未确认'}</p>
+                </>
+              ) : (
+                ['qty', 'week'].map((k, i) => (
+                  <div key={k}>
+                    <small>{i ? '预测' : '待排'}</small>
+                    <div className="ds-load-bar">
+                      <i
+                        style={{
+                          width: (100 * (p[k] || 0)) / peak + '%',
+                          background: i ? 'var(--aqua)' : 'var(--blue)',
+                        }}
+                      />
+                    </div>
+                    <small>{tons(p[k])}</small>
+                  </div>
+                ))
+              )}
+            </button>
+          ))}
+        </div>
+      )}
+      {!rows.length && <p className="ds-empty">当前范围没有匹配点位</p>}
+    </section>
+  )
+}
+
+export function ForecastWork({ c, forecastRows, weekly, siteId, openSite, openBatch, close }) {
+  const { rows, period } = forecastRows
+  const r = rows.find((p) => p.id === siteId)
+  const priorities = rows
+    .filter((p) => (weekly ? p.status === '待决定' : p.qty > 0))
+    .sort((a, b) => b.level - a.level || b.qty - a.qty)
   return (
     <WorkPanel
-      title={r ? '点位预测与周计划' : week ? '收运周计划' : '收运需求预测'}
+      title={r ? '点位预测与周计划' : weekly ? '待决定点位' : '待安排点位'}
       icon="ChartSpline"
       close={close}
       footer={
-        r ? (
+        r && (
           <>
             <button onClick={() => openSite(undefined, weekly)}>全部点位</button>
             <button onClick={() => showForecast(r, c)}>测算明细</button>
@@ -126,21 +314,6 @@ export function ForecastWork({ c, zone, siteId, weekly, initialMetric, openSite,
                 {r.latest ? '重新决定' : '制定周计划'}
               </button>
             )}
-          </>
-        ) : (
-          <>
-            <small>
-              {rows.length} 个 · 预测{' '}
-              {tons(
-                total(
-                  rows.filter((x) => x.week != null),
-                  'week',
-                ),
-              )}
-            </small>
-            <button onClick={exportRows} disabled={!rows.length}>
-              导出
-            </button>
           </>
         )
       }
@@ -192,123 +365,23 @@ export function ForecastWork({ c, zone, siteId, weekly, initialMetric, openSite,
         </div>
       ) : (
         <>
-          <div className="ds-work-actions">
-            <button aria-pressed={!week} onClick={() => openSite(undefined, false)}>
-              需求预测
-            </button>
-            <button aria-pressed={week} onClick={() => openSite(undefined, true)}>
-              收运周计划
-            </button>
-            <button aria-pressed={table} onClick={() => setTable(!table)}>
-              {table ? (week ? '计划卡' : '对比图') : '表格'}
-            </button>
+          <div className="ds-work-summary">
+            <b>{priorities.length} 个点位</b>
+            <span>按液位从高到低</span>
           </div>
-          <div className="ds-point-tools">
-            <input
-              type="search"
-              placeholder="企业、点位或废物代码"
-              aria-label="筛选预测点位"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            <select
-              aria-label="预测依据或计划状态"
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-            >
-              <option value="">全部</option>
-              {[...new Set(points.flatMap((x) => [x.basis, x.status]))].map((k) => (
-                <option key={k}>{k}</option>
-              ))}
-            </select>
-          </div>
-          <div className="ds-forecast-stats">
-            {Object.keys(metrics).map((m, i) => (
-              <button key={m} aria-pressed={m === metric} onClick={() => setMetric(m === metric ? '' : m)}>
-                {m}
-                <b>{summary[i]}</b>
-              </button>
-            ))}
-          </div>
-          <p className="ds-muted">
-            {period} 起七日 · {week ? '排入计划后仍需预约、派车' : '样本不足的点位不计入合计'}
-          </p>
-          <details>
-            <summary>上周回测 · 当前账号可见范围</summary>
-            <p>
-              {test.count
-                ? '覆盖 ' +
-                  test.count +
-                  ' 个点位，平均绝对误差 ' +
-                  tons(test.maeT) +
-                  '，周均基线误差 ' +
-                  tons(test.baselineMaeT)
-                : '暂无可回测点位'}
-            </p>
-          </details>
-          {table ? (
-            <div className="ds-mini-table ds-site-table">
-              <table>
-                <thead>
-                  <tr>
-                    {data[0].map((f) => (
-                      <th key={f}>{f}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((p, i) => (
-                    <tr key={p.id}>
-                      {data[i + 1].map((v, j) => (
-                        <td key={j}>
-                          {j === 0 ? <button onClick={() => openSite(p.id, weekly)}>{v}</button> : (v ?? '—')}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            rows.map((p) => (
-              <button className="ds-row ds-forecast-row" key={p.id} onClick={() => openSite(p.id, weekly)}>
-                <div>
-                  <strong>{compact(p.company)}</strong>
-                  <span>{p.status} →</span>
-                </div>
-                <p>
-                  {p.site} · {frequency(p)}
-                </p>
-                {week ? (
-                  <>
-                    <p>
-                      预测 {tons(p.week)} · {p.reference}
-                    </p>
-                    <p>
-                      近 28 天签收 {p.own.length} 批 · {tons(total(p.own, 'received'))}
-                    </p>
-                    <p>确定节奏 · {p.latest?.rhythm || p.latest?.decision || '尚未确认'}</p>
-                  </>
-                ) : (
-                  ['qty', 'week'].map((k, i) => (
-                    <div key={k}>
-                      <small>{i ? '预测' : '待排'}</small>
-                      <div className="ds-load-bar">
-                        <i
-                          style={{
-                            width: (100 * (p[k] || 0)) / peak + '%',
-                            background: i ? 'var(--aqua)' : 'var(--blue)',
-                          }}
-                        />
-                      </div>
-                      <small>{tons(p[k])}</small>
-                    </div>
-                  ))
-                )}
-              </button>
-            ))
-          )}
-          {!rows.length && <p className="ds-empty">当前范围没有匹配点位</p>}
+          {priorities.map((p) => (
+            <button className="ds-row" key={p.id} onClick={() => openSite(p.id, weekly)}>
+              <div>
+                <strong>{compact(p.company)}</strong>
+                <b>{p.level}%</b>
+              </div>
+              <p>
+                {p.site} · 待安排 {tons(p.qty)}
+              </p>
+              <p className="ds-suggest">{frequency(p)} →</p>
+            </button>
+          ))}
+          {!priorities.length && <p className="ds-empty">暂无待办，可从地图下方查看点位明细</p>}
         </>
       )}
     </WorkPanel>

@@ -419,14 +419,28 @@ export function BatchPanel({
         </button>
       )}
       {row.status === '已签收' && (
-        <a className="ds-link" href="#stock/available">
+        <button
+          className="ds-link"
+          onClick={() =>
+            c.modal(
+              '可处置库存 · ' + row.id,
+              c.kv([
+                ['接收单位', row.destination],
+                ['废物代码', row.code],
+                ['入库（吨）', row.received],
+                ['出库（吨）', row.disposed ?? 0],
+                ['结存（吨）', amount(Math.max(0, row.received - (row.disposed ?? 0)))],
+              ]),
+            )
+          }
+        >
           查看可处置库存 →
-        </a>
+        </button>
       )}
       {row.status === '已处置' && (
-        <a className="ds-link" href="#disposal/processed">
+        <button className="ds-link" onClick={() => c.detail(row.id)}>
           查看处置记录 →
-        </a>
+        </button>
       )}
       {task && <TripDetail key={task.id} task={task} replay={replay} seek={seek} />}
       {history && !task && <p className="ds-muted">缺少点位坐标，无法回放历史路线</p>}

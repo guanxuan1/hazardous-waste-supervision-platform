@@ -7,7 +7,7 @@ import { useWorkspace } from '../../supervision/stores/workspace'
 
 // A legacy operation constructs its controls synchronously. Keep the same DOM and
 // the original command revision while the map and the surrounding data refresh.
-export function useScreenOperations(snapshot, current, stopTour) {
+export function useScreenOperations(snapshot, current, stopTour, onSaved) {
   const [view, setView] = useState(null)
   const [notice, setNotice] = useState('')
   const [root] = useState(() => document.createElement('div'))
@@ -53,7 +53,13 @@ export function useScreenOperations(snapshot, current, stopTour) {
       const session = useWorkspace.getState().current
       if (session?.id !== current.id || session?.role !== current.role)
         throw Error('账号已变更，请重新打开记录')
-      return submit(...args)
+      const revision = generation.current
+      const saved = await submit(...args)
+      if (generation.current === revision) {
+        close()
+        onSaved()
+      }
+      return saved
     },
   })
   const guard = (event) => {

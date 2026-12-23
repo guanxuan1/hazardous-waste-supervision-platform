@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useRef } from 'react'
+import { useState, useMemo, useEffect, useLayoutEffect, useRef } from 'react'
 import { Accounts } from '../../../layouts/dialogs/Accounts'
 import { Icon } from '../../../components/icons/Icon'
 import { useWorkspace } from '../../supervision/stores/workspace'
@@ -20,14 +20,18 @@ import { ModuleMenu, useModules } from './ModuleMenu'
 import { CityMap } from './CityMap'
 import { useVehiclePreview } from '../components/VehiclePreview'
 import { FleetPanel, WaterPanel, RiskPanel, ForecastPanel, Details } from './Panels'
-import { TaskStrip } from './TaskStrip'
+import { TaskQueue, TaskSummary, PlanStrip } from './ScenePanels'
+import { dispatchViews } from '../../../router/navigation'
+import { useDispatchScene, taskList } from './useDispatchScene'
+import { TaskStrip, filterTasks } from './TaskStrip'
 import { useScreenOperations, InlineOperation } from './ScreenOperations'
 import { BatchPanel, PlanPanel } from './LogisticsPanel'
-import { ForecastWork } from './ForecastWork'
-import { board, bookings, screenEntry, taskRows, workload, taskAreas } from './dispatchContext'
+import { ForecastWork, ForecastFilters, ForecastStrip, useForecastRows } from './ForecastWork'
+import { bookings, screenEntry, taskRows, workload, viewForArea } from './dispatchContext'
 import './screen.css'
 import './screen-logistics.css'
 import './screen-work.css'
+import './command.css'
 
 function Clock() {
   const [now, set] = useState(() => new Date())
@@ -69,10 +73,12 @@ function usePlan(enabled, selected, version) {
 }
 function ScreenHeader({
   showNavigation,
-  collapsed,
   title,
   indicators,
   onIndicators,
+  business,
+  finish,
+  currentView,
   missing,
   children,
   current,
@@ -120,7 +126,6 @@ function ScreenHeader({
         {!full && (
           <button
             className="ds-nav-toggle"
-            data-collapsed={collapsed}
             aria-label="展开收运调度导航"
             title="展开收运调度导航"
             onClick={showNavigation}
@@ -130,7 +135,10 @@ function ScreenHeader({
         )}
         {full && <img alt="" src="/assets/logo.svg" />}
         <div>
-          <h1>{title}</h1>
+          <h1>
+            {title}
+            {business && <span className="ds-view-title">{currentView}</span>}
+          </h1>
           <p>
             业务日 {today} ·{' '}
             {current.account
@@ -154,14 +162,26 @@ function ScreenHeader({
       </div>
       <Clock />
       <div className="ds-ops">
-        <button
-          aria-label={indicators ? '切换综合指标' : '切换收运指标'}
-          onClick={onIndicators}
-          title={indicators ? '切换综合指标' : '切换收运指标'}
-        >
-          <Icon name={indicators ? 'Gauge' : 'ClipboardList'} size={16} />
-          <span>{indicators ? '综合指标' : '收运指标'}</span>
-        </button>
+        {business ? (
+          <button
+            className="ds-finish"
+            onClick={finish}
+            aria-label="返回总览"
+            title="返回总览，恢复地图和筛选"
+          >
+            <Icon name="ArrowRight" size={16} />
+            返回总览
+          </button>
+        ) : (
+          <button
+            aria-label={indicators ? '切换综合指标' : '切换收运指标'}
+            onClick={onIndicators}
+            title={indicators ? '切换综合指标' : '切换收运指标'}
+          >
+            <Icon name={indicators ? 'Gauge' : 'ClipboardList'} size={16} />
+            <span>{indicators ? '综合指标' : '收运指标'}</span>
+          </button>
+        )}
         {full && (
           <button
             onClick={onAccount}
@@ -172,15 +192,17 @@ function ScreenHeader({
             <span>{current.account ? '账号' : '登录'}</span>
           </button>
         )}
-        <button
-          onClick={() => setTour(!tour)}
-          aria-pressed={tour}
-          title="每 12 秒轮换专题"
-          aria-label={tour ? '暂停轮播' : '自动轮播'}
-        >
-          <Icon name={tour ? 'Pause' : 'Play'} size={16} />
-          <span>{tour ? '暂停' : '轮播'}</span>
-        </button>
+        {!business && (
+          <button
+            onClick={() => setTour(!tour)}
+            aria-pressed={tour}
+            title="每 12 秒轮换专题"
+            aria-label={tour ? '暂停轮播' : '自动轮播'}
+          >
+            <Icon name={tour ? 'Pause' : 'Play'} size={16} />
+            <span>{tour ? '暂停' : '轮播'}</span>
+          </button>
+        )}
         {children}
         <button
           onClick={() => setPure(!pure)}
@@ -208,70 +230,64 @@ function ScreenHeader({
   )
 }
 
-export function DispatchScreen({
-  snapshot,
-  current,
-  entry,
-  renderNavigation,
-  inert,
-  showNavigation,
-  collapsed,
-}) {
+export function DispatchScreen({ snapshot, current, entry, renderNavigation, inert, showNavigation }) {
   const [initial] = useState(() => screenEntry(snapshot, current, entry))
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [])
-  const [indicators, setIndicators] = useState(initial.indicators)
+  const scene = useDispatchScene(initial, snapshot.today.slice(0, 7))
+  const { state, field, update, focused, reset, resetCount, clearDetail, back: close, finish } = scene
+  const {
+    view,
+    mode,
+    pure,
+    tour,
+    indicators,
+    query,
+    zone,
+    month,
+    layers,
+    loadTab,
+    fleet,
+    risk,
+    highlight,
+    ids,
+    list,
+    metric,
+    selection,
+    replay,
+  } = state
+  const planning = view === 'campus'
+  const forecasting = view === 'forecast' || view === 'weekly'
+  const weekly = view === 'weekly'
+  const setTour = field('tour'),
+    setPure = field('pure'),
+    setLayers = field('layers')
+  const showFleet = field('fleet'),
+    setMode = field('mode'),
+    setSelection = field('selection')
+  const setHighlight = field('highlight'),
+    choose = field('metric'),
+    seek = field('replay')
+  const setQuery = field('query'),
+    setRisk = field('risk'),
+    setMonth = field('month')
   const [accountOpen, showAccount] = useState(false)
-  const [resetCount, resetMap] = useState(0)
-  const [zone, region] = useState('')
-  const [query, setQuery] = useState('')
-  const [mode, setMode] = useState(initial.mode)
-  const [fleet, showFleet] = useState(initial.fleet)
-  const [ids, setIds] = useState(initial.ids)
-  const [list, setList] = useState({ area: initial.area, stage: initial.stage, revision: 0 })
   const jobs = useMemo(() => taskRows(snapshot, zone), [snapshot, zone])
-  function changeView(area = board, stage = '') {
-    setTour(false)
-    if (area !== list.area || stage) {
-      changeMode(stage === '待派车' ? 'dispatch' : 'overview')
-      showFleet(area === bookings ? '待预约' : stage === '待派车' ? '待派车' : '执行中')
-      setIndicators(true)
-    }
-    setList((prev) => ({ area, stage, revision: prev.revision + 1 }))
-    if (!modules.fleet) layout.update(['fleet'], true)
-  }
-  const [highlight, setHighlight] = useState('')
-  const [loadTab, setLoadTab] = useState(initial.mode === 'forecast' ? '周预测' : '液位')
-  const [risk, setRisk] = useState('全部')
-  const [selection, setSelection] = useState(initial.selection)
-  const [metric, choose] = useState(0)
-  const [month, setMonth] = useState(snapshot.today.slice(0, 7))
-  const [tour, setTour] = useState(false)
-  const [pure, setPure] = useState(false)
-  const actions = useScreenOperations(snapshot, current, () => setTour(false))
+  const taskFilter = useMemo(() => filterTasks(jobs, list), [jobs, list])
+  const actions = useScreenOperations(snapshot, current, () => setTour(false), scene.saved)
   const { c } = actions
-  const layout = useModules(current, initial.showTasks)
+  const forecastRows = useForecastRows(c, zone, state.points, forecasting)
+  const layout = useModules(current)
   const { modules, hideModule } = layout
-  const showLeft = !pure && (modules.fleet || modules.water)
-  const showRight = !pure && (modules.risk || modules.forecast)
-  const [replay, seek] = useState(null)
-  const [layers, setLayers] = useState({
-    sites: true,
-    centers: true,
-    risk: true,
-    cars: true,
-    water: true,
-    labels: false,
-    week: false,
-    alarmCounts: false,
-    planned: true,
-    routes: true,
-  })
+  const showLeft = !pure && (focused || modules.fleet || modules.water)
+  const showRight = !pure && (focused || modules.risk || modules.forecast)
+  const working = focused || selection || actions.view
   const model = useMemo(() => buildModel(snapshot, zone), [snapshot, zone])
   const totals = waterTotals(model.tickets, month)
   const selected = useMemo(() => model.queue.filter((r) => ids === null || ids.includes(r.id)), [model, ids])
-  const { output, planError, retry } = usePlan(mode === 'dispatch', selected, snapshot.version)
+  const previewPlan = planning || (!focused && mode === 'dispatch' && !selection)
+  const { output, planError, retry } = usePlan(previewPlan, selected, snapshot.version)
   useEffect(() => {
     if (output) {
       const feasible = output.plans.findIndex((plan) => plan.feasible)
@@ -282,33 +298,25 @@ export function DispatchScreen({
   const row = selection?.work === 'batch' ? snapshot.data.batches.find((b) => b.id === selection.id) : null
   const options = useMemo(() => batchRoutes(row, snapshot), [row, snapshot])
   const routeMetric = selection?.metric || (row?.status === '待派车' ? row.routeMetric || 'km' : undefined)
-  const planning = mode === 'dispatch' && fleet === '待派车' && !selection && !pure
-  const working = selection || actions.view || planning
-  const activeView =
-    selection?.work === 'forecast'
-      ? selection.weekly
-        ? 'weekly'
-        : 'forecast'
-      : planning
-        ? 'campus'
-        : Object.keys(taskAreas).find((key) => taskAreas[key] === list.area)
-  function pickView(view) {
+  function changeView(area, stage = '') {
+    scene.enter(viewForArea(area), { list: taskList(area, stage) })
+  }
+  function pickView(next) {
     if (actions.view?.editing) {
       c.toast(actions.pending ? '正在提交，请稍候' : '请先提交或取消右侧表单')
       return
     }
     if (actions.view) actions.close()
-    setPure(false)
-    setTour(false)
-    if (view === 'forecast' || view === 'weekly') openSite(undefined, view === 'weekly')
-    else if (view === 'campus') startPlan()
-    else {
-      changeMode('overview')
-      changeView(taskAreas[view])
-      showFleet(view === 'booking' ? '待预约' : '执行中')
-      setIndicators(true)
+    if (next === 'tasks' && view === 'tasks' && !focused) {
+      setPure(false)
+      setTour(false)
+    } else if (next !== view || next === 'tasks') scene.enter(next)
+    else setPure(false)
+    if (next !== 'tasks' && matchMedia('(max-width:875px),(max-height:590px)').matches) {
+      requestAnimationFrame(() =>
+        document.querySelector('.ds-screen .ds-board')?.scrollIntoView({ block: 'center' }),
+      )
     }
-    document.querySelector('.ds-screen')?.scrollTo(0, 0)
   }
   const appointments = snapshot.data.batches.filter(
     (b) => b.status === '已批准' && (!zone || zone === b.zone),
@@ -327,9 +335,27 @@ export function DispatchScreen({
       ? historyTrip
       : model.trucks.find((t) => t.plate === (row?.plate || selection?.plate))
   const active = selection?.id
-  const draft = mode === 'dispatch' && plan?.feasible ? plan.groups.map((g) => asRoute(g, model)) : []
+  useLayoutEffect(() => {
+    if (!active && !selection?.siteId) return
+    // Synchronize the inner lists without moving the entire screen on mobile.
+    for (const item of scene.root.current.querySelectorAll(
+      '.ds-left .ds-row[aria-pressed=true], .ds-board [data-selected=true], .ds-board [aria-pressed=true].ds-forecast-row, .ds-lane-items [aria-pressed=true]',
+    )) {
+      const pane = item.closest('.ds-scroll, .ds-jobs, .ds-mini-table, .ds-lane-items')
+      if (!pane) continue
+      const { top, bottom } = pane.getBoundingClientRect()
+      const box = item.getBoundingClientRect()
+      if (box.top < top || box.bottom > bottom)
+        pane.scrollTop += box.top - top - (pane.clientHeight - box.height) / 2
+    }
+  }, [active, selection?.siteId])
+  const draft = plan?.feasible ? plan.groups.map((g) => asRoute(g, model)) : []
   const waterLines = (
-    mode === 'water' ? [...totals.waiting, ...totals.gaps] : mode === 'overview' ? model.waiting : []
+    mode === 'water'
+      ? [...totals.waiting, ...totals.gaps]
+      : !focused && mode === 'overview'
+        ? model.waiting
+        : []
   )
     .map(waterRoute)
     .filter(Boolean)
@@ -339,7 +365,18 @@ export function DispatchScreen({
     model.issues,
     replay,
   )
-  const matches = searchRows(model.rows, query)
+  // Thematic layers can still be consulted without replacing the active business queue.
+  const scoped = focused && (['dispatch', 'overview'].includes(mode) || (forecasting && mode === 'forecast'))
+  const mapJobs = row ? [row] : planning ? selected : forecasting ? [] : taskFilter.rows
+  const companies = new Set(
+    forecasting && !row
+      ? forecastRows.rows.map((r) => r.company)
+      : mapJobs.flatMap((b) => [b.company, b.destination]),
+  )
+  const matches = searchRows(scoped ? model.rows.filter((r) => companies.has(r.name)) : model.rows, query)
+  const mapModel = scoped
+    ? { ...model, trucks: model.trucks.filter((t) => mapJobs.some((b) => b.plate && b.plate === t.plate)) }
+    : model
   function pickMatch(r) {
     const q = query.trim().toLowerCase()
     const exact = (...xs) => xs.some((x) => x && x.toLowerCase() === q)
@@ -347,9 +384,9 @@ export function DispatchScreen({
     const ticket = r.docs.find((t) => exact(t.id, t.reference)) || r.transferring.find((t) => exact(t.plate))
     const device = r.hardware.find((d) => exact(d.id, d.name))
     const b = r.batch.find((b) => exact(b.id, b.receipt, b.manifest))
-    if (b) return openBatch(b)
+    if (b && (!scoped || mapJobs.some((item) => item.id === b.id))) return openBatch(b)
     const t = r.trips.find((t) => exact(t.plate))
-    if (t) return openTrip(t)
+    if (t && (!scoped || mapJobs.some((item) => item.plate === t.plate))) return openTrip(t)
     if (issue) {
       changeMode('risk')
       return focus(r.name, '预警', issue.id)
@@ -367,121 +404,108 @@ export function DispatchScreen({
     }
     focus(r.name)
   }
-  function close() {
-    setSelection(null)
-    seek(null)
-  }
   function startPlan(picks = ids) {
-    changeMode('dispatch')
-    setIds(picks)
-    setPure(false)
-    if (!modules.fleet) layout.update(['fleet'], true)
+    if (planning) {
+      clearDetail()
+      update({ mode: 'dispatch', pure: false, ids: picks, highlight: '' })
+      return
+    }
+    scene.enter('campus', { ids: picks }, true)
   }
   function changeIds(next) {
-    setTour(false)
-    close()
-    setHighlight('')
-    setIds(next)
+    clearDetail()
+    update({ tour: false, highlight: '', ids: next })
   }
   function openBatch(item) {
     const b = snapshot.data.batches.find((b) => b.id === item.id)
     if (!b) return
-    if (b.status === '待派车') {
-      setMode('dispatch')
-      showFleet('待派车')
-    } else {
-      setMode('overview')
-      if (b.status === '已批准') showFleet('待预约')
-      else if (['在途', '已派车'].includes(b.status)) showFleet('执行中')
+    const waiting = b.status === '待派车'
+    scene.remember()
+    const changes = {}
+    if (view === 'tasks' && !taskFilter.rows.some((r) => r.id === b.id)) {
+      if (b.status === '已批准') changes.view = 'booking'
+      changes.list = taskList(b.status === '已批准' ? bookings : list.area)
     }
-    setTour(false)
-    setQuery('')
-    setPure(false)
-    setHighlight('')
-    seek(null)
-    setLayers((s) => ({ ...s, sites: true, centers: true, cars: true }))
-    setSelection({
-      work: 'batch',
-      name: model.byName.has(b.company) ? b.company : b.destination,
-      id: b.id,
-      plate: b.plate,
-      tab: '批次',
-    })
+    scene.inspect(
+      {
+        work: 'batch',
+        name: model.byName.has(b.company) ? b.company : b.destination,
+        id: b.id,
+        plate: b.plate,
+        tab: '批次',
+      },
+      {
+        ...changes,
+        mode: waiting ? 'dispatch' : 'overview',
+        layers: { ...layers, sites: true, centers: true, cars: true, planned: true },
+      },
+    )
   }
-  function openSite(id, weekly = false) {
+  function openSite(id, week = false) {
     const site = snapshot.forecast.rows.find((r) => r.siteId === id)
-    setTour(false)
-    seek(null)
-    setMode('forecast')
-    setQuery('')
-    setLoadTab('周预测')
-    setSelection({ work: 'forecast', weekly, name: site?.company, siteId: site?.siteId })
+    const next = week ? 'weekly' : 'forecast'
+    const changes = {
+      selection: site ? { work: 'forecast', weekly: week, name: site.company, siteId: id } : null,
+    }
+    if (view !== next) scene.enter(next, site ? changes : {})
+    else {
+      clearDetail()
+      update({ ...changes, query: '', pure: false, mode: 'forecast' })
+    }
   }
   function changeMode(next) {
-    setTour(false)
-    close()
-    setQuery('')
-    setMode(next)
-    setHighlight('')
-    setRisk('全部')
-    showFleet(next === 'dispatch' ? '待派车' : current.role === '企业经办人' ? '待预约' : '执行中')
-    setLayers((s) => ({ ...s, sites: true, centers: true, risk: true, cars: true, water: true }))
+    if (selection && !selection.work) clearDetail()
+    update({ tour: false, mode: next, query: '' })
   }
   function focus(name, tab = '概况', id = '', plate = '') {
-    setTour(false)
-    setQuery('')
-    seek(null)
-    setLayers((s) => ({ ...s, sites: true, centers: true }))
-    setSelection({ name, tab, id, plate })
+    if (scoped && forecasting) {
+      const site = forecastRows.rows.find((r) => r.company === name)
+      if (site) return openSite(site.id, weekly)
+    }
+    if (scoped && !forecasting) {
+      const batch = mapJobs.find((r) => r.company === name || r.destination === name)
+      if (batch) return openBatch(batch)
+    }
+    scene.inspect({ name, tab, id, plate }, { layers: { ...layers, sites: true, centers: true } })
   }
-  function openTrip(t) {
-    openBatch(t)
+  function openTrip(trip) {
+    openBatch(scoped ? mapJobs.find((b) => b.plate === trip.plate) || trip : trip)
   }
-  function review(b) {
-    openBatch(b)
-  }
-  function reset() {
-    resetMap((n) => n + 1)
-    setIds(null)
-    setList((prev) => ({ area: board, stage: '', revision: prev.revision + 1 }))
-    setLoadTab('液位')
-    choose(0)
-    region('')
-    changeMode('overview')
-    setLayers((s) => ({ ...s, labels: false, week: false, alarmCounts: false, planned: true, routes: true }))
-    setMonth(snapshot.today.slice(0, 7))
-  }
+  const review = openBatch
   useEffect(() => {
     if (!tour) return
     const timer = setInterval(() => {
       const next = modes[(modes.findIndex(([key]) => key === mode) + 1) % modes.length][0]
       setMode(next)
-      showFleet(next === 'dispatch' ? '待派车' : '执行中')
-      close()
-      setRisk('全部')
       setQuery('')
     }, 12000)
     return () => clearInterval(timer)
   }, [tour, mode])
   useEffect(() => {
     function press(e) {
-      if (e.key === 'Escape' && !accountOpen && !inert && !document.querySelector('dialog[open]')) {
+      if (
+        e.key === 'Escape' &&
+        !e.defaultPrevented &&
+        !e.target.closest?.('#rail') &&
+        !accountOpen &&
+        !inert &&
+        !document.querySelector('dialog[open]')
+      ) {
         if (actions.view) {
           if (!actions.pending) actions.close()
-        } else if (selection) close()
-        else if (planning) changeMode('overview')
-        else if (pure) setPure(false)
+        } else if (pure) setPure(false)
+        else if (selection || focused) close()
         else setTour(false)
       }
     }
     window.addEventListener('keydown', press)
     return () => window.removeEventListener('keydown', press)
-  }, [selection, pure, actions.view, actions.pending, planning, accountOpen, inert])
+  })
   useEffect(() => {
-    if (working && window.matchMedia('(max-width:875px),(max-height:590px)').matches) {
+    if (selection?.name && window.matchMedia('(max-width:875px),(max-height:590px)').matches) {
       document.querySelector('.ds-screen .ds-right .ds-details')?.scrollIntoView({ block: 'nearest' })
     }
-  }, [selection, planning])
+  }, [selection])
   const stats = indicators
     ? workload(jobs, current.role, list.area)
     : [
@@ -548,6 +572,24 @@ export function DispatchScreen({
       ]
   const panel = {
     c,
+    jobs,
+    view,
+    pickView,
+    taskFilter,
+    list,
+    weekly,
+    forecastRows,
+    siteId: selection?.siteId,
+    setList: (next) => {
+      if (selection) clearDetail()
+      update({ list: next })
+    },
+    setPoints: (points) => {
+      clearDetail()
+      update({ points })
+    },
+    vehicleFilter: state.vehicleFilter,
+    setVehicleFilter: field('vehicleFilter'),
     appointments,
     selected,
     setIds: changeIds,
@@ -573,7 +615,7 @@ export function DispatchScreen({
     review,
     historyTrip,
     loadTab,
-    setLoadTab,
+    setLoadTab: field('loadTab'),
     focus,
     openTrip,
     active,
@@ -592,18 +634,22 @@ export function DispatchScreen({
     draft,
     fleet,
     showFleet: (tab) => {
+      if (!modules.fleet) layout.update(['fleet'], true)
       setTour(false)
       showFleet(tab)
-      close()
+      clearDetail()
     },
     risk,
     setRisk,
   }
   return (
     <>
-      {renderNavigation(activeView, pickView)}
+      {renderNavigation(view, pickView)}
       {accountOpen && <Accounts close={() => showAccount(false)} />}
       <main
+        ref={scene.root}
+        data-view={view}
+        data-business={focused ? 'true' : undefined}
         inert={inert}
         aria-label="收运调度大屏"
         className={'ds-screen' + (pure ? ' is-pure' : '') + (working ? ' is-focused' : '')}
@@ -622,12 +668,14 @@ export function DispatchScreen({
         )}
         <ScreenHeader
           showNavigation={showNavigation}
-          collapsed={collapsed}
           title={model.city ? '东莞市危废与废水调度大屏' : '危废与废水调度大屏'}
           missing={initial.missing}
           indicators={indicators}
+          business={focused}
+          currentView={view === 'tasks' && row ? row.id : dispatchViews[view]}
+          finish={finish}
           onIndicators={() => {
-            setIndicators(!indicators)
+            update({ indicators: !indicators })
             setPure(false)
             setTour(false)
           }}
@@ -646,28 +694,33 @@ export function DispatchScreen({
           }}
           pure={pure}
           setPure={(value) => {
-            close()
+            if (!focused && selection) clearDetail()
             setPure(value)
           }}
         >
-          <ModuleMenu
-            {...layout}
-            mode={mode}
-            selection={selection}
-            close={close}
-            pure={pure}
-            setPure={setPure}
-          />
+          {!focused && (
+            <ModuleMenu
+              {...layout}
+              mode={mode}
+              selection={selection}
+              close={close}
+              pure={pure}
+              setPure={setPure}
+            />
+          )}
         </ScreenHeader>
-        {!pure && (
+        {!pure && !planning && !forecasting && !selection?.work && (
           <nav className="ds-kpis" aria-label="调度指标">
             {stats.map(([icon, label, n, unit, key, color, note, area]) => (
               <button
                 key={key}
                 className={color}
+                title={label + ' · ' + note}
                 onClick={() => {
                   if (area) {
                     changeView(area, key)
+                  } else if (key === 'dispatch') {
+                    startPlan()
                   } else if (key === 'trucks') {
                     changeMode('dispatch')
                     showFleet('执行中')
@@ -696,25 +749,41 @@ export function DispatchScreen({
         )}
         <div className="ds-main">
           {showLeft && (
-            <aside className="ds-left" aria-label="调度与转移">
-              {modules.fleet && <FleetPanel {...panel} />}
-              {modules.water && <WaterPanel {...panel} />}
+            <aside className="ds-left" aria-label={focused ? dispatchViews[view] : '调度与转移'}>
+              {forecasting ? (
+                <ForecastFilters {...panel} />
+              ) : planning ? (
+                <FleetPanel {...panel} />
+              ) : focused ? (
+                <TaskQueue {...panel} />
+              ) : (
+                <>
+                  {modules.fleet && <FleetPanel {...panel} />}
+                  {modules.water && <WaterPanel {...panel} />}
+                </>
+              )}
             </aside>
           )}
           <section className="ds-center">
             <div className="ds-tools">
+              <strong className="dc-map-title">
+                <Icon name="Navigation" size={16} />
+                调度地图
+              </strong>
               <select
                 aria-label="选择园区"
                 value={zone}
                 onChange={(e) => {
-                  region(e.target.value)
-                  setIds(null)
-                  setHighlight('')
-                  setList((prev) => ({ ...prev, revision: prev.revision + 1 }))
-                  if (selection?.work === 'forecast') openSite(undefined, selection.weekly)
-                  else close()
-                  setQuery('')
-                  setTour(false)
+                  clearDetail()
+                  update({
+                    zone: e.target.value,
+                    ids: null,
+                    highlight: '',
+                    query: '',
+                    tour: false,
+                    list: taskList(list.area),
+                    points: { metric: '', search: '', filter: '' },
+                  })
                 }}
               >
                 <option value="">{model.city ? '东莞全市' : '全部园区'}</option>
@@ -731,12 +800,15 @@ export function DispatchScreen({
                   placeholder="企业、镇街、车牌、单号"
                   onChange={(e) => {
                     setTour(false)
-                    close()
+                    if (selection) clearDetail()
                     setQuery(e.target.value)
                   }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && matches.length) pickMatch(matches[0])
-                    if (e.key === 'Escape') setQuery('')
+                    if (e.key === 'Escape' && query) {
+                      e.stopPropagation()
+                      setQuery('')
+                    }
                   }}
                 />
                 {query.trim() && (
@@ -754,19 +826,28 @@ export function DispatchScreen({
                   </div>
                 )}
               </div>
-              <button className="ds-btn ds-try" onClick={() => startPlan()} title="园区调度沙盘 · 预演派车">
-                <Icon name="Route" size={15} />
-                预演派车
-              </button>
-              <button className="ds-btn" onClick={reset} title="恢复全市综合态势">
+              {(view === 'tasks' || view === 'routes') && (
+                <button className="ds-btn ds-try" onClick={() => startPlan()} title="园区调度沙盘 · 预演派车">
+                  <Icon name="Route" size={15} />
+                  园区沙盘
+                </button>
+              )}
+              <button className="ds-btn" onClick={reset} title="清除筛选并恢复全市综合态势">
                 <Icon name="RefreshCw" size={14} />
                 重置
               </button>
             </div>
             <CityMap
               resetCount={resetCount}
-              route={options?.[routeMetric]?.route}
+              camera={scene.camera}
+              restoreCamera={state.camera}
+              previewPlan={previewPlan}
+              route={['dispatch', 'overview'].includes(mode) ? options?.[routeMetric]?.route : null}
               {...panel}
+              model={mapModel}
+              historyTrip={['dispatch', 'overview'].includes(mode) ? historyTrip : null}
+              jobs={scoped ? mapJobs : jobs}
+              draft={mode === 'dispatch' ? draft : []}
               rows={matches}
               layers={layers}
               setLayers={setLayers}
@@ -786,13 +867,19 @@ export function DispatchScreen({
                 </button>
               ))}
             </nav>
-            {!pure && modules.fleet && (
-              <TaskStrip key={zone + list.revision} {...panel} records={jobs} list={list} />
-            )}
+            {!pure &&
+              (planning ? (
+                <PlanStrip {...panel} />
+              ) : forecasting ? (
+                <ForecastStrip key={view} {...panel} />
+              ) : (
+                <TaskStrip key={list.area} {...panel} />
+              ))}
           </section>
-          {(showRight || working) && (
+          {!pure && (showRight || working) && (
             <aside className="ds-right" aria-label={working ? '业务详情' : '风险与负荷'}>
-              {!pure && modules.risk && <RiskPanel {...panel} />}
+              {!working && !pure && modules.forecast && <ForecastPanel {...panel} />}
+              {!working && modules.risk && <RiskPanel {...panel} />}
               {actions.view ? (
                 <InlineOperation actions={actions} />
               ) : selection?.work === 'batch' ? (
@@ -805,16 +892,8 @@ export function DispatchScreen({
                   seek={seek}
                   close={close}
                 />
-              ) : selection?.work === 'forecast' ? (
-                <ForecastWork
-                  key={zone + String(selection.weekly)}
-                  weekly={selection.weekly}
-                  initialMetric={selection.metric}
-                  {...panel}
-                  zone={zone}
-                  siteId={selection.siteId}
-                  close={close}
-                />
+              ) : forecasting && (!selection || selection.work === 'forecast') ? (
+                <ForecastWork {...panel} close={close} />
               ) : selection ? (
                 <Details
                   {...panel}
@@ -826,10 +905,10 @@ export function DispatchScreen({
                   close={close}
                 />
               ) : planning ? (
-                <PlanPanel {...panel} close={() => changeMode('overview')} />
-              ) : (
-                !pure && modules.forecast && <ForecastPanel {...panel} />
-              )}
+                <PlanPanel {...panel} close={close} />
+              ) : focused ? (
+                <TaskSummary {...panel} />
+              ) : null}
             </aside>
           )}
         </div>

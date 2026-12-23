@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { declare } from '../../traceability/batch-actions'
+import { ScenePicker } from './ScenePicker'
+import { taskList } from './useDispatchScene'
 import { useTableView } from './useTableView'
 import { Icon } from '../../../components/icons/Icon'
 import { csv } from '../../../components/operations/download'
@@ -20,7 +22,8 @@ import { driverNext } from '../../logistics/actions/driver'
 import { amount, compact, total } from './screenData'
 
 const columns = stages.slice(1)
-const colors = ['gold', 'violet', 'blue', 'aqua', 'cyan']
+const colors = ['cyan', 'aqua', 'blue', 'violet', 'gold']
+const phaseIcons = ['ClipboardList', 'Truck', 'Navigation', 'FileCheck2', 'Recycle']
 const fields = [
   ['批次编号', 'id'],
   ['企业', 'company'],
@@ -40,7 +43,6 @@ const fields = [
   ['园区', 'zone'],
   ['产废点', 'site'],
 ]
-const areas = [board, bookings, gallery, scales, feedback, '收运需求预测', '收运周计划', '园区调度沙盘']
 const next = (row) => (activeTask(row) ? driverNext(row) : '')
 function tableValues(r) {
   return [
@@ -52,37 +54,15 @@ function tableValues(r) {
   ]
 }
 const header = [...fields.map(([title]) => title), '下一步', '交接减申报（吨）', '交接减实收（吨）', '异常']
-export function TaskStrip({
-  c,
-  records,
-  openBatch,
-  active,
-  startPlan,
-  pause,
-  list,
-  changeView,
-  openSite,
-  selected,
-  setIds,
-}) {
-  const { area } = list
-  const picks = selected.map((r) => r.id)
-  const [table, showTable] = useTableView(area)
-  const [query, search] = useState('')
-  const [driver, setDriver] = useState('')
-  const isNode = area === feedback && driverSteps.includes(list.stage)
-  const [stage, setStage] = useState(isNode ? '' : list.stage)
-  const [node, setNode] = useState(isNode ? list.stage : '')
+export function filterTasks(records, { area, query, stage, driver, node }) {
   const collection = records.filter((r) => inArea(r, area))
   const statuses = stages.filter((status) => inArea({ status }, area))
   if (statuses.includes('已签收')) statuses.push(allSigned)
   statuses.push('异常')
   const key = query.trim().toLowerCase()
-  const rows = collection.filter(
+  const matching = collection.filter(
     (r) =>
-      matchesStage(r, stage) &&
       (!driver || r.driver === driver) &&
-      (!node || next(r) === node) &&
       (!key ||
         fields.some(([, k]) =>
           String(r[k] ?? '')
@@ -90,14 +70,38 @@ export function TaskStrip({
             .includes(key),
         )),
   )
-  function switchArea(name) {
-    if (name === '收运需求预测' || name === '收运周计划') openSite(undefined, name === '收运周计划')
-    else if (name === '园区调度沙盘') startPlan()
-    else changeView(name)
+  const rows = matching.filter((r) => matchesStage(r, stage) && (!node || next(r) === node))
+  return { rows, collection, matching, statuses }
+}
+
+export function TaskStrip({
+  c,
+  taskFilter,
+  openBatch,
+  active,
+  startPlan,
+  pause,
+  list,
+  setList,
+  view,
+  pickView,
+  selected,
+  setIds,
+}) {
+  const { area, query, stage, driver, node } = list
+  const { rows, collection, statuses } = taskFilter
+  const picks = selected.map((r) => r.id)
+  const [table, showTable] = useTableView(area)
+  function filter(values) {
+    setList({ ...list, ...values })
   }
   return (
     <section className="ds-board" aria-label="收运任务看板" onFocus={pause}>
       <div className="ds-board-tools">
+        <strong className="dc-board-title">
+          <Icon name="Layers" size={16} />
+          收运进度
+        </strong>
         <button
           className="ds-switch"
           aria-label={table ? '切换看板' : '切换表格'}
@@ -111,15 +115,11 @@ export function TaskStrip({
           aria-label="搜索收运任务"
           placeholder="批次、企业、车牌或废物"
           value={query}
-          onChange={(e) => search(e.target.value)}
+          onChange={(e) => filter({ query: e.target.value })}
         />
-        <select aria-label="任务范围" value={area} onChange={(e) => switchArea(e.target.value)}>
-          {areas.map((f) => (
-            <option key={f}>{f}</option>
-          ))}
-        </select>
+        <ScenePicker view={view} pickView={pickView} />
         {(area !== board || table || stage) && (
-          <select aria-label="任务状态" value={stage} onChange={(e) => setStage(e.target.value)}>
+          <select aria-label="任务状态" value={stage} onChange={(e) => filter({ stage: e.target.value })}>
             <option value="">全部状态</option>
             {statuses.map((f) => (
               <option key={f} value={f}>
@@ -129,7 +129,7 @@ export function TaskStrip({
           </select>
         )}
         {(table || area === feedback || driver) && (
-          <select aria-label="筛选司机" value={driver} onChange={(e) => setDriver(e.target.value)}>
+          <select aria-label="筛选司机" value={driver} onChange={(e) => filter({ driver: e.target.value })}>
             <option value="">全部司机</option>
             {[...new Set(collection.map((r) => r.driver).filter(Boolean))].map((d) => (
               <option key={d}>{d}</option>
@@ -137,7 +137,7 @@ export function TaskStrip({
           </select>
         )}
         {area === feedback && (
-          <select aria-label="下一步" value={node} onChange={(e) => setNode(e.target.value)}>
+          <select aria-label="下一步" value={node} onChange={(e) => filter({ node: e.target.value })}>
             <option value="">下一步</option>
             {driverSteps.map((n) => (
               <option key={n}>{n}</option>
@@ -147,7 +147,19 @@ export function TaskStrip({
         <span>
           {rows.length} 批{area !== board && ' · ' + amount(total(rows, 'amount')) + ' 吨'}
         </span>
-        {area === bookings && c.can('企业经办人') && <a href="#approval">去申报</a>}
+        {area === bookings && c.can('企业经办人') && (
+          <button
+            onClick={() => {
+              try {
+                declare(c)
+              } catch (error) {
+                c.toast(error.message)
+              }
+            }}
+          >
+            新增申报
+          </button>
+        )}
         {area === gallery && (
           <>
             <button
@@ -166,9 +178,8 @@ export function TaskStrip({
           aria-label="重置任务筛选"
           title="重置任务筛选"
           onClick={() => {
-            search('')
+            setList(taskList(area))
             showTable(false)
-            changeView(area)
           }}
         >
           <Icon name="RefreshCw" size={14} />
@@ -225,14 +236,25 @@ export function TaskStrip({
               <section className={'ds-lane ' + colors[i]} key={stage} aria-label={stage + '任务'}>
                 <button
                   className="ds-lane-head"
-                  title={'查看' + stage + '明细'}
+                  title={
+                    stage +
+                    ' · ' +
+                    list.length +
+                    ' 批 · 申报 ' +
+                    amount(total(list, 'amount')) +
+                    ' 吨，查看明细'
+                  }
                   onClick={() => {
-                    setStage(stage)
+                    filter({ stage })
                     showTable(true)
                   }}
                 >
-                  {stage}
-                  <b>{list.length}</b>
+                  <span className="dc-stage-icon">
+                    <Icon name={phaseIcons[i]} />
+                  </span>
+                  <span className="dc-stage-label">
+                    {stage} <b>{list.length}</b>
+                  </span>
                   <small>{amount(total(list, 'amount'))} 吨</small>
                 </button>
                 <div className="ds-lane-items">

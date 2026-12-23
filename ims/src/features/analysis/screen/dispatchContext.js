@@ -14,6 +14,9 @@ export const taskAreas = {
   handover: scales,
   routes: gallery,
 }
+export function viewForArea(area) {
+  return Object.keys(taskAreas).find((key) => taskAreas[key] === area) || 'tasks'
+}
 export const allSigned = '全部已签收'
 export const driverSteps = ['接单', '到达', '现场交接', '离开', '待签收']
 export const activeTask = (r) => ['已派车', '在途'].includes(r.status)
@@ -76,6 +79,7 @@ export function screenEntry(snapshot, current, params) {
         }
       : null
   return {
+    view: plan ? 'campus' : forecast ? view : viewForArea(area),
     area,
     stage:
       !forecast &&
@@ -85,7 +89,11 @@ export function screenEntry(snapshot, current, params) {
         ? stage
         : '',
     selection,
-    mode: forecast ? 'forecast' : plan || batch?.status === '待派车' ? 'dispatch' : 'overview',
+    mode: forecast
+      ? 'forecast'
+      : plan || batch?.status === '待派车' || (!batch && area === gallery)
+        ? 'dispatch'
+        : 'overview',
     fleet:
       plan || batch?.status === '待派车'
         ? '待派车'
@@ -95,7 +103,6 @@ export function screenEntry(snapshot, current, params) {
             ? '待预约'
             : '执行中',
     ids: plan && batch ? [batch.id] : null,
-    showTasks: !!view || !!id,
     indicators: !!defaults[current.role] || current.role === '调度员' || !!view,
     missing: !!id && !batch && !site && !['optimize', 'vehicles', 'in-transit'].includes(id),
   }

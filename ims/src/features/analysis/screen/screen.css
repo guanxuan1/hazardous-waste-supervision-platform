@@ -28,7 +28,6 @@ body:has(.ds-screen) {
   scroll-padding: 0;
 }
 .dispatch-workspace {
-  margin-left: var(--side);
   height: calc(100dvh - var(--top));
   min-width: 0;
 }

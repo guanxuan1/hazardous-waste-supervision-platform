@@ -18,12 +18,9 @@ function readLayout(key) {
   return Object.fromEntries(allKeys.map((id) => [id, saved?.[id] !== false]))
 }
 
-export function useModules(current, revealFleet = false) {
+export function useModules(current) {
   const key = 'ims.dispatch.modules.v1.' + (current.account ? current.id + '.' + current.role : 'guest')
-  const [modules, setModules] = useState(() => ({
-    ...readLayout(key),
-    ...(revealFleet ? { fleet: true } : {}),
-  }))
+  const [modules, setModules] = useState(() => readLayout(key))
   const trigger = useRef(null)
   function update(keys, visible) {
     const next = { ...modules }
@@ -50,7 +47,12 @@ export function ModuleMenu({ modules, trigger, update, mode, pure, selection, cl
     fleet: ['车辆调度', 'Truck', 'aqua'],
     water: ['废水转移', 'Droplets', 'cyan'],
     risk: ['风险工单', 'ShieldAlert', 'red'],
-    forecast: mode === 'device' ? ['设备监测', 'Activity', 'aqua'] : ['点位负荷', 'Gauge', 'aqua'],
+    forecast:
+      mode === 'device'
+        ? ['设备监测', 'Activity', 'aqua']
+        : mode === 'forecast'
+          ? ['点位负荷', 'Gauge', 'aqua']
+          : ['收运分析', 'ChartSpline', 'cyan'],
   }
   const count = allKeys.filter((key) => modules[key]).length
   function dismiss() {

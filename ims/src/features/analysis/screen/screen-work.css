@@ -7,23 +7,7 @@
   color: var(--aqua);
   padding: 0.5em;
 }
-@media (min-width: 961px) {
-  .dispatch-workspace:has(#rail) {
-    --side: clamp(174px, 13.5vw, 228px);
-  }
-  .ds-screen .ds-nav-toggle[data-collapsed='false'] {
-    display: none;
-  }
-  .dispatch-workspace:has(#rail) .ds-screen:not(:fullscreen) {
-    --side: clamp(220px, 18.5vw, 480px);
-  }
-}
 @media (min-width: 961px) and (max-width: 1250px) {
-  .dispatch-workspace:has(#rail) .ds-screen:not(:fullscreen) {
-    --gap: 7px;
-    --pad: 9px;
-    --side: clamp(212px, 21vw, 235px);
-  }
   .ds-screen:not(:fullscreen) .ds-header {
     min-height: 54px;
     gap: 0.65em;

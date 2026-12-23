@@ -1,4 +1,4 @@
-import { useState, useLayoutEffect, useRef, useEffect } from 'react'
+import { useState, useLayoutEffect, useRef } from 'react'
 import { useStreetCurves } from '../components/useStreetCurves'
 import { DetailMap, MAX_ZOOM, nextZoom } from '../components/DetailMap'
 import { Icon } from '../../../components/icons/Icon'
@@ -10,6 +10,7 @@ const layerNames = {
   risk: '风险标记',
   cars: '执行车辆',
   routes: '执行路线',
+  flows: '当日任务流向',
   planned: '预演路线',
   water: '废水线路',
   labels: '企业名称',
@@ -101,6 +102,8 @@ function useView(ref, city) {
     viewportWidth: w,
     viewportHeight: h,
     style: { width, height, left: (w - width) / 2 + dx, top: (h - height) / 2 + dy },
+    position: view,
+    restore: setView,
     events,
     center,
     reset,
@@ -219,6 +222,48 @@ function callouts(vehicles, transfer, active, replay, view) {
   }
   return result
 }
+// The overview connects declared origins and destinations. These links carry
+// no vehicle coordinates. Zoom and playback always use the road geometry.
+function dayFlows(jobs, model) {
+  const links = new Map()
+  for (const task of jobs) {
+    if (task.date !== model.today || task.status === '已批准') continue
+    const source = model.byName.get(task.company)
+    const target = model.byName.get(task.destination)
+    if (!source?.xy || !target?.xy || target === source) continue
+    const key = source.id + '/' + target.id
+    if (links.has(key)) continue
+    const [x, y] = source.xy,
+      [u, v] = target.xy
+    const bend = (x > u ? 1 : -1) * 0.46
+    const cx = (x + u) / 2 + (v - y) * bend,
+      cy = (y + v) / 2 - (u - x) * bend
+    links.set(key, `M${x} ${y} Q${cx} ${cy} ${u} ${v}`)
+  }
+  return [...links]
+}
+
+function DayFlows({ links }) {
+  return (
+    <svg className="dc-flows" viewBox="0 0 1000 740" fill="none" aria-hidden="true">
+      {links.map(([key, arc], i) => (
+        <g key={key} style={{ animationDelay: -i * 0.43 + 's' }}>
+          <path d={arc} strokeWidth="9" opacity=".13" />
+          <path d={arc} strokeWidth="2.4" opacity=".94" />
+          <path
+            className="dc-pulse"
+            d={arc}
+            pathLength="100"
+            strokeWidth="3.3"
+            strokeLinecap="round"
+            strokeDasharray="9 91"
+          />
+        </g>
+      ))}
+    </svg>
+  )
+}
+
 function Tracks({ items, selection }) {
   return (
     <svg
@@ -268,6 +313,10 @@ function Tracks({ items, selection }) {
 }
 
 export function CityMap({
+  jobs,
+  camera,
+  restoreCamera,
+  previewPlan,
   preview,
   model,
   mode,
@@ -334,17 +383,28 @@ export function CityMap({
       parseFloat(offset.top) * 7.4 + offset.marginTop * scale,
     ])
   }
+  const links =
+    mode === 'overview' &&
+    layers.flows &&
+    layers.sites &&
+    layers.centers &&
+    !selection &&
+    !query.trim() &&
+    !historyTrip &&
+    view.zoom === 1
+      ? dayFlows(jobs, model)
+      : []
   const hovered = model.byName.get(hover)
   const picked = selection?.name
-  useEffect(() => {
+  useLayoutEffect(() => {
     view.reset()
     tip(null)
     toggle(false)
   }, [zone, resetCount])
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (query.trim()) view.reset()
   }, [query])
-  useEffect(() => {
+  useLayoutEffect(() => {
     const selected = vehicles.find((t) => t.plate === selection?.plate)
     const coord = selected
       ? interpolate(selected.path, (replay?.percent ?? selected.percent) / 100)
@@ -352,6 +412,12 @@ export function CityMap({
     if (coord && view.zoom > 1) view.center(coord, view.zoom)
     tip(null)
   }, [picked, selection?.plate])
+  useLayoutEffect(() => {
+    if (restoreCamera?.position) view.restore(restoreCamera.position)
+  }, [restoreCamera])
+  useLayoutEffect(() => {
+    camera.current = view.position
+  }, [camera, view.position])
   const title =
     mode === 'forecast'
       ? loadTab
@@ -367,6 +433,15 @@ export function CityMap({
   return (
     <div
       className="ds-map"
+      data-overview={view.zoom === 1 && mode === 'overview' && !selection}
+      data-wide={
+        view.viewportWidth >= 600 &&
+        view.viewportWidth > 1.77 * view.viewportHeight &&
+        view.viewportHeight > 255 &&
+        view.zoom === 1 &&
+        model.city &&
+        !selection
+      }
       ref={ref}
       {...view.events}
       tabIndex={0}
@@ -384,6 +459,7 @@ export function CityMap({
         ) : (
           <img className="ds-base ds-local" alt="园区模拟路网" draggable={false} src="/assets/streets.svg" />
         )}
+        {links.length > 0 && <DayFlows links={links} />}
         <Tracks items={lines} selection={selection} />
         {active.map((r) => {
           const [color, tag] = markerStyle(r, mode, layers, month, risk, loadTab)
@@ -549,7 +625,8 @@ export function CityMap({
           </span>
         </div>
       ) : (
-        mode === 'dispatch' && (
+        mode === 'dispatch' &&
+        previewPlan && (
           <div className="ds-strategy">
             <button aria-pressed={metric === 0} onClick={() => choose(0)}>
               里程优先
@@ -572,22 +649,27 @@ export function CityMap({
       )}
       <div className="ds-map-foot">
         <div className="ds-legend">
+          {links.length > 0 && <span className="dc-flow-key">当日任务流向</span>}
           <span>
             <i className="aqua" />
             {mode === 'overview' ? '单位' : title} · {active.length} 家
           </span>
           <span>
-            <i className="violet" />
+            <Icon name="Building2" size={14} />
             处置
           </span>
           {mode === 'overview' && !historyTrip && (
             <>
-              <span>
-                <i className="blue" />
+              <span className="dc-moving">
+                <Icon name="Truck" size={14} />
                 在途
               </span>
-              <span>
-                <i className="cyan" />
+              <span className="dc-assigned">
+                <Icon name="Truck" size={14} />
+                已派车
+              </span>
+              <span className="cyan">
+                <Icon name="Droplets" size={14} />
                 废水
               </span>
             </>
