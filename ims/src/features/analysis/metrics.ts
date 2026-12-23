@@ -26,7 +26,7 @@ export function summary(data: Dataset, scope: Scope) {
   ]
   return { companies, batches, alerts, values }
 }
-export function report(data: Dataset, scope: Scope, metric: Weight | 'alerts') {
+function period(data: Dataset, scope: Scope) {
   const selected = during(scope)
   const batches = data.batches.filter((b) => selected(b) && b.status !== '已退回')
   const risks = data.alerts.filter(selected)
@@ -47,8 +47,26 @@ export function report(data: Dataset, scope: Scope, metric: Weight | 'alerts') {
   }
   const start = dateAt(scope.date, 1 - scope.span)
   const history = Array.from({ length: scope.span }, (_, i) => group(dateAt(start, i), 'date'))
+  return { start, history, batches, risks, group }
+}
+
+export function report(data: Dataset, scope: Scope, metric: Weight | 'alerts') {
+  const { start, history, batches, risks, group } = period(data, scope)
+  // Compare the same number of calendar days in the same zone, immediately before this range.
+  const previous = period(data, { ...scope, date: dateAt(start, -1) }).history
   const companies = Array.from(new Set([...batches, ...risks].map((row) => row.company)))
   const ranking = companies.map((name) => group(name, 'company')).sort((a, b) => b[metric] - a[metric])
-  return { start, history, ranking }
+  return { start, history, previous, ranking }
 }
 export type ReportItem = ReturnType<typeof report>['history'][number]
+
+export function recorded(rows: Batch[], field: Weight) {
+  return rows.filter((batch) => batch[field] != null)
+}
+
+// A missing handover, receipt or disposal measurement is different from a measured zero.
+export function reading(day: ReportItem, field: Weight | 'alerts') {
+  if (field !== 'alerts' && field !== 'amount' && day.list.length && !day.list.some((b) => b[field] != null))
+    return null
+  return day[field]
+}
