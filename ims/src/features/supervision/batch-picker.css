@@ -1,0 +1,312 @@
+dialog:has(.vf-picker) {
+  width: min(890px, 95vw);
+  max-height: 92dvh;
+  .modalBody {
+    padding: 0;
+  }
+}
+.vf-picker {
+  --picker-columns: minmax(128px, 1fr) minmax(200px, 1.85fr) minmax(75px, 0.7fr) minmax(128px, 1.25fr) 60px;
+  --edge: 1px solid #2a424e;
+  --mint: #60eed0;
+  --muted: #aac2cf;
+  color: #e8f6f9;
+  display: grid;
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  height: min(680px, calc(92dvh - 66px));
+  background: #0d1c25;
+  button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  button:focus-visible {
+    outline: 2px solid var(--mint);
+    outline-offset: -2px;
+  }
+  .vf-tools,
+  .vf-tools label,
+  .vf-groups,
+  .vf-flags,
+  .vf-pick-action,
+  .vf-pick-footer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .vf-tools {
+    padding: 18px 22px 12px;
+    gap: 12px;
+    label,
+    select {
+      min-width: 0;
+      border: 1px solid #365768;
+      border-radius: 10px;
+      background-color: #091820;
+      padding: 0 12px;
+      height: 40px;
+      font-size: 14px;
+      color: var(--muted);
+      &:focus-within {
+        border-color: var(--mint);
+      }
+    }
+    label {
+      flex: 1;
+    }
+    input.vf-search {
+      flex: 1;
+      min-width: 0;
+      width: 100%;
+      color: #f0fafa;
+      background: none;
+      outline: none;
+      padding: 0;
+      font: inherit;
+      box-shadow: none;
+      border: 0;
+      height: 100%;
+      &::placeholder {
+        color: #88a8b8;
+      }
+    }
+    select {
+      width: auto;
+      max-width: 35%;
+      color: #dceff4;
+      padding-right: 34px;
+    }
+  }
+  .vf-groups {
+    flex-wrap: wrap;
+    padding: 0 22px 16px;
+    button {
+      border: 1px solid #324c59;
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 13px;
+      color: #bfdae5;
+      white-space: nowrap;
+      b {
+        font: 500 13px var(--at-mono);
+        margin-left: 4px;
+      }
+      &:hover {
+        background: #18303c;
+      }
+      &[aria-pressed='true'] {
+        border-color: #398d80;
+        background: #153e3f;
+        color: var(--mint);
+      }
+    }
+  }
+  .vf-options {
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-color: #33535f transparent;
+    scrollbar-width: thin;
+    min-height: 0;
+  }
+  .vf-headers,
+  .vf-option {
+    display: grid;
+    grid-template-columns: var(--picker-columns);
+    gap: 12px;
+    align-items: center;
+    padding: 9px 22px;
+  }
+  .vf-headers {
+    color: #a7c3cf;
+    background: #172e39;
+    font-size: 12px;
+    padding-right: 31px;
+  }
+  .vf-option {
+    text-align: left;
+    width: 100%;
+    border-bottom: var(--edge);
+    font-size: 14px;
+    line-height: 1.45;
+    cursor: pointer;
+    min-height: 67px;
+    &:hover {
+      background: #152e38;
+    }
+    &[aria-current='true'] {
+      background: #113238;
+      box-shadow: inset 3px 0 var(--mint);
+      .vf-ref b,
+      .vf-pick-action {
+        color: var(--mint);
+      }
+    }
+    b,
+    .vf-quantity {
+      font: 500 14px var(--at-mono);
+      white-space: nowrap;
+    }
+    strong {
+      font-weight: 500;
+    }
+    small {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 4px;
+    }
+  }
+  .vf-flags {
+    flex-wrap: wrap;
+    gap: 5px;
+    span {
+      padding: 3px 7px;
+      color: #bed2dd;
+      font-size: 12px;
+      border-radius: 6px;
+      background: #213541;
+      white-space: nowrap;
+    }
+    [data-color='warn'] {
+      color: #ffc075;
+      background: #453328;
+    }
+    [data-color='info'] {
+      color: #9dd3ff;
+      background: #1b364e;
+    }
+  }
+  .vf-pick-action {
+    gap: 3px;
+    justify-content: end;
+    color: #93cfff;
+    font-size: 13px;
+  }
+  .vf-pick-footer {
+    justify-content: space-between;
+    font-size: 13px;
+    color: var(--muted);
+    border-top: var(--edge);
+    padding: 7px 22px;
+    button {
+      color: var(--mint);
+      min-height: 34px;
+    }
+  }
+  .vf-empty {
+    margin: 0;
+    text-align: center;
+    color: var(--muted);
+    padding: 36px 20px;
+  }
+}
+
+@media (max-width: 760px) {
+  .vf-picker {
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    .vf-tools {
+      padding: 14px 14px 9px;
+      gap: 7px;
+    }
+    .vf-tools label,
+    .vf-tools select {
+      font-size: 13px;
+      padding-left: 8px;
+    }
+    .vf-tools select {
+      padding-right: 8px;
+      min-width: 110px;
+    }
+    .vf-tools label {
+      padding-right: 6px;
+      gap: 5px;
+    }
+    .vf-groups {
+      gap: 5px;
+      padding: 0 14px 12px;
+      button {
+        padding: 8px;
+        font-size: 12px;
+      }
+      button b {
+        margin-left: 0;
+        font-size: 12px;
+      }
+    }
+    .vf-headers {
+      display: none;
+    }
+    .vf-option {
+      grid-template-columns: minmax(0, 1fr) auto;
+      padding: 13px 15px;
+      gap: 7px;
+      .vf-ref {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 5px 10px;
+      }
+      .vf-ref small {
+        margin: 0;
+      }
+      .vf-company {
+        grid-column: 1/-1;
+      }
+      .vf-quantity {
+        grid-column: 2;
+        grid-row: 3;
+        &::before {
+          content: '申报 ';
+          color: var(--muted);
+          font-size: 12px;
+        }
+        text-align: right;
+        font-size: 13px;
+      }
+      .vf-flags {
+        grid-column: 1;
+        grid-row: 3;
+      }
+    }
+    .vf-pick-action {
+      grid-column: 2;
+      grid-row: 1;
+    }
+    .vf-pick-footer {
+      padding: 4px 14px;
+    }
+  }
+}
+@media (max-width: 580px) {
+  .vf-picker .vf-groups {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    button {
+      grid-column: span 2;
+      padding-inline: 2px;
+    }
+    button:nth-child(n + 4) {
+      grid-column: span 3;
+    }
+  }
+}
+@media (max-width: 360px) {
+  .vf-picker .vf-tools .glyph {
+    display: none;
+  }
+  .vf-picker .vf-groups button,
+  .vf-picker .vf-groups button b {
+    font-size: 11px;
+  }
+}
+@media (max-height: 500px) {
+  .vf-picker {
+    height: auto;
+    .vf-options {
+      max-height: 55dvh;
+    }
+  }
+}
