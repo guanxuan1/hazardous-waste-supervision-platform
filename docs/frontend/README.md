@@ -48,7 +48,7 @@
 
 ### 收运数据视图
 
-收运调度仅在 `#cockpit/screen` 渲染。`router/navigation.ts` 兼容原批次、预约、任务、交接、司机反馈、路线、周计划、预测及沙盘地址。无旧地址参数时按现有岗位选择常用视图。菜单只登记 `DispatchPage.tsx`。`WorkspaceLayout` 复用顶栏、全局弹窗及左侧导航，`dispatchViews` 提供大屏内部的八个切换入口。嵌入时内容区高度扣除实际顶栏高度，宽度跟随左栏开关，手机可从标题前的菜单打开抽屉。原收运页不加入工作台连续滚动区。
+收运调度仅在 `#cockpit/screen` 渲染。`router/navigation.ts` 兼容原批次、预约、任务、交接、司机反馈、路线、周计划、预测及沙盘地址。无旧地址参数时按现有岗位选择常用视图。菜单只登记 `DispatchPage.tsx`。`WorkspaceLayout` 复用顶栏及全局弹窗，收运大屏占满顶栏下方的内容区。`dispatchViews` 提供八个切换入口。点击标题前的菜单或再次点击顶栏“收运调度”时，桌面显示临时菜单，手机打开抽屉，选择后自动关闭。弹出菜单与地图下方“任务范围”选择器共用 `dispatchGroups`。地图专题独立于业务选择。办理时临时替换两侧面板和底部列表，使用 `useDispatchScene` 返回原视野与筛选。原收运页不加入工作台连续滚动区。
 
 `features/analysis/screen/TaskStrip.jsx` 与 `TaskCards.jsx` 共用筛选集合和勾选集合，表格及 CSV 使用全部命中记录。交接双环和点位需求图按各自的全部筛选结果计算刻度。`useTableView` 在当前标签页按视图记忆图表或表格偏好，存储不可用时仍可切换。`ForecastWork` 查询点位与计划，改造档案操作与基础档案共用。
 
