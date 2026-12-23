@@ -1,0 +1,52 @@
+.sv-detail {
+  display: grid;
+  gap: 14px;
+  overflow-wrap: anywhere;
+  .kv {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .kv > div {
+    min-width: 0;
+  }
+  .kv b {
+    overflow-wrap: anywhere;
+  }
+  @media (max-width: 460px) {
+    .kv > div:first-child,
+    .kv > div:nth-child(4) {
+      grid-column: 1 / -1;
+    }
+  }
+  .sv-trigger {
+    --risk: #90cdff;
+    &[data-risk='高风险'] {
+      --risk: #ff928e;
+    }
+    &[data-risk='中风险'] {
+      --risk: #ffc183;
+    }
+    border: 1px solid color-mix(in srgb, var(--risk) 32%, transparent);
+    background: color-mix(in srgb, var(--risk) 8%, transparent);
+    padding: 16px;
+    border-radius: 12px;
+  }
+  .sv-trigger h3 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--risk);
+  }
+  .sv-trigger p {
+    margin: 10px 0 0;
+    line-height: 1.65;
+  }
+  h3 small {
+    font-weight: 400;
+    margin-left: 6px;
+  }
+  .timeline {
+    margin-block: 0;
+  }
+}
