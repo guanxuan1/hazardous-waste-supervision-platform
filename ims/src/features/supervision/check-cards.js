@@ -1,3 +1,4 @@
+import { anomalyThreshold } from './measurement-checks.js'
 import { esc, delta, fmt, pct } from '../../components/operations/ui.js'
 import { card, deck, facts, feature } from '../shared/record-cards.js'
 import { weights } from '../shared/weights.js'
@@ -40,17 +41,32 @@ export function theoryCards(c, actions) {
     }),
   )
 }
+
+export function measurementTone(flag) {
+  if (flag === '交接签收偏差' || flag === '申报量异常线索') return 'amber'
+  if (flag === '待签收校验' || flag === '样本不足') return 'blue'
+  return 'teal'
+}
+
+function sampleEvidence(r) {
+  const distance = r.score == null ? '样本不足' : (r.score * 100).toFixed(1) + '%'
+  const sample = '同代码历史样本 ' + r.peers + ' 批' + (r.peers < 3 ? '，至少需 3 批' : '')
+  const verdict = r.score == null ? '暂不判定' : r.score > anomalyThreshold ? '超出，需人工核实' : '未超出'
+  return (
+    feature('ScanLine', '第 3 近邻相对距离', distance, sample) +
+    facts([
+      ['申报量', fmt(r.amount) + ' 吨'],
+      ['判定阈值 35%', verdict],
+    ])
+  )
+}
+
 export function measurementCards(c, actions) {
   const anomalies = c.page === 'anomalies'
   return deck(c, anomalies ? '样本卡' : '计量卡', 'Scale', (r, all) => {
     const gap = delta(r)
-    const distance = r.score == null ? '样本不足' : (r.score * 100).toFixed(1) + '%'
     const body = anomalies
-      ? feature('ScanLine', '第 3 近邻相对距离', distance, '同代码历史样本 ' + r.peers + ' 批') +
-        facts([
-          ['申报量', fmt(r.amount) + ' 吨'],
-          ['判定阈值', '35%'],
-        ])
+      ? sampleEvidence(r)
       : weights(
           r,
           [
@@ -69,7 +85,7 @@ export function measurementCards(c, actions) {
       title: r.company,
       sub: r.code + ' · ' + r.waste,
       status: r.flag,
-      tone: gap || (anomalies && r.score > 0.35) ? 'amber' : gap === 0 ? 'teal' : 'blue',
+      tone: measurementTone(r.flag),
       body,
       foot: esc(r.date),
       actions: actions(r),

@@ -1,0 +1,116 @@
+.fleet-shell[data-feature='supervision'] .measure-view {
+  [data-tone='teal'] {
+    --result-color: #72e4c5;
+  }
+  [data-tone='amber'] {
+    --result-color: #ffb36d;
+  }
+  [data-tone='blue'] {
+    --result-color: #87c8ff;
+  }
+
+  .measure-flag,
+  .record-card[data-tone] .batch-top .tag {
+    color: var(--result-color);
+    background: color-mix(in srgb, var(--result-color) 11%, transparent);
+  }
+
+  .measure-summary {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-columns: minmax(108px, 0.64fr);
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 5px;
+    padding: 6px;
+    border: 1px solid #29414c;
+    border-radius: 16px;
+    background: #0d1c24;
+  }
+
+  .measure-summary button {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 12px;
+    min-width: 0;
+    padding: 10px clamp(10px, 1.15cqw, 20px);
+    border: 1px solid transparent;
+    border-radius: 11px;
+    background: transparent;
+    text-align: left;
+    color: #d4e4ea;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.5;
+    cursor: pointer;
+
+    &:first-child {
+      --result-color: #72e4c5;
+      grid-template-columns: 1fr;
+      gap: 0;
+    }
+    &:hover {
+      background: #19303b;
+    }
+    &[aria-pressed='true'] {
+      background: color-mix(in srgb, var(--result-color) 9%, transparent);
+      border-color: color-mix(in srgb, var(--result-color) 50%, transparent);
+    }
+    &:focus-visible {
+      outline: 2px solid var(--result-color);
+      outline-offset: 1px;
+    }
+    b,
+    small {
+      font-family: var(--at-mono);
+      font-weight: 400;
+      white-space: nowrap;
+    }
+    b {
+      font-size: 17px;
+      color: #f2fbff;
+    }
+    small {
+      grid-area: 2 / 2;
+      font-size: 13px;
+      color: var(--result-color);
+      text-align: right;
+    }
+    i {
+      grid-area: 2 / 1;
+      height: 5px;
+      border-radius: 5px;
+      background: linear-gradient(to right, var(--result-color) var(--share), #29414c var(--share));
+    }
+  }
+
+  @container desk (width < 1060px) {
+    .measure-summary button {
+      gap: 3px 6px;
+      font-size: 13px;
+      span {
+        grid-column: 1 / -1;
+      }
+      b {
+        font-size: 15px;
+      }
+      i {
+        grid-area: 3 / 1 / auto / -1;
+      }
+    }
+  }
+  @container desk (width < 760px) {
+    .measure-summary {
+      grid-auto-flow: row;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .measure-summary:has(> :nth-child(5)) button:first-child {
+      grid-column: 1 / -1;
+      grid-template-columns: 1fr auto;
+      span {
+        grid-column: auto;
+      }
+    }
+  }
+}

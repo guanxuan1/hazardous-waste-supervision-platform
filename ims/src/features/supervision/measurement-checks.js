@@ -27,3 +27,14 @@ export function measurementRows(batches, { include = () => true, classify = meas
 export function handoverRows(batches) {
   return measurementRows(batches, { include: (batch) => batch.handover != null })
 }
+
+export const anomalyThreshold = 0.35
+
+export function anomalyRows(batches) {
+  return measurementRows(batches, {
+    classify({ score }) {
+      if (score == null) return '样本不足'
+      return score > anomalyThreshold ? '申报量异常线索' : '未发现偏差'
+    },
+  })
+}
