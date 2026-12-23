@@ -18,7 +18,7 @@ const searchHints = {
   vehicles: '搜索车牌、驾驶员或废物代码',
   people: '搜索姓名、岗位或单位',
   devices: '搜索设备、安装位置或单位',
-  wastes: '搜索废物名称、代码或包装',
+  wastes: '搜索废水名称、类别、代码或包装',
   contracts: '搜索合同名称、编号或签约单位',
 }
 

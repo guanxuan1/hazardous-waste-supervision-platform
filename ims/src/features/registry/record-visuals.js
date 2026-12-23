@@ -63,7 +63,7 @@ export function instrumentPanel(r) {
 export function wastePanel(r, data) {
   const points = data.sites.filter(s => s.code === r.code)
   const batches = data.batches.filter(b => b.code === r.code)
-  return feature('Recycle', '废物代码', r.code, '包装方式 · ' + r.package, containerArt(r.package)) +
+  return feature('Recycle', '废水代码', r.code, '包装方式 · ' + r.package, containerArt(r.package)) +
     facts([['关联点位', points.length + ' 个'], ['产废批次', batches.length + ' 批'], ['累计签收', fmt(sum(batches, 'received')) + ' 吨']])
 }
 

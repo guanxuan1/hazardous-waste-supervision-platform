@@ -11,6 +11,6 @@
 | 车辆档案 | [#vehicles](http://127.0.0.1:8791/ims/#vehicles) | [VehiclesPage.js](pages/VehiclesPage.js) |
 | 人员档案 | [#people](http://127.0.0.1:8791/ims/#people) | [PeoplePage.js](pages/PeoplePage.js) |
 | 设备档案 | [#devices](http://127.0.0.1:8791/ims/#devices) | [DevicesPage.js](pages/DevicesPage.js) |
-| 废物分类与代码 | [#wastes](http://127.0.0.1:8791/ims/#wastes) | [WastesPage.js](pages/WastesPage.js) |
+| 废水类别与代码 | [#wastes](http://127.0.0.1:8791/ims/#wastes) | [WastesPage.js](pages/WastesPage.js) |
 | 合同与资质管理 | [#contracts](http://127.0.0.1:8791/ims/#contracts) | [ContractsPage.js](pages/ContractsPage.js) |
 | 实验室改造档案 | [#labs](http://127.0.0.1:8791/ims/#labs) | [LabsPage.js](pages/LabsPage.js) |

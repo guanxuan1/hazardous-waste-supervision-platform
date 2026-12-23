@@ -11,7 +11,7 @@ const covers: Record<string, [number, string, keyof Dataset, string, string]> = 
   vehicles: [3, '装备与改造', 'vehicles', '辆', '查看车辆核载、运输资质与可用时段'],
   people: [4, '主体与资质', 'people', '人', '核对所属单位、岗位与资质有效期'],
   devices: [5, '装备与改造', 'devices', '台', '查看设备读数、校准与维护记录'],
-  wastes: [6, '产废与暂存', 'wastes', '项', '查询废物类别、代码与包装方式'],
+  wastes: [6, '产废与暂存', 'wastes', '项', '查询废水类别、代码与包装方式'],
   contracts: [7, '主体与资质', 'contracts', '份', '核对产废企业、处置单位与合同有效期'],
   labs: [8, '装备与改造', 'sites', '个产废点', '查看实验室改造版本、投运状态与收运计划'],
   registry: [-1, '主体与资质', 'companies', '家', '按企业查阅产废点、人员、设备和批次'],

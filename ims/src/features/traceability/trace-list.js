@@ -1,10 +1,10 @@
-import { btn, fmt, icon, link, table } from '../../../components/operations/ui.js'
-import { workArea } from '../../logistics/components/shared.js'
-import { ribbon } from '../../shared/record-cards.js'
-import { batchCards } from '../batch-cards.js'
-import { batchScope } from '../batch-table.js'
+import { btn, fmt, icon, link, table } from '../../components/operations/ui.js'
+import { workArea } from '../logistics/components/shared.js'
+import { ribbon } from '../shared/record-cards.js'
+import { batchCards } from './batch-cards.js'
+import { batchScope } from './batch-table.js'
 
-export default function TraceabilityPage(c) {
+export default function renderList(c, showOrder) {
   const { rows } = batchScope(c)
   const head = ribbon([
     ['batches', 'Package', '产废批次', rows.length, '批'],
@@ -19,7 +19,9 @@ export default function TraceabilityPage(c) {
     ['receipts', 'BadgeCheck', '已登记回执', rows.filter((r) => r.receipt).length, '份'],
   ])
   const actions = (b) =>
-    btn('证据链', () => c.detail(b.id), 'compact') + link('全过程追溯', 'trace/' + b.id, 'primary compact')
+    btn('查看图谱', () => showOrder(b.id), 'compact') +
+    btn('证据链', () => c.detail(b.id), 'compact') +
+    link('全过程追溯', 'trace/' + b.id, 'primary compact')
   const quantities = [
     ['申报', 'amount'],
     ['交接', 'handover'],

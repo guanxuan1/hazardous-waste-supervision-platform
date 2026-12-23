@@ -4,7 +4,7 @@
 
 | 功能 | 本地预览 | 页面入口 |
 | --- | --- | --- |
-| 溯源总览 | [#traceability](http://127.0.0.1:8791/ims/#traceability) | [TraceabilityPage.js](pages/TraceabilityPage.js) |
+| 溯源总览 | [#traceability](http://127.0.0.1:8791/ims/#traceability) | [TraceabilityPage.tsx](pages/TraceabilityPage.tsx) |
 | 试剂管理 | [#reagents](http://127.0.0.1:8791/ims/#reagents) | [ReagentsPage.js](pages/ReagentsPage.js) |
 | 产废画像 | [#profiles](http://127.0.0.1:8791/ims/#profiles) | [ProfilesPage.js](pages/ProfilesPage.js) |
 | 产废监测 | [#monitor](http://127.0.0.1:8791/ims/#monitor) | [MonitorPage.js](pages/MonitorPage.js) |

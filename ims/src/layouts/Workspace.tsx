@@ -35,7 +35,7 @@ const BusinessSection = memo(function BusinessSection({
   const archive = gallery ? undefined : archiveIndex.get(page)
   const content = (
     <section className="fleet-desk" tabIndex={-1} aria-label={context.titles[page]}>
-      {gallery ? (
+      {gallery || page === 'traceability' ? (
         <h1 className="archive-sr">{context.titles[page]}</h1>
       ) : (
         <div className="fleet-desk-heading">
@@ -85,8 +85,11 @@ function WorkspaceLayout({ route, state, current, active, entry, flow }: LayoutP
   useLayoutEffect(() => setCollapsed(false), [active.section])
   const section = drawer ?? active.section
   const dispatchMenu = landings[section] === 'dispatch'
+  const standalone = route.feature === 'registry' || route.page === 'traceability'
   const showRail =
-    section >= 0 && landings[section] !== 'registry' && (drawer !== null || (!dispatchMenu && !collapsed))
+    section >= 0 &&
+    landings[section] !== 'registry' &&
+    (drawer !== null || (!collapsed && active.page !== 'traceability' && !dispatchMenu))
   const [revision, refresh] = useReducer((x: number) => x + 1, 0)
   const context = useMemo(
     () => operations(state, current, active, refresh),
@@ -134,7 +137,7 @@ function WorkspaceLayout({ route, state, current, active, entry, flow }: LayoutP
               key={page}
               route={flow.pages[page]}
               hidden={
-                route.feature === 'registry' ? page !== route.page : flow.pages[page].feature === 'registry'
+                standalone ? page !== route.page : flow.pages[page].feature === 'registry' || page === 'traceability'
               }
               state={state}
               current={current}

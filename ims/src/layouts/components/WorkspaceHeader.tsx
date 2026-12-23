@@ -61,33 +61,39 @@ export function WorkspaceHeader({
           <Icon name="Gauge" size={20} />
         </a>
         <nav className="moduleNav" aria-label="业务模块">
-          {menus.map(([name, icon], index) => (
-            <a
-              id={'module-' + index}
-              key={name}
-              href={landings[index] === 'dispatch' ? '#cockpit/screen' : '#' + landings[index]}
-              aria-current={section === index ? 'location' : undefined}
-              aria-expanded={section === index && landings[index] === 'dispatch' ? drawer === index : undefined}
-              className={selected === index ? 'selected' : ''}
-              onClick={(event) => {
-                if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
-                if (landings[index] === 'registry' || (landings[index] === 'dispatch' && index !== section)) {
-                  setDrawer(null)
-                  return
-                }
-                if (landings[index] === 'dispatch' || matchMedia('(max-width: 960px)').matches) {
-                  event.preventDefault()
-                  setDrawer(drawer === index ? null : index)
-                } else {
-                  if (section === index && collapsed) event.preventDefault()
-                  expand()
-                }
-              }}
-            >
-              <Icon name={icon} size={17} />
-              {name}
-            </a>
-          ))}
+          {menus.map(
+            ([name, icon], index) =>
+              landings[index] !== 'disposalOverview' && (
+                <a
+                  id={'module-' + index}
+                  key={name}
+                  href={landings[index] === 'dispatch' ? '#cockpit/screen' : '#' + landings[index]}
+                  aria-current={section === index ? 'location' : undefined}
+                  aria-expanded={section === index && landings[index] === 'dispatch' ? drawer === index : undefined}
+                  className={selected === index ? 'selected' : ''}
+                  onClick={(event) => {
+                    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+                    if (
+                      ['registry', 'traceability'].includes(landings[index]) ||
+                      (landings[index] === 'dispatch' && index !== section)
+                    ) {
+                      setDrawer(null)
+                      return
+                    }
+                    if (landings[index] === 'dispatch' || matchMedia('(max-width: 960px)').matches) {
+                      event.preventDefault()
+                      setDrawer(drawer === index ? null : index)
+                    } else {
+                      if (section === index && collapsed) event.preventDefault()
+                      expand()
+                    }
+                  }}
+                >
+                  <Icon name={icon} size={17} />
+                  {name}
+                </a>
+              ),
+          )}
         </nav>
         <div className="topTools flex">
           {data.companies.some((c) => c.scenario === 'dongguan') && (
