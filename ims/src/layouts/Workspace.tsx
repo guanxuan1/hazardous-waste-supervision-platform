@@ -84,13 +84,14 @@ function WorkspaceLayout({ route, state, current, active, entry, flow }: LayoutP
   const [collapsed, setCollapsed] = useState(false)
   useLayoutEffect(() => setCollapsed(false), [active.section])
   const section = drawer ?? active.section
-  const showRail = section >= 0 && landings[section] !== 'registry' && (drawer !== null || !collapsed)
+  const dispatchMenu = landings[section] === 'dispatch'
+  const showRail =
+    section >= 0 && landings[section] !== 'registry' && (drawer !== null || (!dispatchMenu && !collapsed))
   const [revision, refresh] = useReducer((x: number) => x + 1, 0)
   const context = useMemo(
     () => operations(state, current, active, refresh),
     [state, current, active, revision],
   )
-  const dispatchRail = entry && landings[section] === 'dispatch'
   function navigation(page: string, onView?: (view: string) => void) {
     return (
       showRail && (
@@ -120,7 +121,7 @@ function WorkspaceLayout({ route, state, current, active, entry, flow }: LayoutP
         collapsed={collapsed}
         expand={() => setCollapsed(false)}
       />
-      {!dispatchRail && navigation(active.page)}
+      {!dispatchMenu && navigation(active.page)}
       {error && flow && (
         <div className="hint warning flow-warning" role="alert">
           {error} <Refresh />
@@ -148,13 +149,9 @@ function WorkspaceLayout({ route, state, current, active, entry, flow }: LayoutP
               current={current}
               entry={entry}
               inert={drawer !== null}
-              collapsed={collapsed}
-              showNavigation={() => {
-                if (matchMedia('(max-width: 960px)').matches) setDrawer(active.section)
-                else setCollapsed(false)
-              }}
+              showNavigation={() => setDrawer(active.section)}
               renderNavigation={(view: string, pick: (key: string) => void) =>
-                dispatchRail &&
+                dispatchMenu &&
                 navigation(view, (key) => {
                   pick(key)
                   setDrawer(null)

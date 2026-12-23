@@ -64,6 +64,7 @@ function caption(k, kind) {
   if (k === 'day') return kind === 'pickup' ? '预约日' : '检测日'
   return fields[k]
 }
+export { detail as waterDetail }
 function detail(c, r) {
   const pairs = Object.keys(fields)
     .filter((k) => r[k] != null && r[k] !== '')

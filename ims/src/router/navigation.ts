@@ -53,6 +53,13 @@ export const dispatchViews = {
   campus: '园区调度沙盘',
   driver: '司机任务反馈',
 }
+export const dispatchGroups = [
+  { name: '调度总览', views: ['tasks'] },
+  { name: '预测与计划', views: ['forecast', 'weekly'] },
+  { name: '预约与派车', views: ['booking', 'routes', 'campus'] },
+  { name: '执行与签收', views: ['driver', 'handover'] },
+] as const satisfies readonly { name: string; views: readonly (keyof typeof dispatchViews)[] }[]
+
 const dispatchEntries = [...Object.keys(dispatchViews), 'dispatch', 'tracking']
 export function dispatchTarget(pathname: string, search: string) {
   const [entry, id] = pathname.replace(/^\//, '').split('/')

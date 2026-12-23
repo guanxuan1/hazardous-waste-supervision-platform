@@ -67,6 +67,7 @@ export function WorkspaceHeader({
               key={name}
               href={landings[index] === 'dispatch' ? '#cockpit/screen' : '#' + landings[index]}
               aria-current={section === index ? 'location' : undefined}
+              aria-expanded={section === index && landings[index] === 'dispatch' ? drawer === index : undefined}
               className={selected === index ? 'selected' : ''}
               onClick={(event) => {
                 if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
@@ -74,12 +75,11 @@ export function WorkspaceHeader({
                   setDrawer(null)
                   return
                 }
-                if (matchMedia('(max-width: 960px)').matches) {
+                if (landings[index] === 'dispatch' || matchMedia('(max-width: 960px)').matches) {
                   event.preventDefault()
                   setDrawer(drawer === index ? null : index)
                 } else {
-                  if (section === index && (collapsed || landings[index] === 'dispatch'))
-                    event.preventDefault()
+                  if (section === index && collapsed) event.preventDefault()
                   expand()
                 }
               }}
