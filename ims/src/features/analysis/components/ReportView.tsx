@@ -1,5 +1,5 @@
 import type { View } from '../../supervision/operations'
-import { useReport, type ReportMetric } from '../hooks/useReport'
+import { useReport, type ReportMetric, type ReportResult } from '../hooks/useReport'
 import { Metrics } from './Metrics'
 import { CompanyTable } from './CompanyTable'
 import { ReportCharts } from './ReportCharts'
@@ -13,14 +13,26 @@ export function ReportView({ context, metric }: View & { metric: ReportMetric })
     </div>
   )
 }
-export function ReportContent({ result }: { result: ReturnType<typeof useReport> }) {
+export function ReportContent({
+  result,
+  onMeasure,
+}: {
+  result: ReportResult
+  onMeasure?: (index: number) => void
+}) {
   return (
     <>
-      <ReportCharts {...result} />
+      <ReportCharts result={result} overview={!!onMeasure} />
+      <CompanyTable
+        title={result.title}
+        rows={result.ranking}
+        show={result.show}
+        metric={onMeasure ? result.metric : undefined}
+        onMeasure={onMeasure}
+      />
       <div className="hint">
         按申报日期汇总同批次的最新数量，退回申报不计入。预警按生成日期汇总，办结率为其中已办结工单的占比。
       </div>
-      <CompanyTable title={result.title} rows={result.ranking} show={result.show} />
     </>
   )
 }
