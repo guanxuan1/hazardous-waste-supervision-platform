@@ -76,7 +76,10 @@ async function main() {
     await page.setViewportSize({ width: 1440, height: 970 })
     await page.goto(base + 'campus')
     await page.locator('.ds-paths .gold polyline').first().waitFor({ state: 'attached' })
-    assert.equal(await page.locator('.ds-point:not(.is-center)').count(), 47)
+    // The sandbox projects only the selected origins and their receiving centers.
+    assert.equal(await page.locator('.ds-point:not(.is-center)').count(), 6)
+    assert.equal(await page.locator('.ds-plan-strip article').count(), 6)
+    assert.equal(await page.locator('.ds-truck').count(), 0)
     assert.equal(await page.locator('.ds-point.is-center').count(), 3)
     await page.getByText('图层', { exact: true }).click()
     await page.getByLabel('周预测', { exact: true }).check()

@@ -114,7 +114,7 @@ async function main() {
     await page.keyboard.press('Escape')
     await tip.waitFor({ state: 'hidden' })
     for (const [view, marker, stage, zoom] of [
-      ['campus', '.ds-truck'],
+      ['routes', '.ds-truck'],
       ['dispatch/PC-2612-085', '.ds-truck', '.ds-map', '.ds-zoom'],
       ['cockpit', '.dg-car', '.dg-stage', '.dg-zoom'],
     ]) {

@@ -3,7 +3,7 @@
 const { chromium } = require('playwright')
 const assert = require('node:assert/strict')
 const url = 'http://127.0.0.1:' + Number(process.env.WASTE_PORT || 18850) + '/ims/#cockpit/screen'
-const names = ['车辆调度', '废水转移', '风险工单', '点位负荷']
+const names = ['车辆调度', '废水转移', '风险工单', '收运分析']
 const selectors = ['.ds-fleet', '.ds-water', '.ds-risk', '.ds-forecast']
 
 async function main() {
@@ -111,7 +111,7 @@ async function main() {
     await check(0)
     await trigger.click()
     await switchFor('车辆调度').click()
-    await switchFor('点位负荷').click()
+    await switchFor('收运分析').click()
     await byName('关闭模块设置').click()
     await check(9)
     await byName('只看地图').click()
@@ -151,6 +151,13 @@ async function main() {
       await menu.waitFor({ state: 'hidden' })
     }
     await page.setViewportSize({ width: 1440, height: 900 })
+    await ui('.ds-modes').getByText('点位负荷').click()
+    await byName('隐藏点位负荷').click()
+    await check(7)
+    await trigger.click()
+    await switchFor('点位负荷').click()
+    await trigger.click()
+    await ui('.ds-load').first().waitFor()
     await ui('.ds-modes').getByText('设备监测').click()
     await byName('隐藏设备监测').click()
     await check(7)
