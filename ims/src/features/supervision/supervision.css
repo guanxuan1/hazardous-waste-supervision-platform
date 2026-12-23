@@ -1,0 +1,598 @@
+/* Keep the ten supervision pages independent of the other workbench themes. */
+.fleet-shell[data-feature='supervision'] .fleet-desk .lg-work {
+  --sv-edge: 1px solid #29414c;
+  --sv-base: linear-gradient(112deg, #11242c, #0e1c26);
+  --sv-text: #effafb;
+  --sv-muted: #aac2cd;
+  --sv-radius: 15px;
+  gap: var(--gap);
+
+  .kpis {
+    gap: 12px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .kpis .kpi.metric {
+    --accent: #57ebcd;
+    display: block;
+    min-height: 0;
+    padding: 15px 19px;
+    border: var(--sv-edge);
+    border-radius: var(--sv-radius);
+    color: var(--sv-muted);
+    background: var(--sv-base);
+    font-size: 13px;
+    &:nth-child(2) {
+      --accent: #98cfff;
+    }
+    &:nth-child(3) {
+      --accent: #b6a4ff;
+    }
+    &:nth-child(4) {
+      --accent: #ffc183;
+    }
+    &:is(:hover, :focus-visible, [aria-current]) {
+      border-color: var(--accent);
+      background: linear-gradient(115deg, color-mix(in srgb, var(--accent) 12%, #10242b), #10222a);
+    }
+    &[aria-current] {
+      box-shadow: inset 0 -2px var(--accent);
+    }
+    .klabel {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 15px;
+      font-weight: 550;
+      color: #d5e8ed;
+    }
+    .klabel .glyph {
+      color: var(--accent);
+    }
+    .klabel .glyph:first-child {
+      width: 28px;
+      height: 28px;
+      background: color-mix(in srgb, var(--accent) 12%, transparent);
+      padding: 5px;
+      border-radius: 8px;
+    }
+    strong {
+      display: inline-block;
+      color: var(--sv-text);
+      font: 500 clamp(31px, 3.05cqw, 42px)/1.15 var(--at-mono);
+      margin: 9px 5px 0 0;
+    }
+    small {
+      color: var(--sv-muted);
+      font-size: 13px;
+      margin: 3px 0 0;
+    }
+  }
+  .kpis:has(.metric[href='#alerts/open']) .kpi.metric {
+    &:first-child {
+      --accent: #ff968d;
+    }
+    &:last-child {
+      --accent: #62e8cc;
+    }
+    @container desk (width >= 940px) {
+      small {
+        position: absolute;
+        right: 18px;
+        bottom: 19px;
+      }
+    }
+  }
+  .hint,
+  .lg-info {
+    background: #10262e;
+    color: #bad3dc;
+    border: 1px solid #24444e;
+    padding: 11px 16px;
+    font-size: 14px;
+    line-height: 1.65;
+    border-radius: 11px;
+  }
+  .panel.gridcard {
+    scroll-margin-block-start: 12px;
+    .view-heading h2 {
+      font-size: 19px;
+    }
+    .filters select:has(option:checked:not([value=''])) {
+      color: #76f0dc;
+      border-color: #348578;
+    }
+  }
+  .record-deck .record-card {
+    border: var(--sv-edge);
+    border-radius: var(--sv-radius);
+    background: var(--sv-base);
+    padding: clamp(15px, 1.6cqw, 22px);
+    gap: 12px;
+    .record-feature {
+      border-radius: 10px;
+      background: #0b1921;
+    }
+    .batch-foot {
+      gap: 6px;
+    }
+    .task-notes {
+      color: #bbcfd9;
+    }
+  }
+  [data-risk='高风险'] {
+    --risk: #ff918b;
+  }
+  [data-risk='中风险'] {
+    --risk: #ffc078;
+  }
+  [data-risk='低风险'] {
+    --risk: #89c6ff;
+  }
+  .sv-insights {
+    display: grid;
+    grid-template-columns: minmax(0, 0.87fr) minmax(0, 1.13fr);
+    gap: var(--gap);
+    button {
+      border: 1px solid transparent;
+      border-radius: 7px;
+      font: inherit;
+      color: inherit;
+      background: transparent;
+      cursor: pointer;
+      &:enabled:hover {
+        background: #79e3dc12;
+        color: #fff;
+      }
+      &[aria-pressed='true'] {
+        border-color: #55e5ce;
+        background: #58eed41c;
+        color: #defffc;
+      }
+      &:focus-visible {
+        outline: 2px solid #79f9e6;
+        outline-offset: 1px;
+      }
+      &:disabled {
+        cursor: default;
+      }
+    }
+  }
+  .sv-panel {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    gap: 12px;
+    min-width: 0;
+    padding: 18px 20px;
+    background: var(--sv-base);
+    border: var(--sv-edge);
+    border-radius: var(--sv-radius);
+    color: var(--sv-text);
+  }
+  .sv-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+    h2 {
+      font-size: 19px;
+      font-weight: 600;
+    }
+    span,
+    small {
+      font-size: 13px;
+      font-weight: 400;
+      color: var(--sv-muted);
+    }
+  }
+  .sv-status {
+    display: grid;
+    align-items: center;
+    grid-template-columns: minmax(0, 0.8fr) minmax(190px, 1.2fr);
+    gap: clamp(12px, 1.6cqw, 28px);
+    [data-state='待核查'] {
+      --state: #ffbc73;
+    }
+    [data-state='待补证'] {
+      --state: #c2a2ff;
+    }
+    [data-state='复核中'] {
+      --state: #6eafff;
+    }
+    [data-state='已办结'] {
+      --state: #4edfc2;
+    }
+  }
+  .sv-ring {
+    width: min(100%, 170px);
+    justify-self: center;
+    position: relative;
+    svg {
+      display: block;
+      width: 100%;
+    }
+    circle[data-state] {
+      stroke: var(--state);
+    }
+    div {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-content: center;
+      text-align: center;
+      color: var(--sv-muted);
+      font-size: 13px;
+      gap: 4px;
+    }
+    b {
+      font: 500 clamp(26px, 2.5cqw, 40px)/1 var(--at-mono);
+      color: var(--sv-text);
+    }
+  }
+  .sv-legend {
+    display: grid;
+    gap: 3px;
+    button {
+      display: grid;
+      grid-template-columns: 8px 1fr auto 27%;
+      justify-items: start;
+      align-items: center;
+      padding: 8px;
+      gap: 9px;
+      font-size: 14px;
+      color: #cde2e8;
+      i {
+        width: 8px;
+        height: 8px;
+        border-radius: 3px;
+        background: var(--state);
+      }
+      b {
+        font-weight: 500;
+        color: var(--sv-text);
+      }
+      small {
+        justify-self: end;
+        color: var(--sv-muted);
+        font: 400 13px var(--at-mono);
+      }
+    }
+  }
+  .sv-matrix {
+    overflow-x: auto;
+    width: 100%;
+    align-self: center;
+    table {
+      table-layout: auto;
+      width: 100%;
+      min-width: 0;
+      border-collapse: separate;
+      border-spacing: 6px 4px;
+      white-space: nowrap;
+    }
+    table tbody tr,
+    table tbody tr:is(:hover, :focus-within) {
+      background: transparent;
+    }
+    table :is(td, th) {
+      height: auto;
+      border: 0;
+      padding: 0;
+      background: transparent;
+      text-align: center;
+      color: var(--sv-muted);
+      font-size: 14px;
+      font-weight: 400;
+      line-height: 1.3;
+      position: static;
+    }
+    th:first-child {
+      width: 18%;
+      text-align: left;
+    }
+    tbody th {
+      color: var(--risk);
+    }
+    th button {
+      min-height: 31px;
+      padding: 4px 6px;
+    }
+    tbody th button {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    i {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--risk);
+    }
+    td {
+      min-width: 64px;
+      font: 500 16px var(--at-mono);
+    }
+    td:last-child {
+      color: var(--sv-text);
+      min-width: 40px;
+      width: 12%;
+    }
+    td :is(button, span) {
+      display: grid;
+      place-items: center;
+      width: 100%;
+      min-height: 38px;
+      border-radius: 7px;
+      font: inherit;
+      background: color-mix(in srgb, var(--risk) var(--tint), #1a3039);
+      padding: 0;
+    }
+    td button {
+      color: #fff;
+      border-color: color-mix(in srgb, var(--risk) 28%, transparent);
+    }
+    td span {
+      color: var(--sv-muted);
+    }
+    td button:is(:hover, [aria-pressed='true']) {
+      border-color: var(--risk);
+      background: color-mix(in srgb, var(--risk) 43%, #1d3039);
+    }
+  }
+
+  .sv-board {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+    align-items: start;
+    gap: var(--gap);
+  }
+  .sv-group {
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+    &:only-child {
+      grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+    }
+    h3 {
+      grid-column: 1/-1;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 11px 16px;
+      background: color-mix(in srgb, var(--risk) 9%, #0b1920);
+      color: var(--risk);
+      font-size: 16px;
+      font-weight: 550;
+      border-radius: 11px;
+    }
+    i {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--risk);
+    }
+    small {
+      font-size: 13px;
+      font-weight: 400;
+      color: #cadae2;
+      margin-left: auto;
+    }
+  }
+  .sv-ticket {
+    display: grid;
+    align-content: start;
+    gap: 8px;
+    min-width: 0;
+    padding: 16px 17px;
+    border: var(--sv-edge);
+    border-radius: 13px;
+    background: var(--sv-base);
+    text-align: left;
+    font: inherit;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+    &:is(:hover, :focus-visible) {
+      border-color: var(--risk);
+      background: #142932;
+    }
+    > span {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+    }
+    strong {
+      font-size: 17px;
+      color: var(--sv-text);
+      font-weight: 600;
+    }
+    .sv-company {
+      color: #d7e9ed;
+      font-size: 14px;
+    }
+    .sv-reason {
+      color: var(--sv-muted);
+      line-height: 1.55;
+    }
+    .sv-meta {
+      justify-content: start;
+      color: var(--sv-muted);
+      font-size: 13px;
+      margin-top: 4px;
+    }
+    time {
+      margin-left: auto;
+    }
+    .sv-id {
+      font: 400 13px var(--at-mono);
+      color: var(--risk);
+      border-top: var(--sv-edge);
+      padding-top: 10px;
+      margin-top: 3px;
+    }
+  }
+}
+
+@container desk (width < 980px) {
+  .fleet-shell[data-feature='supervision'] .fleet-desk .lg-work {
+    .sv-panel {
+      padding: 14px;
+      gap: 8px;
+    }
+    .sv-insights {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    }
+    .sv-status {
+      gap: 6px;
+      grid-template-columns: minmax(0, 1fr) minmax(178px, 1.4fr);
+    }
+    .sv-legend button {
+      padding: 7px 5px;
+      gap: 5px;
+      font-size: 13px;
+    }
+    .sv-matrix table :is(td, th) {
+      font-size: 13px;
+    }
+    .sv-matrix th button {
+      padding: 4px 2px;
+    }
+    .sv-matrix td {
+      min-width: 54px;
+    }
+    .sv-matrix table {
+      border-spacing: 4px;
+    }
+    .sv-title h2 {
+      font-size: 17px;
+    }
+    .kpis .kpi.metric {
+      padding: 14px;
+    }
+  }
+}
+@container desk (width < 790px) {
+  .fleet-shell[data-feature='supervision'] .fleet-desk .lg-work {
+    .sv-insights {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .sv-status {
+      grid-template-columns: minmax(0, 1fr) minmax(180px, 1.6fr);
+      gap: 12px;
+    }
+    .sv-ring {
+      width: min(100%, 148px);
+    }
+    .sv-board {
+      grid-template-columns: 1fr;
+    }
+    .sv-group {
+      grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr));
+    }
+    .kpis {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .kpis .kpi.metric {
+      padding: 12px 14px;
+      .klabel {
+        font-size: 14px;
+        gap: 6px;
+      }
+      .klabel .glyph:first-child {
+        width: 24px;
+        height: 24px;
+        padding: 4px;
+      }
+      strong {
+        font-size: 29px;
+        margin-top: 6px;
+      }
+      small {
+        font-size: 12px;
+      }
+    }
+    .sv-title h2 {
+      font-size: 17px;
+    }
+  }
+}
+@container desk (width < 440px) {
+  .fleet-shell[data-feature='supervision'] .fleet-desk .lg-work {
+    .sv-status {
+      gap: 5px;
+      grid-template-columns: 0.8fr 1.2fr;
+    }
+    .sv-ring span {
+      font-size: 12px;
+    }
+    .sv-legend button {
+      padding: 9px 3px;
+      grid-template-columns: 6px 1fr auto 29%;
+      gap: 5px;
+      small {
+        font-size: 12px;
+      }
+      i {
+        width: 6px;
+        height: 6px;
+      }
+    }
+    .sv-matrix table {
+      border-spacing: 3px 5px;
+    }
+    .sv-matrix table :is(td, th) {
+      font-size: 12px;
+    }
+    .sv-matrix tbody th button {
+      gap: 4px;
+    }
+    .sv-matrix td {
+      min-width: 48px;
+    }
+    .sv-matrix td:last-child {
+      min-width: 27px;
+    }
+    .sv-matrix td :is(button, span) {
+      font-size: 15px;
+    }
+    .sv-title span {
+      font-size: 12px;
+    }
+    .sv-panel {
+      padding: 14px 12px;
+    }
+    .kpis .kpi.metric {
+      padding: 11px;
+      .klabel {
+        font-size: 13px;
+      }
+      strong {
+        font-size: 27px;
+      }
+    }
+    .hint,
+    .lg-info {
+      font-size: 13px;
+      padding: 10px 12px;
+    }
+  }
+}
+@container desk (width < 338px) {
+  .fleet-shell[data-feature='supervision'] .fleet-desk .lg-work {
+    .kpis .kpi.metric .klabel .glyph:last-child {
+      display: none;
+    }
+    .sv-status {
+      grid-template-columns: 1fr;
+    }
+    .sv-ring {
+      width: 110px;
+    }
+    .sv-matrix th button {
+      padding: 2px 0;
+    }
+  }
+}

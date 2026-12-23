@@ -1,24 +1,22 @@
 import { esc, event, icon, tag } from '../../components/operations/ui.js'
 import { card, deck, facts, feature } from '../shared/record-cards.js'
+import { levels } from './risk-overview.js'
 
 const time = (r) => r.events?.at(-1)?.time?.slice(0, 16) || r.date
-const levels = ['高风险', '中风险', '低风险']
-
 function lane(c, level, rows) {
-  return `<section class="audit-lane" data-level="${esc(level)}">
-  <h3><i></i>${esc(level)}<span>${rows.length} 单</span></h3>
-  ${
-    rows
+  return `<section class="sv-group" data-risk="${esc(level)}">
+    <h3><i></i>${esc(level)}<small>${rows.length} 单</small></h3>
+    ${rows
       .map(
-        (r) => `<button type="button" class="audit-ticket" ${event(() => c.alert(r))}>
-    <span><small>${esc(r.id)}</small>${tag(r.status)}</span>
-    <strong>${esc(r.company)}</strong>
-    <span class="audit-reason">${esc(r.reason)}</span>
-    <span><b>${icon('ShieldAlert', 16)}${esc(r.type)}</b><small>${esc(time(r))}</small>${icon('ArrowUpRight', 17)}</span>
-  </button>`,
+        (r) => `<button type="button" class="sv-ticket" ${event(() => c.alert(r))}>
+      <span><strong>${esc(r.type)}</strong>${tag(r.status)}</span>
+      <span class="sv-company">${esc(r.company)}</span>
+      <span class="sv-reason">${esc(r.reason)}</span>
+      <span class="sv-meta">${icon('MapPin', 14)}${esc(r.zone || '未登记辖区')}<time>${esc(time(r))}</time></span>
+      <span class="sv-id">${esc(r.id)}${icon('ArrowUpRight', 16)}</span>
+    </button>`,
       )
-      .join('') || '<div class="empty">暂无工单</div>'
-  }
+      .join('')}
   </section>`
 }
 
@@ -30,15 +28,16 @@ export function alertCards(c, rows, actions) {
       key: 'record-view:supervision',
       size: Math.max(1, rows.length),
       render: (part) =>
-        `<div class="lg-visual audit-lanes">${Array.from(
-          new Set([...levels, ...part.map((r) => r.level)]),
-          (level) =>
+        `<div class="lg-visual sv-board">${Array.from(new Set([...levels, ...part.map((r) => r.level)]))
+          .filter((level) => part.some((r) => r.level === level))
+          .map((level) =>
             lane(
               c,
               level,
               part.filter((r) => r.level === level),
             ),
-        ).join('')}</div>`,
+          )
+          .join('')}</div>`,
     }
   return deck(c, '工单卡', 'ShieldCheck', (r) =>
     card(c, r, {
@@ -48,7 +47,7 @@ export function alertCards(c, rows, actions) {
       body:
         feature('ShieldAlert', r.level, r.type, r.reason) +
         facts([
-          ['关联批次', r.batch || '—'],
+          [r.batch ? '关联批次' : '来源编号', r.batch || r.source || '—'],
           ['办理记录', (r.events?.length ?? 0) + ' 条'],
         ]),
       foot: tag(r.level),
