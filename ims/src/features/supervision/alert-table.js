@@ -1,20 +1,30 @@
 import { alertCards } from './alert-cards.js'
 import { esc, kpis, table, tag } from '../../components/operations/ui.js'
 import { ghost } from '../shared/record-controls.js'
+import { statuses } from './risk-overview.js'
 
 const stamp = (r) => esc(r.events?.at(-1)?.time?.slice(5, 16) || r.date)
 
 export function alertSummary(rows) {
-  const statuses = ['待核查', '待补证', '复核中', '已办结']
   return kpis(
-    statuses.map((t) => [t, rows.filter((r) => r.status === t).length, '单', 'ClipboardCheck']),
+    statuses.map((t, i) => [
+      t,
+      rows.filter((r) => r.status === t).length,
+      '单',
+      ['ClipboardList', 'Paperclip', 'ClipboardCheck', 'CheckCircle2'][i],
+    ]),
     statuses.map((status) => ({ filter: { status } })),
   )
 }
 
-export function alertTable(c, { title, rows, actions }) {
-  const open = (r) => ghost(r.status === '已办结' ? '查看记录' : '进入核查', () => c.alert(r))
+export function alertTable(c, { title, rows, actions, bindFilters }) {
+  const open = (r) => {
+    const reviewing = r.status === '复核中'
+    const canAct = r.status !== '已办结' && c.can(reviewing ? '复核员' : '核查员')
+    return ghost(canAct ? (reviewing ? '进入复核' : '进入核查') : '查看记录', () => c.alert(r))
+  }
   return table({
+    bindFilters,
     visual: alertCards(c, rows, open),
     search: '搜索工单、企业或触发条件',
     title,
@@ -25,7 +35,7 @@ export function alertTable(c, { title, rows, actions }) {
         'status',
         '全部状态',
         {
-          values: ['未办结', '待核查', '待补证', '复核中', '已办结'],
+          values: ['未办结', ...statuses],
           initial: c.pageId === 'open' ? '未办结' : c.pageId === 'reviewing' ? '复核中' : '',
           match: (r, status) => (status === '未办结' ? r.status !== '已办结' : r.status === status),
         },
@@ -35,7 +45,8 @@ export function alertTable(c, { title, rows, actions }) {
     ],
     columns: [
       ['工单编号', 'id'],
-      ['时间', stamp],
+      ['最近更新', stamp],
+      ['辖区', 'zone'],
       ['关联单位', 'company'],
       ['类型', 'type'],
       ['风险', (r) => tag(r.level)],
