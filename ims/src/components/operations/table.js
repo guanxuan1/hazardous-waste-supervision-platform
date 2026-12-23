@@ -33,6 +33,7 @@ export function table({
   title = '记录列表',
   size = 10,
   visual,
+  bindFilters,
 }) {
   const id = 'list-' + ++sequence
   const metric = takeMetric(rows)
@@ -78,12 +79,12 @@ export function table({
     })
     .join('')
   const matchers = new Map(filters.map(([key, , spec]) => [key, spec?.match]))
-  function filtered() {
+  function filtered(except) {
     const q = cache.q.toLowerCase().trim()
     return rows.filter(
       (r) =>
         Object.entries(cache.filter).every(
-          ([k, v]) => !v || (matchers.get(k) ? matchers.get(k)(r, v) : String(r[k]) === v),
+          ([k, v]) => k === except || !v || (matchers.get(k) ? matchers.get(k)(r, v) : String(r[k]) === v),
         ) &&
         (!q || JSON.stringify(r).toLowerCase().includes(q)),
     )
@@ -97,12 +98,13 @@ export function table({
     const pager = [...new Set([1, cache.p - 1, cache.p, cache.p + 1, count])]
       .filter((i) => i > 0 && i <= count)
       .sort((a, b) => a - b)
-    const display =
-      graphic()
-        ? part.length
-          ? cache.mode === 'carousel' ? visual.carousel(part, list) : visual.render(part, list)
-          : '<div class="empty">未找到符合条件的记录</div>'
-        : `<div class="scroll"><table><thead><tr>${columns.map(([t]) => '<th>' + esc(t) + '</th>').join('')}</tr></thead><tbody>${part.map((r) => '<tr>' + columns.map(([header, k]) => '<td data-label="' + esc(header) + '">' + (typeof k === 'function' ? (k(r) ?? '') : esc(r[k] ?? '—')) + '</td>').join('') + '</tr>').join('')}</tbody></table>${!list.length ? '<div class="empty">未找到符合条件的记录</div>' : ''}</div>`
+    const display = graphic()
+      ? part.length
+        ? cache.mode === 'carousel'
+          ? visual.carousel(part, list)
+          : visual.render(part, list)
+        : '<div class="empty">未找到符合条件的记录</div>'
+      : `<div class="scroll"><table><thead><tr>${columns.map(([t]) => '<th>' + esc(t) + '</th>').join('')}</tr></thead><tbody>${part.map((r) => '<tr>' + columns.map(([header, k]) => '<td data-label="' + esc(header) + '">' + (typeof k === 'function' ? (k(r) ?? '') : esc(r[k] ?? '—')) + '</td>').join('') + '</tr>').join('')}</tbody></table>${!list.length ? '<div class="empty">未找到符合条件的记录</div>' : ''}</div>`
     return `${display}<div class="pager bar"><small>共 ${list.length} 条</small><div class="flex">${pager
       .map(
         (n, i) =>
@@ -122,6 +124,7 @@ export function table({
       )
       .join('')}</div></div>`
   }
+  let syncFilters
   function update() {
     const section = document.getElementById(id)
     if (!section) return
@@ -130,6 +133,7 @@ export function table({
     section.toggleAttribute('data-graphic', !!(graphic() && node.querySelector('.lg-visual')))
     $('.pager .primary', node)?.setAttribute('aria-current', 'page')
     clean(node)
+    syncFilters?.(cache.filter, filtered)
     return section
   }
   function download() {
@@ -171,14 +175,22 @@ export function table({
       cache.p = 1
       update()
     }
-    node.querySelectorAll('[data-filter]').forEach(
-      (s) =>
-        (s.onchange = () => {
-          cache.filter[s.dataset.filter] = s.value
-          cache.p = 1
-          update()
-        }),
-    )
+    const selects = node.querySelectorAll('[data-filter]:not(:disabled)')
+    function applyFilters(patch) {
+      for (const select of selects) {
+        const key = select.dataset.filter
+        if (!(key in patch)) continue
+        select.value = patch[key]
+        cache.filter[key] = select.value
+      }
+      cache.p = 1
+      update()
+    }
+    for (const select of selects)
+      select.onchange = () => applyFilters({ [select.dataset.filter]: select.value })
+    // Page-specific charts may share the controls without recreating the table or its export state.
+    syncFilters = bindFilters?.(node, applyFilters)
+    syncFilters?.(cache.filter, filtered)
   })
   const heading = '<h2>' + esc(title) + '</h2>'
   return `${metric?.html ?? ''}<section class="panel gridcard${visual ? ' has-visual' : ''}" id="${id}" ${graphic() && filtered().length ? 'data-graphic' : ''}><div class="bar">${visual ? '<div class="view-heading">' + heading + variant + '</div>' : heading}<div class="flex">${btn(icon('Download', 16) + '导出', download)}${actions}</div></div>
