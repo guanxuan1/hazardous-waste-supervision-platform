@@ -1,0 +1,163 @@
+.fleet-desk .gridcard.panel.company-ranking {
+  --line: #24404a;
+  background: #0d1c24;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: clamp(14px, 1.45vw, 24px);
+  gap: 16px;
+  grid-column: 1 / -1;
+
+  h2 {
+    font-size: 18px;
+    font-weight: 600;
+  }
+  h2 small {
+    margin-left: 10px;
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--at-muted);
+    white-space: nowrap;
+  }
+  .filters .lookup {
+    flex: 1 1 145px;
+    min-width: 0;
+    max-width: 245px;
+  }
+  .lookup input {
+    min-width: 0;
+  }
+  .company-position,
+  th[aria-sort],
+  .company-value {
+    color: var(--series, var(--at-accent));
+  }
+  .company-position {
+    font: 400 15px var(--at-mono);
+    flex-shrink: 0;
+  }
+  .company-value {
+    display: block;
+    font-size: 15px;
+  }
+  .company-value i {
+    display: block;
+    margin-top: 4px;
+    height: 3px;
+    border-radius: 3px;
+    background: #29404b;
+  }
+  .company-value b {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: currentColor;
+  }
+  td:not(:nth-child(2), :last-child) {
+    font-family: var(--at-mono);
+    font-variant-numeric: tabular-nums;
+  }
+  td:first-child {
+    color: var(--at-muted);
+  }
+  td:nth-child(2) {
+    font-weight: 550;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  td:last-child .btn {
+    padding-inline: 8px;
+    min-height: 34px;
+  }
+}
+
+@media (min-width: 741px) {
+  .fleet-desk .gridcard.company-ranking .scroll {
+    :is(th, td) {
+      text-align: right;
+      padding: 8px clamp(8px, 0.75vw, 14px);
+      height: 52px;
+    }
+    th {
+      background: #142a34;
+      height: 42px;
+    }
+    th button {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      min-height: 30px;
+      white-space: nowrap;
+    }
+    th:not([aria-sort]) button .glyph {
+      opacity: 0.42;
+    }
+    th button:hover {
+      color: var(--series);
+    }
+    :is(th, td):first-child {
+      width: 56px;
+      text-align: center;
+    }
+    :is(th, td):nth-child(2) {
+      width: 22%;
+      min-width: 122px;
+      text-align: left;
+    }
+    :is(th, td):last-child {
+      text-align: center;
+      border-left: none;
+    }
+  }
+}
+
+@media (max-width: 740px) {
+  .fleet-desk .lg-work .gridcard.company-ranking {
+    > .bar {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .view-heading {
+      display: contents;
+    }
+    h2 {
+      grid-column: 1 / -1;
+    }
+    .view-switch {
+      justify-self: start;
+    }
+    .filters.flex {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .filters.flex .lookup {
+      max-width: none;
+    }
+    .scroll tr {
+      grid-template-columns: 2em minmax(0, 1fr) minmax(0, 1fr) 3.5em;
+      padding-inline: 0;
+      align-items: center;
+      gap: 10px 6px;
+    }
+    .scroll td:nth-child(2) {
+      grid-column: 2 / 4;
+    }
+    .scroll td:nth-child(n + 3):not(:last-child) {
+      grid-column: span 2;
+      align-self: start;
+    }
+    .scroll td:last-child {
+      grid-area: 1 / 4;
+      border: none;
+      padding: 0;
+    }
+    .scroll td:last-child .btn {
+      padding-inline: 7px;
+    }
+    .scroll td:is(:first-child, :nth-child(2), :last-child)::before {
+      display: none;
+    }
+    .company-value i {
+      max-width: 92%;
+    }
+  }
+}

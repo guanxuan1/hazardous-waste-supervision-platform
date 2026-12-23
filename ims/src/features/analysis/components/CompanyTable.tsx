@@ -1,46 +1,60 @@
-import { CompanyCard, measures } from './Measures'
-import { useState } from 'react'
+import { CompanyCard, companyWeight, measures } from './Measures'
+import { useEffect, useState } from 'react'
 import { Icon } from '../../../components/icons/Icon'
 import { fmt, csv } from '../../../components/operations/ui.js'
 import type { ReportItem } from '../metrics'
-const headers = [
-  '企业名称',
-  '申报量 (吨)',
-  '交接量 (吨)',
-  '签收量 (吨)',
-  '处置量 (吨)',
-  '预警数',
-  '工单办结率',
-]
-function cells(item: ReportItem) {
-  return [
-    item.name,
-    fmt(item.amount),
-    fmt(item.handover),
-    fmt(item.received),
-    fmt(item.disposed),
-    item.alerts,
-    item.alerts ? ((item.closed / item.alerts) * 100).toFixed(1) + '%' : '—',
-  ]
+import type { ReportMetric } from '../hooks/useReport'
+import '../styles/company-ranking.css'
+
+const details = [
+  { field: 'name', label: '企业名称' },
+  ...measures.map(({ field, label }) => ({ field, label: label + ' (吨)' })),
+  { field: 'alerts', label: '预警数' },
+  { field: 'closed', label: '工单办结率' },
+] as const
+const ranked = [{ field: 'rank', label: '排名' }, ...details] as const
+type Details = {
+  rows: ReportItem[]
+  title: string
+  show: (r: ReportItem) => void
+  metric?: ReportMetric
+  onMeasure?: (index: number) => void
 }
-type Details = { rows: ReportItem[]; title: string; show: (r: ReportItem) => void }
-export function CompanyTable({ rows, title, show }: Details) {
+
+export function CompanyTable({ rows, title, show, metric, onMeasure }: Details) {
   const [search, set] = useState('')
   const [current, turn] = useState(1)
-  const list = rows.filter((row) => row.name.toLowerCase().includes(search.toLowerCase().trim()))
+  useEffect(() => turn(1), [metric?.field])
+  const heading = metric ? '企业' + metric.label + '排行' : title
+  const columns = metric ? ranked : details
+  const query = search.trim().toLowerCase()
+  // Keep each company's position in the selected period and zone when searching or paging.
+  const list = rows
+    .map((row, i) => ({ row, rank: i + 1 }))
+    .filter(({ row }) => row.name.toLowerCase().includes(query))
+  const leading = metric ? list[0]?.row[metric.field] || 1 : 1
+  function cells({ row, rank }: (typeof list)[number]) {
+    return columns.map(({ field }) => {
+      if (field === 'rank') return rank
+      if (field === 'name' || field === 'alerts') return row[field]
+      if (field === 'closed') return row.alerts ? ((row.closed / row.alerts) * 100).toFixed(1) + '%' : '—'
+      return fmt(companyWeight(row, field, !!metric))
+    })
+  }
   const key = 'company-view:' + title
   const [graphic, change] = useState(() => {
     try {
-      return sessionStorage.getItem(key) !== 'table'
+      const saved = sessionStorage.getItem(key)
+      return metric ? saved === 'graphic' : saved !== 'table'
     } catch {
-      return true
+      return !metric
     }
   })
   const limit = graphic ? 9 : 10
   const count = Math.max(1, Math.ceil(list.length / limit))
   const page = Math.min(count, current)
   const part = list.slice((page - 1) * limit, page * limit)
-  const peak = list.reduce((max, r) => Math.max(max, ...measures.map((m) => r[m.field])), 0.001)
+  const peak = list.reduce((max, { row }) => Math.max(max, ...measures.map((m) => row[m.field])), 0.001)
   function select(cards: boolean) {
     turn(1 + Math.floor(((page - 1) * limit) / (cards ? 9 : 10)))
     change(cards)
@@ -55,10 +69,13 @@ export function CompanyTable({ rows, title, show }: Details) {
     turn(1)
   }
   return (
-    <section className="panel gridcard">
+    <section className={metric ? 'panel gridcard company-ranking' : 'panel gridcard'}>
       <div className="bar">
         <div className="view-heading">
-          <h2>{title}</h2>
+          <h2>
+            {heading}
+            {metric && <small aria-live="polite">{list.length} 家</small>}
+          </h2>
           <div className="view-switch" role="group" aria-label="展示方式">
             <button type="button" aria-pressed={graphic} data-view="graphic" onClick={() => select(true)}>
               <Icon name="ChartNoAxesCombined" size={15} />
@@ -71,7 +88,10 @@ export function CompanyTable({ rows, title, show }: Details) {
           </div>
         </div>
         <div className="flex">
-          <button className="btn" onClick={() => csv(title, [headers, ...list.map(cells)])}>
+          <button
+            className="btn"
+            onClick={() => csv(heading, [columns.map((c) => c.label), ...list.map(cells)])}
+          >
             <Icon name="Download" size={16} />
             导出
           </button>
@@ -95,30 +115,66 @@ export function CompanyTable({ rows, title, show }: Details) {
       <div className="results">
         {graphic ? (
           <div className="lg-visual batch-deck">
-            {part.map((row) => (
-              <CompanyCard key={row.name} row={row} peak={peak} open={() => show(row)} />
+            {part.map(({ row, rank }) => (
+              <CompanyCard
+                key={row.name}
+                row={row}
+                rank={metric ? rank : undefined}
+                peak={peak}
+                open={() => show(row)}
+              />
             ))}
           </div>
         ) : (
           <div className="scroll">
-            <table>
+            <table aria-label={heading}>
               <thead>
                 <tr>
-                  {[...headers, '操作'].map((h) => (
-                    <th key={h}>{h}</th>
-                  ))}
+                  {columns.map(({ field, label }) => {
+                    const index = measures.findIndex((m) => m.field === field)
+                    const active = metric?.field === field
+                    return (
+                      <th key={field} scope="col" aria-sort={active ? 'descending' : undefined}>
+                        {onMeasure && index >= 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => onMeasure(index)}
+                            title={'按' + measures[index].label + '从高到低排列'}
+                          >
+                            {label}
+                            <Icon name="ChevronDown" size={14} />
+                          </button>
+                        ) : (
+                          label
+                        )}
+                      </th>
+                    )
+                  })}
+                  <th scope="col">操作</th>
                 </tr>
               </thead>
               <tbody>
-                {part.map((row) => (
-                  <tr key={row.name}>
-                    {cells(row).map((v, i) => (
-                      <td data-label={headers[i]} key={headers[i]}>
-                        {v}
-                      </td>
-                    ))}
+                {part.map((entry) => (
+                  <tr key={entry.row.name}>
+                    {cells(entry).map((value, i) => {
+                      const { field, label } = columns[i]
+                      return (
+                        <td data-label={label} key={field}>
+                          {metric && field === metric.field && value !== '—' ? (
+                            <span className="company-value">
+                              {value}
+                              <i aria-hidden>
+                                <b style={{ width: (100 * entry.row[metric.field]) / leading + '%' }} />
+                              </i>
+                            </span>
+                          ) : (
+                            value
+                          )}
+                        </td>
+                      )
+                    })}
                     <td data-label="操作">
-                      <button className="btn ghost" onClick={() => show(row)}>
+                      <button className="btn ghost" onClick={() => show(entry.row)}>
                         明细
                       </button>
                     </td>
@@ -135,6 +191,7 @@ export function CompanyTable({ rows, title, show }: Details) {
             {Array.from({ length: count }, (_, i) => (
               <button
                 key={i}
+                aria-current={page === i + 1 ? 'page' : undefined}
                 onClick={() => turn(i + 1)}
                 className={'btn compact ' + (page === i + 1 ? 'primary' : '')}
               >
