@@ -51,7 +51,11 @@ flowchart TD
 
 门户和工作区共用个人中心。会话 Cookie 只携带随机令牌，服务端根据账号编号和凭据版本解析当前身份。企业凭据绑定企业编号，员工继承企业，平台岗位关联原有用户档案。`SqliteAccounts` 在启动时增量创建凭据和审计表。`AccountService` 校验密码并约束可分配岗位，`AccessPolicy` 限制工作快照、附件和写操作。访客固定浏览脱敏的内置样本。外部统一身份和运营商号码核验尚未接入。
 
-顶部的收运调度直达 `#cockpit/screen`，其余六个模块直接展示各自总览。处置总览使用 `#disposalOverview`，处置记录使用 `#disposal`。运营总览和报表共用 `useReport`、`ScopeControls` 和企业明细组件。
+监管总览由 `verification-model.js` 汇总五类规则并按选中批次计算节点状态，`batch-picker.js` 在弹窗内筛选当前用户的可见批次，仅在确认选中时把批次编号交给 `verification-flow.js`。当前批次、环节选择和最近查看记录仅在已挂载的流程组件内维护。点位数据使用 `siteRows`，近邻结果使用 `anomalyRows`，风险线索复用 `risk-signals.js`。批次筛选不改变全量统计或工单过滤条件。规则明细沿用工作台弹窗、操作表格和导出。
+
+智能校验与监管的 `risk-overview.js` 基于当前角色可见快照统计办理状态及辖区风险。操作表格 `table.js` 的可选 `bindFilters` 将图表的选择写入同一张表的筛选状态，表格重绘时同步选中项。`measurement-table.js` 计算各校验结果占比时，使用 `filtered('flag')` 保留指标、辖区和搜索条件。点击结果后，卡片、表格和 CSV 按完整条件读取数据。详见[智能校验与监管设计参考](frontend/智能校验与监管设计参考.md)。
+
+顶部的收运调度直达 `#cockpit/screen`，其余六个模块直接展示各自总览。处置总览使用 `#disposalOverview`，处置记录使用 `#disposal`。运营总览和报表共用 `useReport`、`ScopeControls` 和企业明细组件。`metrics.ts` 在当前用户可见的快照内分别计算本期与前一等长周期，`ReportCharts` 按日对齐趋势和可导出的明细。`#analysis` 的 `Composition` 按当前环节已登记重量的批次分组，`CompanyTable` 在总览中同时承担排行和企业明细，筛选仅影响企业列表和对应导出。
 
 ## 设计边界
 
