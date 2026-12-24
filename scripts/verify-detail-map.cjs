@@ -3,7 +3,7 @@ const { chromium } = require('playwright')
 const assert = require('node:assert/strict')
 const base = 'http://127.0.0.1:' + Number(process.env.WASTE_PORT || 18850) + '/ims/#'
 async function main() {
-  const browser = await chromium.launch({ channel: 'chrome', headless: true })
+  const browser = await chromium.launch({ channel: process.env.WASTE_BROWSER || 'chrome', headless: true })
   const page = await browser.newPage({ viewport: { width: 1536, height: 912 }, reducedMotion: 'reduce' })
   const failures = []
   page.setDefaultTimeout(6500)
@@ -79,9 +79,12 @@ async function main() {
     }
     await checkCard(el('.ds-liquid'), '收水联单')
     await clear()
+    await el('.dw-capacity .dw-line').click()
+    await el('.ds-fleet').getByText('执行中', { exact: true }).click()
     await checkCard(el('.ds-trip'), '粤S·T0002')
     await page.keyboard.press('Escape')
     await tip.waitFor({ state: 'hidden' })
+    await page.getByLabel('返回总览').click()
     await page.getByLabel('全屏显示').click()
     await page.waitForFunction(() => document.fullscreenElement)
     await checkCard(truck, '粤S·T0002')

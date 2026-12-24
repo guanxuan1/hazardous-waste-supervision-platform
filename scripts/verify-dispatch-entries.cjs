@@ -3,7 +3,7 @@ const { chromium } = require('playwright')
 const assert = require('node:assert/strict')
 const origin = 'http://127.0.0.1:' + Number(process.env.WASTE_PORT || 18850)
 async function main() {
-  const browser = await chromium.launch({ channel: 'chrome', headless: true })
+  const browser = await chromium.launch({ channel: process.env.WASTE_BROWSER || 'chrome', headless: true })
   try {
     const page = await browser.newPage({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce' })
     const errors = []
@@ -19,7 +19,7 @@ async function main() {
     const goto = async (key) => {
       await page.goto(origin + '/ims/#' + key)
       await page.waitForURL(/#\/?cockpit\/screen/)
-      await ui('.ds-board').waitFor()
+      await ui(key === 'campus' ? '.pc-layout' : '.ds-board').waitFor()
       assert.equal(await ui('.workspace-flow,.dispatch-shell,.task-lane,.campus-map').count(), 0)
     }
     const {
@@ -42,10 +42,18 @@ async function main() {
     const nav = ui('.moduleNav a[href="#cockpit/screen"]')
     await nav.focus()
     await page.keyboard.press('Enter')
-    await ui('.ds-lanes').waitFor()
-    assert.equal(await ui('.ds-lane-items button').count(), total)
+    await ui('.dw-stages').waitFor()
+    assert.equal(await ui('.dw-spaces button').count(), 4)
+    assert.equal(await ui('.dw-ticket').count(), active + count('待派车', '已批准'))
     assert.equal(await nav.getAttribute('aria-current'), 'location')
-    assert.equal(await ui('.top .moduleNav a').count(), 7)
+    assert.deepEqual(await ui('.top .moduleNav a').allTextContents(), [
+      '基础档案',
+      '源头溯源',
+      '收运调度',
+      '智能校验与监管',
+      '运营分析',
+      '平台管理',
+    ])
     const menu = page.getByLabel('展开收运调度导航')
     const closed = async () => {
       assert.equal(await ui('#rail').count(), 0)
@@ -68,11 +76,7 @@ async function main() {
     assert.equal(await ui('#rail .sub a').count(), 8)
     const groups = ['调度总览', '预测与计划', '预约与派车', '执行与签收']
     assert.deepEqual(await ui('#rail .dispatch-group h3').allTextContents(), groups)
-    assert.deepEqual(await area.locator('optgroup').evaluateAll((els) => els.map((el) => el.label)), groups)
-    assert.deepEqual(
-      await area.locator('option').allTextContents(),
-      await ui('#rail .sub a').allTextContents(),
-    )
+    const menuLabels = await ui('#rail .sub a').allTextContents()
     assert.equal(await nav.getAttribute('aria-expanded'), 'true')
     assert.deepEqual(await map.boundingBox(), before)
     await frame()
@@ -99,7 +103,7 @@ async function main() {
       ['收运任务工作台', '路线图册'],
       ['现场计量与交接', '现场计量与交接'],
       ['收运周计划', '.ds-forecast-stats'],
-      ['园区调度沙盘', '.ds-work-summary'],
+      ['园区调度沙盘', '.pc-layout'],
       ['司机任务反馈', '司机任务反馈'],
       ['收运任务看板', '任务看板'],
     ]) {
@@ -108,6 +112,14 @@ async function main() {
       await ui('#rail').getByText(name, { exact: true }).click()
       await closed()
       current = name
+      if (name === '园区调度沙盘') {
+        await ui('.pc-layout').waitFor()
+        assert.equal(await ui('.ds-modes').count(), 0)
+        assert.equal(await page.getByLabel('选择园区').inputValue(), '北部园区')
+        continue
+      }
+      assert.deepEqual(await area.locator('optgroup').evaluateAll((els) => els.map((el) => el.label)), groups)
+      assert.deepEqual(await area.locator('option').allTextContents(), menuLabels)
       assert.equal(await area.locator('option:checked').textContent(), name)
       assert.equal(await ui('.ds-modes button').count(), 6)
       if (name !== '收运任务看板')
@@ -115,16 +127,30 @@ async function main() {
       if (target.startsWith('.')) await ui(target).waitFor()
       else assert.equal(await area.inputValue(), target)
       assert.equal(await page.getByLabel('选择园区').inputValue(), '北部园区')
-      assert.ok(await map.evaluate((el) => el.isConnected))
+      assert.equal(await ui('.ds-map').count(), 1)
     }
     assert.ok(page.url().endsWith('#cockpit/screen'))
-    await page.getByLabel('隐藏废水转移').click()
+    await page.getByLabel('返回总览').click()
+    await page.getByLabel('模块设置', { exact: true }).click()
+    await page.getByRole('switch', { name: '运力与预约' }).click()
+    await page.keyboard.press('Escape')
+    await ui('.dw-options').getByText('待派车').click()
+    await page.getByLabel('放大地图').click()
+    await ui('.ds-map').press('ArrowLeft')
+    const overviewPosition = await ui('.ds-world').boundingBox()
+    await menu.click()
+    await ui('#rail').getByText('收运任务看板', { exact: true }).click()
+    assert.equal(
+      await ui('.ds-lane-items button').count(),
+      batches.filter((b) => b.zone === '北部园区' && !['已批准', '待审批', '已退回'].includes(b.status))
+        .length,
+    )
     await page.getByLabel('切换表格').click()
     await stage.selectOption('已处置')
     await page.getByLabel('搜索收运任务').fill('PC-')
     await page.getByLabel('放大地图').click()
     await ui('.ds-map').press('ArrowLeft')
-    const position = await ui('.ds-world').boundingBox()
+    assert.equal(await stage.inputValue(), '已处置')
     await area.selectOption('收运需求预测')
     await menu.click()
     assert.equal(await ui('#rail a[aria-current=page]').innerText(), '收运需求预测')
@@ -137,14 +163,12 @@ async function main() {
     await ui('.ds-work .chosen').waitFor()
     await area.selectOption('园区调度沙盘')
     await page.getByLabel('放大地图').click()
-    await page.getByLabel('返回总览').click()
-    await ui('.ds-mini-table').waitFor()
-    assert.deepEqual(await ui('.ds-world').boundingBox(), position)
+    await page.getByLabel('返回上一级').click()
+    await ui('.dw-stages').waitFor()
+    assert.deepEqual(await ui('.ds-world').boundingBox(), overviewPosition)
     assert.equal(await page.getByLabel('选择园区').inputValue(), '北部园区')
-    assert.equal(await page.getByLabel('搜索收运任务').inputValue(), 'PC-')
-    assert.equal(await stage.inputValue(), '已处置')
-    assert.equal(await ui('.ds-water').count(), 0)
-    await page.getByLabel('重置任务筛选').click()
+    assert.equal(await ui('.dw-options [aria-pressed=true]').first().innerText(), '待派车')
+    assert.equal(await ui('.dw-capacity').count(), 0)
     await page.getByLabel('选择园区').selectOption('')
     for (const [key, name, n] of [
       ['booking', '收运预约', count('已批准', '待派车', '已派车')],
@@ -165,8 +189,10 @@ async function main() {
         await page.getByLabel('切换表格').click()
         assert.equal(await ui('.ds-board tbody input:checked').count(), 1)
         await ui('.ds-board-tools').getByText('预演 1 批', { exact: true }).click()
-        await ui('.ds-work-summary').getByText('已选 1 批', { exact: true }).waitFor()
-        await page.getByLabel('关闭详情').click()
+        await ui('.pc-pool').waitFor()
+        assert.equal(await ui('.pc-pool input:checked').count(), 1)
+        await page.getByLabel('返回上一级').click()
+        assert.equal(await ui('.ds-board tbody input:checked').count(), 1)
         await page.getByLabel('切换看板').click()
       }
       if (key === 'driver') {
@@ -185,6 +211,8 @@ async function main() {
     assert.equal(await ui('.ds-board tbody tr').count(), count('已签收'))
     await page.getByLabel('重置任务筛选').click()
     await goto('tasks')
+    await ui('.ds-mini-table').waitFor()
+    await page.getByLabel('切换看板').click()
     await ui('.ds-lanes').waitFor()
     assert.equal(await ui('.ds-lane').count(), 5)
     await goto('forecast')
@@ -197,8 +225,8 @@ async function main() {
     await goto('weekly/' + forecast.rows[0].siteId)
     await ui('.ds-record').getByText('收运周计划', { exact: true }).waitFor()
     await goto('campus')
-    await ui('.ds-plans').waitFor()
-    assert.equal(await ui('.ds-work-foot .ds-run').count(), 0)
+    await ui('.pc-compare').waitFor()
+    assert.ok(await ui('.pc-confirm').isDisabled())
     const trip = batches.find((b) => b.status === '在途')
     await goto('dispatch/' + trip.id)
     await ui('.ds-work .chosen').getByText(trip.id, { exact: true }).waitFor()
@@ -209,7 +237,7 @@ async function main() {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto(origin + '/ims/#workbench')
     await nav.click()
-    await ui('.ds-board').waitFor()
+    await ui('.dw-stages').waitFor()
     await closed()
     await frame()
     await menu.click()
@@ -223,8 +251,7 @@ async function main() {
       await area.selectOption(label)
       assert.equal(await page.evaluate(() => document.body.scrollWidth > innerWidth), false, label)
     }
-    await ui('.moduleNav').getByText('处置监管', { exact: true }).click()
-    await ui('#rail').getByText('处置总览', { exact: true }).click()
+    await ui('.moduleNav').getByText('基础档案', { exact: true }).click()
     await ui('.workspace-flow').waitFor()
     assert.equal(await ui('.ds-screen').count(), 0)
     assert.deepEqual(errors, [])

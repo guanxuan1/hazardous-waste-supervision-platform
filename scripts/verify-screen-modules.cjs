@@ -3,11 +3,11 @@
 const { chromium } = require('playwright')
 const assert = require('node:assert/strict')
 const url = 'http://127.0.0.1:' + Number(process.env.WASTE_PORT || 18850) + '/ims/#cockpit/screen'
-const names = ['车辆调度', '废水转移', '风险工单', '收运分析']
-const selectors = ['.ds-fleet', '.ds-water', '.ds-risk', '.ds-forecast']
+const names = ['我的待办', '运力与预约', '异常预警', '趋势与区域']
+const selectors = ['.dw-todo', '.dw-capacity', '.dw-warnings', '.dw-trend']
 
 async function main() {
-  const browser = await chromium.launch({ channel: 'chrome', headless: true })
+  const browser = await chromium.launch({ channel: process.env.WASTE_BROWSER || 'chrome', headless: true })
   const errors = []
   try {
     const page = await browser.newPage({ viewport: { width: 2560, height: 1389 }, reducedMotion: 'reduce' })
@@ -32,6 +32,8 @@ async function main() {
           map = rect('.ds-center'),
           main = rect('.ds-main')
         const panels = selectors.map((sel) => rect(sel)?.height || 0)
+        const regions = rect('.dw-regions')
+        if (regions && panels[3]) panels[3] = regions.bottom - rect('.dw-trend').top
         const popup = rect('.ds-module-menu')
         return {
           mask: panels.reduce((n, v, i) => n + (v ? 1 << i : 0), 0),
@@ -100,7 +102,9 @@ async function main() {
     assert.ok(await trigger.evaluate((e) => e === document.activeElement))
     await byName('放大地图').click()
     await ui('.dg-detail[data-zoom="1.50"]').waitFor()
-    for (const name of names) await byName('隐藏' + name).click()
+    await trigger.click()
+    await byName('全部隐藏').click()
+    await trigger.click()
     await check(0)
     await ui('.dg-detail[data-zoom="1.50"]').waitFor()
     assert.equal(await ui('.ds-truck').count(), 4)
@@ -110,15 +114,15 @@ async function main() {
     await byName('关闭详情').click()
     await check(0)
     await trigger.click()
-    await switchFor('车辆调度').click()
-    await switchFor('收运分析').click()
+    await switchFor('我的待办').click()
+    await switchFor('趋势与区域').click()
     await byName('关闭模块设置').click()
     await check(9)
     await byName('只看地图').click()
     assert.equal(await ui('.ds-main aside').count(), 0)
     await byName('显示面板').click()
     await check(9)
-    await ui('.ds-tools').getByText('重置').click()
+    await byName('重置地图筛选').click()
     await check(9)
     await page.reload()
     await trigger.waitFor()
@@ -143,7 +147,7 @@ async function main() {
       await trigger.click()
       await byName('全部隐藏').click()
       await check(0)
-      await switchFor('风险工单').click()
+      await switchFor('异常预警').click()
       await check(4)
       await byName('全部显示').click()
       await check(15)
@@ -151,19 +155,29 @@ async function main() {
       await menu.waitFor({ state: 'hidden' })
     }
     await page.setViewportSize({ width: 1440, height: 900 })
-    await ui('.ds-modes').getByText('点位负荷').click()
-    await byName('隐藏点位负荷').click()
-    await check(7)
-    await trigger.click()
-    await switchFor('点位负荷').click()
-    await trigger.click()
-    await ui('.ds-load').first().waitFor()
-    await ui('.ds-modes').getByText('设备监测').click()
-    await byName('隐藏设备监测').click()
-    await check(7)
-    await trigger.click()
-    await switchFor('设备监测').click()
-    await check(15)
+    for (const [key, title] of [
+      ['risk', '风险工单'],
+      ['forecast', '点位负荷'],
+      ['water', '废水转移'],
+      ['device', '设备监测'],
+    ]) {
+      const button = ui('.dw-shortcuts').getByRole('button', { name: title, exact: true })
+      await button.click()
+      assert.equal(await ui('.dw-drawer').count(), 1)
+      assert.equal(await ui('.dw-shortcuts [aria-expanded=true]').count(), 1)
+      assert.equal(await button.getAttribute('aria-expanded'), 'true')
+      assert.equal(await ui('.dw-drawer h2').innerText(), title)
+      assert.equal(
+        await ui('.ds-modes button[aria-pressed=true]').innerText(),
+        key === 'risk' ? '风险预警' : title,
+      )
+      await check(15)
+    }
+    await page.keyboard.press('Escape')
+    assert.equal(await ui('.dw-drawer').count(), 0)
+    await ui('.dw-shortcuts button').first().click()
+    await ui('.ds-title').click()
+    assert.equal(await ui('.dw-drawer').count(), 0)
     await page.addInitScript(() => {
       Object.defineProperty(window, 'localStorage', {
         get() {
@@ -173,7 +187,8 @@ async function main() {
     })
     await page.reload()
     await trigger.waitFor()
-    await byName('隐藏车辆调度').click()
+    await trigger.click()
+    await switchFor('我的待办').click()
     await check(14)
     assert.deepEqual(errors, [])
     console.log(
