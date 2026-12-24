@@ -4,7 +4,13 @@ import { info, tons } from '../components/shared.js'
 export const frequency = (r) =>
   r.frequency ? r.recommendation : r.recommendation === '待核对' ? '待核对' : r.recommendation + '（档案）'
 
+const rangeLabel = (v) => v ? fmt(v.low) + '–' + fmt(v.high) + ' 吨' : '样本不足'
+const inputs = (rows) => rows?.map((x) => x.batch + ' · ' + x.source + ' / ' + x.recordId).join('、') || '—'
+
 export function showForecast(r, c) {
+  const params = c.forecast.parameters
+  const t = r.levelTrend
+  const inv = r.inventory
   c.modal(
     '测算明细 · ' + r.site,
     kv([
@@ -16,15 +22,27 @@ export function showForecast(r, c) {
       ['签收样本', r.history.length + ' 批'],
       ['本站近 28 天签收量', tons(sum(r.own, 'received'))],
       ['历史周均基线', tons(r.baseline)],
-      ['下周预测', tons(r.week)],
+      ['下周预测收运量', tons(r.week)],
+      ['历史折算范围', rangeLabel(r.rangeT)],
+      ['样本支持', r.support],
+      ['模型与截止日', c.forecast.model + ' · ' + c.forecast.asOf],
+      ['窗口与衰减系数', params ? params.windowDays + ' 天 · ' + params.decay : '—'],
       ['单次参考量', tons(r.typicalT)],
       ['可用最大核载', r.capacityT ? tons(r.capacityT) : '未匹配'],
       ['待安排收运量', tons(r.qty)],
       ['建议频次', frequency(r)],
+      ['七日产废参考', inv?.generatedWeekT == null ? '需连续 7 天平衡台账' : tons(inv.generatedWeekT)],
+      ['库存倒算产废量', inv?.generatedT == null ? '待核对' : tons(inv.generatedT)],
+      ['可信台账依据', inputs(inv?.samples)],
+      ['液位预警线', t?.limitPct == null ? '未启用' : t.limitPct + '% · 规则 ' + (params?.levelRuleVersion || '未标版')],
+      ['液位监测依据', inputs(t?.samples)],
+      ['预计达线日', t?.warningDate || '—'],
+      ['预计满罐日', t?.fullDate || '—'],
     ]) +
       info(
-        '近 28 天至少有 3 个签收日且近 14 天有签收时，按收运间隔估算产废速度，近期样本权重更高。否则参考最多 3 个同代码点位，综合容量、实验类型和园区。取预测量与待安排量的较大值，按参考单次量与可用核载的较小值估算车次。',
+        '近 28 天至少有 3 个签收日且近 14 天有签收时，按签收间隔估算收运需求，近期样本权重更高。否则参考最多 3 个同代码点位，综合容量、实验类型和园区。取预测量与待安排量的较大值，按参考单次量与可用核载的较小值估算车次。历史范围取各间隔折算周量的最小值与最大值，不代表预测置信区间。',
       ) +
+      (inv ? info('库存倒算采用期末量减期初量，加转移量和自行处置量。' + inv.reason + '。' + t.reason) : '') +
       `<div class="lg-samples">${r.history.map((b) => `<div class="bar">${btn(esc(b.id), () => c.detail(b.id))}${esc(b.date)}<b>${tons(b.received)}</b></div>`).join('')}</div>`,
   )
 }
@@ -82,6 +100,14 @@ export function weekHistory(c, r) {
           ['改造版号', p.project],
           ['代码', p.code],
           ['测算依据', p.basis],
+          ['模型与快照版本', p.model ? p.model + ' · v' + p.version : '—'],
+          ...(p.result?.parameters ? [
+            ['截止日与衰减系数', p.result.parameters.asOf + ' · ' + p.result.parameters.decay],
+            ['历史折算范围', rangeLabel(p.result.rangeT)],
+            ['七日产废参考', p.result.inventory?.generatedWeekT == null ? '依据不足' : tons(p.result.inventory.generatedWeekT)],
+            ['库存倒算产废量', tons(p.result.inventory?.generatedT)],
+            ['预计满罐日', p.result.levelTrend?.fullDate],
+          ] : []),
           ['样本明细', p.sampleIds],
           ['周预测', tons(p.week)],
           ['待安排', tons(p.pending)],
