@@ -79,6 +79,7 @@ export function screenEntry(snapshot, current, params) {
         }
       : null
   return {
+    boardOpen: id === 'vehicles' || view === 'tasks' || (area === board && !!stage),
     view: plan ? 'campus' : forecast ? view : viewForArea(area),
     area,
     stage:

@@ -175,6 +175,7 @@ export function buildModel(snapshot, zone) {
     gaps,
     hardware,
     today,
+    waterOutlook: snapshot.waterOutlook?.rows.filter(inZone) ?? [],
     version: snapshot.version,
     zones: [
       ...new Set([...companies, ...batches, ...forecast.rows].map((r) => r.zone).filter(Boolean)),
