@@ -3,7 +3,7 @@ const assert = require('node:assert/strict')
 const { chromium } = require('playwright')
 const base = 'http://127.0.0.1:' + Number(process.env.WASTE_PORT || 18850) + '/ims/#'
 async function main() {
-  const browser = await chromium.launch({ channel: 'chrome', headless: true })
+  const browser = await chromium.launch({ channel: process.env.WASTE_BROWSER || 'chrome', headless: true })
   const failures = []
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 970 }, reducedMotion: 'reduce' })
@@ -27,9 +27,22 @@ async function main() {
     await page.waitForFunction(() => document.querySelector('.dg-sheet img')?.naturalWidth === 1000)
     const sections = page.locator('.workspace-flow .fleet-shell')
     assert.equal(await sections.count(), 57)
+    // React Activity suspends effects on hidden analysis pages. Check each one while visible.
+    const analyses = await sections.evaluateAll((els) =>
+      els.filter((el) => el.dataset.feature === 'analysis').map((el) => el.dataset.page),
+    )
+    for (const id of analyses) {
+      await page.goto(base + id)
+      const view = page.locator(`.fleet-shell[data-page="${id}"]:not([hidden]) .workspace`)
+      await view.filter({ hasText: /\S/ }).waitFor()
+      assert.doesNotMatch(await view.innerText(), /页面加载失败/, id)
+    }
+    await page.goto(base + 'cockpit')
+    await map.locator('.dg-dot').first().waitFor()
     assert.deepEqual(
       await sections.evaluateAll((els) =>
         els
+          .filter((el) => el.dataset.feature !== 'analysis')
           .filter(
             (el) =>
               !el.querySelector('.workspace')?.innerText.trim() || el.innerText.includes('页面加载失败'),
@@ -75,21 +88,28 @@ async function main() {
     assert.equal(await map.locator('.dg-dot').count(), 47)
     await page.setViewportSize({ width: 1440, height: 970 })
     await page.goto(base + 'campus')
-    await page.locator('.ds-paths .gold polyline').first().waitFor({ state: 'attached' })
-    // The sandbox projects only the selected origins and their receiving centers.
+    await page.locator('.pc-route:not(.pc-faint) polyline').first().waitFor({ state: 'attached' })
     assert.equal(await page.locator('.ds-point:not(.is-center)').count(), 6)
-    assert.equal(await page.locator('.ds-plan-strip article').count(), 6)
-    assert.equal(await page.locator('.ds-truck').count(), 0)
+    assert.equal(await page.locator('.pc-pool input:checked').count(), 6)
     assert.equal(await page.locator('.ds-point.is-center').count(), 3)
-    await page.getByText('图层', { exact: true }).click()
-    await page.getByLabel('周预测', { exact: true }).check()
-    await page.getByLabel('预警数', { exact: true }).check()
-    assert.ok(
-      await page
-        .locator('.ds-point span')
-        .filter({ hasText: /t · \d+单/ })
-        .count(),
-    )
+    assert.equal(await page.locator('.pc-point-label:visible').count(), 1)
+    assert.equal(await page.locator('.pc-plan').count(), 3)
+    assert.equal(await page.locator('.ds-risk,.ds-water,.dw-tray,.dw-alert,.dw-stages').count(), 0)
+    await page.getByText('图层开关', { exact: true }).click()
+    assert.deepEqual(await page.locator('.ds-options label').allTextContents(), [
+      '任务点',
+      '车辆',
+      '处置点',
+      '规划路线',
+      '时间窗口',
+      '路线约束',
+    ])
+    await page.getByLabel('任务点', { exact: true }).uncheck()
+    assert.equal(await page.locator('.ds-point:not(.is-center)').count(), 0)
+    await page.getByLabel('规划路线', { exact: true }).uncheck()
+    assert.equal(await page.locator('.pc-route').count(), 0)
+    await page.getByLabel('路线约束', { exact: true }).check()
+    assert.match(await page.locator('.pc-road-warning').innerText(), /模拟|待接入/)
     await page.goto(base + 'dispatch/PC-2612-085')
     await page.locator('.ds-work .chosen').getByText('PC-2612-085', { exact: true }).waitFor()
     const route = page.locator('.ds-paths .highlighted polyline').first()

@@ -136,6 +136,9 @@ try {
     }
     const visitor = await request('state', undefined, 200, null)
     assert.equal(visitor.data.companies.length, 50)
+    assert.equal(visitor.waterOutlook.version, visitor.version)
+    assert.equal(visitor.waterOutlook.rows.length, 47)
+    assert.ok(visitor.waterOutlook.rows.some((r) => r.days === 30 && r.generatedWeekT !== r.pickupWeekT))
     assert.ok(visitor.data.companies.every((c) => !/\d/.test(c.phone)))
     assert.equal(visitor.data.users.length, 0)
   }
@@ -144,7 +147,14 @@ try {
   const optimize = (ids) => request('models/dispatch?ids=' + ids.join(','))
   const initial = await forecast()
   assert.equal(initial.rows.length, city ? 47 : 12)
-  assert.equal(initial.backtest.count, city ? 47 : 10)
+  assert.equal(initial.model, 'pickup-rate-2.0')
+  assert.ok(initial.rows.every((x) => x.inventory && x.levelTrend))
+  assert.ok(initial.backtest.rolling.coveragePct >= 0 && initial.backtest.rolling.coveragePct <= 100)
+  // Five Dongguan sites have no same-code peer with a known matching zone at the training cutoff.
+  assert.equal(initial.backtest.count, city ? 42 : 10)
+  assert.equal(initial.backtest.cases.length, initial.backtest.count)
+  assert.equal(initial.backtest.rolling.eligible, initial.rows.length * 4)
+  assert.equal(state.dispatchModel, 'lab-load-2.1')
   assert.ok(initial.backtest.maeT < initial.backtest.baselineMaeT)
   const site = state.data.sites.find((s) => s.id === 'CD-2612-001')
   const prediction = initial.rows.find((r) => r.siteId === site.id)
@@ -157,6 +167,7 @@ try {
     .map((b) => b.id)
     .sort()
   const proposal = await optimize(ids)
+  assert.deepEqual(proposal.plans.map((p) => p.metric), ['km', 'mins', 'balanced'])
   assert.ok(proposal.plans[0].km <= proposal.plans[1].km)
   assert.ok(proposal.plans[1].mins <= proposal.plans[0].mins)
   assert.ok(Object.values(proposal.excluded).every((v) => Object.values(v).includes('定位离线')))
@@ -164,6 +175,12 @@ try {
     assert.deepEqual(p.groups.flatMap((g) => g.added).sort(), ids)
     assert.equal(p.groups.length, 3)
     assert.equal(p.newVehicles, 2)
+    assert.equal(p.service + p.drivingMinutes, p.mins)
+    for (const group of p.groups) {
+      assert.deepEqual(group.serviceBreakdown.map((s) => s.id), group.order)
+      assert.equal(group.service, group.serviceBreakdown.reduce((n, s) => n + s.minutes, 0))
+      assert.ok(group.serviceBreakdown.every((s) => s.minutes >= 10))
+    }
     assert.ok(!p.limited)
     for (const g of p.groups) {
       if (city) {
@@ -178,7 +195,7 @@ try {
           const src = indices[j]
           if (src === dst) continue
           const hi = Math.max(src, dst)
-          const via = routes[p.metric][(hi * (hi - 1)) / 2 + Math.min(src, dst)][2]
+          const via = routes[g.routeMetric ?? p.metric][(hi * (hi - 1)) / 2 + Math.min(src, dst)][2]
           expected.push(...(src < dst ? via : [...via].reverse()).slice(1))
         }
         assert.deepEqual(g.nodes, expected)
@@ -281,7 +298,8 @@ try {
   const at = (await trace(id)).batch.handoverAt
   const collect = (kind, source, recordId, extra, role = '运维员', status = 200) =>
     batch('collect', id, { kind, source, recordId, at, ...extra }, role, status)
-  const quality = { online: true, calibratedUntil: '2029-01-01' }
+  const quality = { online: true, calibratedUntil: '2029-01-01', stable: true, postureOk: true,
+    pumpInterrupted: false, uncertaintyT: 0.01, uncertaintyBasis: '演示标定' }
   const r = { reagentId: 'SJ-2612-001', usageKg: 1000 }
   await collect('reagent', 'LIMS', 'R1', r, company)
   await collect('reagent', 'LIMS', 'R1', r, company, 409)
@@ -293,9 +311,12 @@ try {
   const flow = { ...quality, task, value: 2, unit: 'm3', densityKgM3: 1000, basis: '本批演示标定' }
   await collect('flow', 'FLOW', 'F1', { ...flow, online: false, value: 8 })
   await collect('gps', 'GPS', 'G0', { task: 'wrong', lat: 30, lon: 110 }, driver, 409)
-  await collect('gps', 'GPS', 'G1', { task, lat: 30, lon: 110 }, driver)
+  await collect('gps', 'GPS', 'G1', { ...quality, task, lat: 30, lon: 110, drift: false }, driver)
   assert.equal((await trace(id)).checks.meterCount, 1)
   await collect('flow', 'FLOW', 'F2', flow)
+  assert.equal((await trace(id)).evidence.closed, false)
+  await collect('level', 'LEVEL-METER', 'V1', flow)
+  await collect('duration', 'TIMER', 'D1', { ...quality, task, minutes: 10 })
   await collect(
     'ledger',
     'ERP',
@@ -337,6 +358,9 @@ try {
   chain = await trace(alert)
   assert.equal(chain.complete, 12)
   assert.equal(chain.closed, true)
+  assert.equal(chain.evidence.validSources, 5)
+  assert.equal(chain.evidence.calibrated, true)
+  assert.deepEqual(state.data.batches.find((b) => b.id === id).evidence, chain.evidence)
   assert.notEqual((await forecast()).rows.find((x) => x.siteId === site.id).week, prediction.week)
   await batch('link', id, { manifest: 'LD-LAB', manifestStatus: '已确认', manifestWeight: 2 }, company)
   const changed = await trace(id)
@@ -344,6 +368,8 @@ try {
   assert.deepEqual(changed.confirmed, [])
   assert.equal(changed.closed, false)
   await collect('flow', 'FLOW', 'F3', { ...flow, value: 1.7 })
+  assert.equal((await trace(id)).evidence.conflict, true)
+  assert.equal(state.data.batches.find((b) => b.id === id).evidence.closed, false)
   assert.equal((await trace(id)).openCases, 1)
   await batch('adoptPlan', '', { ids, metric: 'km' }, dispatch)
   assert.ok(ids.every((id) => state.data.batches.find((b) => b.id === id).status === '已派车'))
