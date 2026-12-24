@@ -132,6 +132,9 @@ public final class AccessPolicy {
 
     private Map<String,Object> project(String kind, Map<String,Object> original) {
         var row = new LinkedHashMap<>(original);
+        if ("batches".equals(kind) && actor != null && !ENTERPRISE.equals(actor.role())) {
+            DispatchTrip.describe(row, rows("batches"));
+        }
         // Demo contacts appear in both the company and personnel archives, sometimes with the same number.
         if (!text(row.get("phone")).isEmpty()) row.put("phone", MASK);
         if (scoped && "companies".equals(kind) && !actor.company().equals(row.get("name"))) {

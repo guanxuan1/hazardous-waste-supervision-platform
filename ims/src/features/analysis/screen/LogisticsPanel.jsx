@@ -1,5 +1,5 @@
 import { Icon } from '../../../components/icons/Icon'
-import { canProcess, workflow } from '../../logistics/domain/stages'
+import { canBook, canProcess, workflow } from '../../logistics/domain/stages'
 import { vehicleLoad } from '../../logistics/components/VehicleLoad'
 import { canCombine } from '../../logistics/domain/vehiclePlans'
 import { offerAssignment } from '../../logistics/actions/assignment'
@@ -70,6 +70,7 @@ export function BatchPanel({
   row,
   close,
   task,
+  vehicles,
   replay,
   seek,
   startPlan,
@@ -93,15 +94,16 @@ export function BatchPanel({
   const allowDriver = driver && c.can('驾驶员')
   const schedule = c.can('调度员')
   const alerts = model.issues.filter((a) => a.batch === row.id || a.source === row.id)
-  const available = options?.available
-  const companions = waiting && options ? model.queue.filter((r) => canCombine(row, r, options.options)) : []
+  const available = vehicles && !vehicles.data ? null : options?.available
+  const companions = waiting && available ? model.queue.filter((r) => canCombine(row, r, options.options)) : []
   const sameTruck = driver ? model.running.filter((r) => r.id !== row.id && r.plate === row.plate) : []
   const history = ['已签收', '已处置'].includes(row.status)
-  const canAdvance = step && canProcess(step, c)
+  const canAdvance = step && canProcess(step, c, row)
   const driverStep = allowDriver && ['接单', '到达', '离开'].includes(next)
   const footer = (
     <>
       <button onClick={() => c.detail(row.id)}>记录与凭证</button>
+      {waiting && canBook(c) && <button onClick={() => c.next('rebook', row.id)}>调整预约</button>}
       {driverStep && (
         <button className="ds-run" onClick={() => driverRecord(c, row, next)}>
           {next}
@@ -112,7 +114,7 @@ export function BatchPanel({
           {step[1]}
         </button>
       )}
-      {!canAdvance && !driverStep && step && <small>{step[2]}办理</small>}
+      {!canAdvance && !driverStep && step && <small>{row.tripWait || step[2] + '办理'}</small>}
       {history && <button onClick={() => openReceipt(row, c)}>查看回单</button>}
     </>
   )
@@ -145,6 +147,7 @@ export function BatchPanel({
             {assigned && row.events.some((x) => x.action === '改派') ? ' · 已改派' : ''}
           </p>
         )}
+        {row.tripId && <p>{row.tripId}{row.stopNumber && ' · 第 ' + row.stopNumber + ' / ' + row.stopCount + ' 站'}</p>}
       </div>
       {alerts.map((a) => (
         <button className="ds-link ds-warning" key={a.id} onClick={() => c.alert(a)}>
@@ -173,7 +176,8 @@ export function BatchPanel({
         <>
           <div className="ds-record">
             <strong>
-              {available ? '推荐 ' + available.v.plate + ' · ' + available.v.driver : '暂无可用车辆'}
+              {vehicles?.loading ? '正在核对车辆和工时…' : vehicles?.error ||
+                (available ? (vehicles?.data ? '推荐 ' : '初筛 ') + available.v.plate + ' · ' + available.v.driver : '暂无可用车辆')}
             </strong>
             {available && (
               <p>
@@ -186,7 +190,7 @@ export function BatchPanel({
                 onClick={() =>
                   c.modal(
                     '预计配载 · ' + available.v.plate,
-                    vehicleLoad(row, available.v, available.busy, '推荐车辆'),
+                    vehicleLoad(row, available.v, available.busy, vehicles?.data ? '推荐车辆' : '初筛车辆'),
                   )
                 }
               >
@@ -200,7 +204,7 @@ export function BatchPanel({
             ))}
             {companions.map((b) => (
               <button className="ds-stop" key={b.id} onClick={() => openBatch(b)}>
-                可一同调度 · {b.id} →
+                可试算拼车 · {b.id} →
               </button>
             ))}
             {!companions.length && available && !available.busy.length && <p>无可拼车任务，建议单独收运。</p>}
@@ -215,7 +219,7 @@ export function BatchPanel({
           </div>
         </>
       )}
-      {options && schedule && (
+      {options && schedule && !row.tripStarted && (
         <RouteOptions
           row={row}
           c={c}

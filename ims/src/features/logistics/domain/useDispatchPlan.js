@@ -1,5 +1,20 @@
 import { useEffect, useState } from 'react'
-import { requestPlan } from './requestPlan'
+import { requestPlan, requestVehicles } from './requestPlan'
+
+export function useVehicles(id, version) {
+  const [result, setResult] = useState(null)
+  useEffect(() => {
+    if (!id) return
+    const ctrl = new AbortController()
+    requestVehicles(id, version, ctrl.signal).then(
+      (data) => { if (!ctrl.signal.aborted) setResult({ id, version, data }) },
+      (error) => { if (!ctrl.signal.aborted) setResult({ id, version, error: error.message }) },
+    )
+    return () => ctrl.abort()
+  }, [id, version])
+  if (!id) return null
+  return result?.id === id && result.version === version ? result : { loading: true }
+}
 
 export function bestPlan(output) {
   return output?.plans.filter((p) => p.feasible).sort((a, b) => b.score - a.score)[0]

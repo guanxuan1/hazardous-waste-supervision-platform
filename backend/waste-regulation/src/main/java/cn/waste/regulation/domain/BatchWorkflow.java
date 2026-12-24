@@ -28,6 +28,7 @@ public final class BatchWorkflow {
         Map.entry("reject", new Step(Set.of("待审批"), "已退回", "审批退回", "审批员")),
         Map.entry("resubmit", new Step(Set.of("已退回"), "待审批", "重新申报", "企业经办人")),
         Map.entry("book", new Step(Set.of("已批准"), "待派车", "收运预约", "企业经办人", "调度员")),
+        Map.entry("rebook", new Step(Set.of("待派车"), "待派车", "调整预约", "企业经办人", "调度员")),
         Map.entry("assign", new Step(Set.of("待派车"), "已派车", "派车", "调度员")),
         Map.entry("reassign", new Step(Set.of("已派车"), "已派车", "改派", "调度员")),
         Map.entry("setRoute", new Step(Set.of("待派车", "已派车"), null, "选择路线", "调度员")),
@@ -76,11 +77,23 @@ public final class BatchWorkflow {
             }
             case "resubmit" -> declaration(c, row);
             case "book" -> book(c, row);
+            case "rebook" -> {
+                mandatory(c.note, "改约原因");
+                String previous = bookingInfo(row);
+                if (!text(row.get("slot")).split(" ", 2)[0].equals(text(c.fields.get("slot")).split(" ", 2)[0]))
+                    row.remove("weeklyPlanId");
+                row.remove("packages");
+                row.remove("volume");
+                String current = book(c, row);
+                require(!previous.equals(current), "预约内容未变化");
+                yield previous + " → " + current;
+            }
             case "assign" -> assign(c, row, c.fields);
             case "setRoute" -> {
-                row.remove("plannedRoute");
                 String label = DispatchPlan.select(row, c.fields.get("metric"));
                 if ("已派车".equals(row.get("status"))) {
+                    require(DispatchTrip.open(c.rows("batches"),text(row.get("plate"))).stream()
+                            .noneMatch(DispatchTrip::started), "车次已到达或在途，不能调整路线", 409);
                     DispatchPlan.route(c, LoadOptimizer.manual(c.snapshot(), row, text(row.get("plate"))));
                 }
                 yield label;
@@ -89,8 +102,12 @@ public final class BatchWorkflow {
                 String previous = text(row.get("plate"));
                 mandatory(c.note, "改派原因");
                 require(!previous.equals(text(c.fields.get("plate"))), "请选择其他车辆");
-                row.remove("plannedRoute");
-                yield previous + " → " + assign(c, row, c.fields);
+                String replacement = assign(c, row, c.fields);
+                var remaining = DispatchTrip.open(c.rows("batches"), previous);
+                if (!remaining.isEmpty()) {
+                    DispatchPlan.route(c, LoadOptimizer.remaining(c.snapshot(), remaining));
+                }
+                yield previous + " → " + replacement;
             }
             case "handover" -> handover(c, row);
             case "receive", "correct" -> receive(c, row);
@@ -157,14 +174,17 @@ public final class BatchWorkflow {
         return withNote(company + " · " + name + " · " + measure(amount) + " 吨", manifest);
     }
 
+    private static String bookingInfo(Map<String,Object> batch) {
+        return batch.get("slot") + " · " + batch.get("destination")
+                + (batch.get("packages") == null ? "" : " · " + batch.get("packages") + " 件")
+                + (batch.get("volume") == null ? "" : " · " + batch.get("volume") + " m³");
+    }
+
     private static String book(Change c, Map<String, Object> batch) {
         String destination = mandatory(c.fields.get("destination"), "处置单位");
         var org = c.get("companies", destination, "name");
         require("处置单位".equals(org.get("type")) && "正常".equals(org.get("status")), "请选择正常的处置单位");
-        String slot = mandatory(c.fields.get("slot"), "预约时段");
-        if (DATE_PREFIX.matcher(slot).find()) {
-            require(validDate(slot.substring(0, 10)).compareTo(TODAY) >= 0, "预约日期不能早于样本日");
-        }
+        String slot = LoadOptimizer.window(c.fields.get("slot"), "").slot();
         if(!text(c.fields.get("packages")).isEmpty()) {
             var n=quantity(c.fields.get("packages"),"包装件数",1,1000000);
             require(n.stripTrailingZeros().scale()<=0,"包装件数须为整数");
@@ -174,7 +194,7 @@ public final class BatchWorkflow {
         batch.put("slot", slot);
         linkPlan(c, batch);
         batch.put("destination", destination);
-        return slot + " · " + destination;
+        return bookingInfo(batch);
     }
 
     private static void linkPlan(Change c, Map<String,Object> batch) {
@@ -200,6 +220,10 @@ public final class BatchWorkflow {
         vehicle(c, batch, plate, decimal(batch.get("amount")), driver);
         String audit = "";
         if (!"adoptPlan".equals(c.action)) {
+            if (fields.containsKey("previewModel")) require(LoadOptimizer.MODEL.equals(fields.get("previewModel")),
+                    "调度模型已更新，请重新核对车辆", 409);
+            if (fields.containsKey("metric") && text(batch.get("routeMetric")).isEmpty())
+                DispatchPlan.select(batch, fields.get("metric"));
             audit = DispatchPlan.manual(c, batch, plate, fields.containsKey("note") ? text(fields.get("note")) : c.note);
         }
         linkPlan(c, batch);
@@ -211,6 +235,7 @@ public final class BatchWorkflow {
     }
 
     private static String handover(Change c, Map<String, Object> batch) {
+        require("到达".equals(batch.get("driverNode")), "请先接单并记录到达，再办理现场交接", 409);
         BigDecimal amount = mass(c.fields.get("handover"), "交接量");
         String plate = text(batch.get("plate"));
         vehicle(c, batch, plate, amount, text(batch.get("driver")));
@@ -256,7 +281,7 @@ public final class BatchWorkflow {
             require(!inTransit || "handover".equals(c.action), "车辆在途，暂不可新增任务", 409);
             require(Objects.equals(batch.get("code"), other.get("code"))
                     && Objects.equals(batch.get("destination"), other.get("destination"))
-                    && Objects.equals(batch.get("slot"), other.get("slot")),
+                    && LoadOptimizer.normalizeSlot(slot).equals(LoadOptimizer.normalizeSlot(other.get("slot"))),
                     "同一车次的废物代码、去向和预约时段须一致", 409);
             volume=volume.add(decimal(other.getOrDefault("volume",0)));
             load = load.add(decimal(other.get("handover") == null ? other.get("amount") : other.get("handover")));
@@ -269,6 +294,7 @@ public final class BatchWorkflow {
     }
 
     private static String receive(Change c, Map<String, Object> batch) {
+        if ("receive".equals(c.action)) DispatchTrip.requireReady(c, batch);
         BigDecimal amount = mass(c.fields.get("received"), "签收量");
         var vehicle = c.get("vehicles", text(batch.get("plate")), "plate");
         require(amount.compareTo(decimal(vehicle.get("capacity"))) <= 0, "签收量超过车辆核载");
@@ -277,6 +303,7 @@ public final class BatchWorkflow {
         batch.put("received", amount);
         if (!corrected) batch.putAll(map("receivedAt", c.now, "receivedDay", TODAY));
         AlertWorkflow.compare(c, batch, corrected);
+        DispatchTrip.checkReceipt(c, batch, decimal(vehicle.get("capacity")));
         return detail;
     }
 

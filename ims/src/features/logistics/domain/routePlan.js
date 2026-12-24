@@ -27,6 +27,7 @@ export function routePlan(r, c, partners, metric = r.routeMetric === 'mins' ? 'm
     saved.metric === metric &&
     saved.trip.plate === r.plate &&
     (['已签收', '已处置'].includes(r.status) ||
+      (r.tripId && saved.trip.order.every((id) => c.data.batches.some((b) => b.id === id && b.tripId === r.tripId))) ||
       (saved.trip.order.length === sameCar.length + 1 &&
         sameCar.every((b) => saved.trip.order.includes(b.id))))
   ) {

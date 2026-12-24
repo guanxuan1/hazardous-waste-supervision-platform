@@ -37,7 +37,7 @@ record DispatchCriteria(String plate, boolean ordered, List<Integer> weights) {
         var seen = new HashSet<String>();
         for (var b : batches) {
             if (!driver.equals(b.get("driver")) || !Set.of("已签收", "已处置").contains(b.get("status"))) continue;
-            String slot = text(b.get("slot"));
+            String slot = LoadOptimizer.normalizeSlot(b.get("slot"));
             var m = LoadOptimizer.SLOT.matcher(slot);
             if (!m.matches()) continue;
             String key = text(b.get("plate")) + "/" + slot;
@@ -48,6 +48,7 @@ record DispatchCriteria(String plate, boolean ordered, List<Integer> weights) {
                 key += "/" + plan.get("version");
                 minutes = duration.intValue();
             }
+            if (!text(b.get("tripId")).isEmpty()) key = text(b.get("tripId"));
             if (seen.add(key)) days.merge(m.group(1), Math.max(minutes, 0), Integer::sum);
         }
         return days;

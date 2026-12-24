@@ -2,7 +2,8 @@ import { btn, esc, fmt, kv } from '../../../components/operations/ui.js'
 import { info, tons } from '../components/shared.js'
 import { vehicleLoad } from '../components/VehicleLoad.js'
 import { vehiclePlans } from '../domain/vehiclePlans.js'
-import { routePlan } from '../domain/routePlan.js'
+import { modes } from '../domain/routePlan.js'
+import { requestVehicles } from '../domain/requestPlan'
 import '../styles/vehicle-load.css'
 
 function candidate(batch, option, recommended, choose) {
@@ -40,14 +41,27 @@ function conflicts(blocked, canAssign) {
   </details>`
 }
 
-export function offerAssignment(r, c, reassign = false) {
+export async function offerAssignment(r, c, reassign = false) {
   if (!c.can('调度员')) return c.toast('请由调度员办理')
-  const options = vehiclePlans(r, c).filter((o) => !reassign || o.v.plate !== r.plate)
   const label = reassign ? '改派' : '派车'
+  const title = label + ' · ' + r.id
+  c.modal(title, '<p role="status" data-vehicle-check>正在核对车辆、站序、预约窗口和司机工时…</p>')
+  const revision = c.viewRevision?.()
+  const loading = document.querySelector('#dialog [data-vehicle-check]')
+  const current = () => c.inline ? revision === c.viewRevision() : loading?.isConnected
+  let verified
+  try {
+    verified = await requestVehicles(r.id, c.version)
+  } catch (error) {
+    if (current()) c.modal(title, info(error.message) + btn('重试', () => offerAssignment(r, c, reassign)))
+    return
+  }
+  if (!current()) return
+  const options = vehiclePlans(r, c, verified).filter((o) => !reassign || o.v.plate !== r.plate)
   const first = options.find((o) => !o.problems.length)
-  const order = routePlan(r, c, first?.busy)
+  const summary = (t) => modes[t.metric] + ' · ' + t.km + ' 公里 · 行驶及作业 ' + t.mins +
+    ' 分钟 · ' + t.order.map((id, i) => id + ' ' + t.eta[i]).join(' → ')
   const choose = (o) => {
-    const trip = routePlan(r, c, o.busy)
     const adoption = o === first ? '采纳推荐' : '调整车辆'
     const action = `${adoption} · ${o.v.plate} · ${o.v.driver}${o.busy.length ? ' · 与 ' + o.busy.map((b) => b.id).join('、') + ' 拼车' : ''}`
     c.form(
@@ -58,8 +72,8 @@ export function offerAssignment(r, c, reassign = false) {
           label: reassign ? '改派原因 · ' + action : action,
           type: 'textarea',
           required: true,
-          hint: `${r.slot}　装载后 ${tons(+r.amount + +o.v.capacity - o.remain)} / ${tons(o.v.capacity)}`,
-          value: !reassign && o === first ? '同类同向优先归并，按可用载重匹配' : '',
+          hint: `${r.slot}　装载后 ${tons(+r.amount + +o.v.capacity - o.remain)} / ${tons(o.v.capacity)} · ${summary(o.trip)}`,
+          value: !reassign && o === first ? '已核对车辆、站序与作业时间' : '',
           placeholder: reassign ? '请填写改派原因' : '填写调整推荐方案的原因',
           maxlength: 150,
         },
@@ -68,7 +82,9 @@ export function offerAssignment(r, c, reassign = false) {
         c.act(reassign ? 'reassign' : 'assign', 'batches', r.id, {
           plate: o.v.plate,
           driver: o.v.driver,
-          note: `${action}；${trip.summary}；${v.note}`,
+          previewModel: verified.model,
+          metric: o.trip.metric,
+          note: v.note,
         }),
       '确认' + label,
     )
@@ -82,7 +98,7 @@ export function offerAssignment(r, c, reassign = false) {
     ['终点', r.destination],
   ])
   const guidance = first
-    ? `推荐 ${first.v.plate}。${first.busy.length ? '同废物代码、时窗和去向，可合并运输。' : '满足资质及载重要求，优先匹配空余载重最少的车辆。'}${order.summary}`
+    ? `推荐 ${first.v.plate}。${summary(first.trip)}`
     : options.length
       ? '暂无可用运力。请查看下列冲突，调整运力后重试。'
       : '暂无车辆档案'

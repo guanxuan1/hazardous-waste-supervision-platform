@@ -14,6 +14,7 @@ import {
   recordedTrip,
 } from './screenData'
 import { useModules } from './ModuleMenu'
+import { useVehicles } from '../../logistics/domain/useDispatchPlan'
 import { CityMap } from './CityMap'
 import { useVehiclePreview } from '../components/VehiclePreview'
 import { FleetPanel, RiskPanel, Details } from './Panels'
@@ -104,8 +105,9 @@ export function DispatchScreen({ snapshot, current, entry, renderNavigation, ine
   const totals = waterTotals(model.tickets, month)
   const selected = useMemo(() => model.queue.filter((r) => ids === null || ids.includes(r.id)), [model, ids])
   const row = selection?.work === 'batch' ? snapshot.data.batches.find((b) => b.id === selection.id) : null
-  const options = useMemo(() => batchRoutes(row, snapshot), [row, snapshot])
-  const routeMetric = selection?.metric || (row?.status === '待派车' ? row.routeMetric || 'km' : undefined)
+  const vehicles = useVehicles(row?.status === '待派车' && c.can('调度员') ? row.id : '', snapshot.version)
+  const options = useMemo(() => batchRoutes(row, snapshot, vehicles?.data), [row, snapshot, vehicles?.data])
+  const routeMetric = selection?.metric || (row?.status === '待派车' ? options?.available?.trip?.metric || row.routeMetric || 'km' : undefined)
   function changeView(area, stage = '') {
     scene.enter(viewForArea(area), { list: taskList(area, stage) })
   }
@@ -718,6 +720,7 @@ export function DispatchScreen({ snapshot, current, entry, renderNavigation, ine
                     <InlineOperation actions={actions} />
                   ) : selection?.work === 'batch' ? (
                     <BatchPanel
+                      vehicles={vehicles}
                       {...panel}
                       key={row?.id}
                       row={row}

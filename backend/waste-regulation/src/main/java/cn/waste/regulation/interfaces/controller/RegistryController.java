@@ -52,10 +52,11 @@ public class RegistryController {
             @CookieValue(value=AccountController.COOKIE, required=false) String token,
             @RequestParam(required=false) List<String> ids,
             @RequestParam(defaultValue="") String plate,
+            @RequestParam(defaultValue="false") boolean manual,
             @RequestParam(defaultValue="false") String ordered,
             @RequestParam(defaultValue="") String weights) {
         return Result.success(query.optimize(sessions.find(token), ids == null ? List.of() : ids,
-                Map.of("plate", plate, "ordered", ordered, "weights", weights)));
+                Map.of("plate", plate, "ordered", ordered, "weights", weights, "manual", manual)));
     }
 
     @GetMapping("/trace")

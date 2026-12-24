@@ -18,7 +18,7 @@ export function viewForArea(area) {
   return Object.keys(taskAreas).find((key) => taskAreas[key] === area) || 'tasks'
 }
 export const allSigned = '全部已签收'
-export const driverSteps = ['接单', '到达', '现场交接', '离开', '待签收']
+export const driverSteps = ['接单', '到达', '待前站离开', '现场交接', '离开', '待同车取运完成', '待签收']
 export const activeTask = (r) => ['已派车', '在途'].includes(r.status)
 export const signed = (r) => ['已签收', '已处置'].includes(r.status)
 
@@ -124,7 +124,7 @@ export function workload(rows, role, area) {
         ['CalendarDays', '待预约', '已批准', bookings],
         ['Route', '待派车', '待派车', gallery],
         ['Truck', '已派车', '已派车', scales],
-        ['Navigation', role === '处置员' ? '待签收' : '在途', '在途', scales],
+        ['Navigation', role === '处置员' ? '待签收' : '在途', role === '处置员' ? '待签收' : '在途', scales],
         ['PackageCheck', '全部已签收', allSigned, scales],
         ['TriangleAlert', '异常任务', '异常', gallery],
       ]

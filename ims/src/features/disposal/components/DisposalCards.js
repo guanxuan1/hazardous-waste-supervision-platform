@@ -19,7 +19,7 @@ function detail(c, r, all) {
           [
             '量差核对',
             r.received == null
-              ? '待签收'
+              ? r.tripWait || '待签收'
               : r.handover == null
                 ? '待补证'
                 : delta(r)

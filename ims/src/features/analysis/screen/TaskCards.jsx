@@ -79,7 +79,7 @@ function MiniRoute({ row, c }) {
         <br />
         {row.status === '在途'
           ? pct + '% · 预计还需 ' + remaining + ' 分钟'
-          : row.plate || (vehicle ? '推荐 ' + vehicle.plate : '暂无可用车辆')}
+          : row.plate || (vehicle ? '初筛 ' + vehicle.plate : '暂无可用车辆')}
       </span>
     </span>
   )

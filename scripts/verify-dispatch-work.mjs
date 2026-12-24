@@ -143,6 +143,8 @@ try {
   await ui('.pc-pool').getByText('清空', { exact: true }).click()
   assert.equal(await ui('.pc-confirm').isDisabled(), true)
   await ui('.pc-pool input[aria-label="' + first.id + '"]').check()
+  // This scenario exercises one complete trip. Shared trips must finish every stop before receipt.
+  await ui('.pc-vehicle').filter({ hasText: '粤S·T0001' }).click()
   await ui('.pc-confirm:enabled').waitFor()
   await ui('.pc-plan').nth(2).click()
   await ui('.pc-result').getByText('保存方案', { exact: true }).click()

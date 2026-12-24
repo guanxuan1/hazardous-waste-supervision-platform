@@ -24,10 +24,18 @@ export function trips(c, initial = '') {
   })
 }
 
-export function previewTrip(r, c) {
-  const options = r.status === '待派车' ? vehiclePlans(r, c) : []
+export function previewTrip(r, c, verified) {
+  const options = r.status === '待派车' ? vehiclePlans(r, c, verified) : []
   const available = options.find((o) => !o.problems.length)
   const vehicle = available?.v || c.data.vehicles.find((v) => v.plate === r.plate)
+  const plan = available?.trip
+  if (plan) {
+    const stops = plan.order.map((id) => c.data.batches.find((b) => b.id === id))
+    const trip = { ...plan, stops, order: [...stops.map((b) => b.company), r.destination],
+      mins: plan.mins - plan.service,
+      summary: plan.km + ' 公里 · 行驶 ' + (plan.mins - plan.service) + ' 分钟 · 作业 ' + plan.service + ' 分钟' }
+    return { options, available, vehicle, trip }
+  }
   const trip = routePlan(r, c, available?.busy)
   return { options, available, vehicle, trip }
 }

@@ -184,3 +184,29 @@ export interface PlanOptions {
 export function requestPlan(ids: string, signal: AbortSignal, options: PlanOptions = {}) {
   return http.get('/models/dispatch', valid, { signal, params: { ...options, ids } })
 }
+
+type Choice = Pick<Group, 'order' | 'eta' | 'km' | 'mins' | 'nodes' | 'service'> & { metric: 'km' | 'mins' }
+interface VehicleOptions {
+  id: string
+  version: number
+  model: string
+  recommended: string
+  choices: Record<string, Choice>
+  excluded: Record<string, string>
+}
+
+export async function requestVehicles(id: string, version: number, signal?: AbortSignal) {
+  const validate = (value: unknown): value is VehicleOptions => {
+    const v = value as VehicleOptions
+    return v?.id === id && Number.isSafeInteger(v.version) && typeof v.model === 'string'
+      && typeof v.recommended === 'string' && !!v.excluded && strings(Object.values(v.excluded))
+      && !!v.choices && Object.values(v.choices).every((t) =>
+        strings(t?.order) && t.order.includes(id) && strings(t.eta) && t.eta.length === t.order.length
+        && Array.isArray(t.nodes) && t.nodes.every(Number.isInteger) && Number.isFinite(t.km)
+        && Number.isInteger(t.mins) && Number.isInteger(t.service) && ['km', 'mins'].includes(t.metric),
+      )
+  }
+  const result = await http.get('/models/dispatch', validate, { signal, params: { ids: id, manual: true } })
+  if (result.version !== version) throw Error('快照版本已变化，请刷新后再选车')
+  return result
+}

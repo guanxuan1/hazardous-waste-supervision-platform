@@ -1,5 +1,11 @@
+import { isAwaitingReceipt } from '../domain/stages.js'
+
 export function driverNext(r) {
-  if (r.status === '在途') return r.driverNode === '离开' ? '待签收' : '离开'
+  if (r.status === '在途') {
+    if (isAwaitingReceipt(r)) return '待签收'
+    return r.tripWait === '待同车取运完成' ? r.tripWait : '离开'
+  }
+  if (r.tripWait) return r.tripWait
   return !r.driverNode ? '接单' : r.driverNode === '接单' ? '到达' : '现场交接'
 }
 export function driverRecord(c, r, node) {

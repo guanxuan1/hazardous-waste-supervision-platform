@@ -5,7 +5,7 @@ import { openLogisticsAction } from '../actions/batchActions.js'
 export const actionFor = (r, c, style = 'primary compact') => {
   const step = workflow[r.status]
   if (!step) return ''
-  if (!canProcess(step, c)) return `<small class="muted">${step[2]}办理</small>`
+  if (!canProcess(step, c, r)) return `<small class="muted">${esc(r.tripWait || step[2] + '办理')}</small>`
   return btn(step[1], () => openLogisticsAction(step[0], r.id, c), style)
 }
 

@@ -94,7 +94,7 @@ function VehiclePool({ options, plate, choosePlate, selected, groups, fleet, mod
             <span className="pc-codes" title={v.codes || '类别待核验'}>
               资质 {v.expiry || '待核验'} · {v.codes || '类别待核验'}
             </span>
-            {v.info?.busy && <span className="pc-caution">并入将中断现任务</span>}
+            {v.info?.busy && v.matches.length > 0 && <span className="pc-caution">合并后将更新同车站序</span>}
             {!!v.reasons.length && (
               <span className="pc-caution">
                 {v.matches.length ? '部分任务 · ' : ''}

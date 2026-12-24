@@ -3,7 +3,7 @@ import { csv } from '../../../components/operations/download'
 import { offerAssignment } from '../../logistics/actions/assignment'
 import { driverNext, driverRecord } from '../../logistics/actions/driver'
 import { openReceipt } from '../../logistics/actions/receipt'
-import { canProcess, workflow } from '../../logistics/domain/stages'
+import { canBook, canProcess, workflow } from '../../logistics/domain/stages'
 import { bestPlan, useDispatchPlan } from '../../logistics/domain/useDispatchPlan'
 import { amount, compact, total } from './screenData'
 import { auditTrail, evidenceLabel, exportTable, taskEta } from './taskCenterData'
@@ -38,6 +38,8 @@ function Basics({ row }) {
   ]
   if (row.plate) {
     fields.push(['运输车辆', row.plate], ['驾驶员', row.driver || '未登记'])
+    if (row.tripId) fields.push(['运输车次', row.tripId])
+    if (row.stopNumber) fields.push(['取运顺序', '第 ' + row.stopNumber + ' / ' + row.stopCount + ' 站'])
     if (eta) fields.push(['预计到达', eta])
   }
   if (row.handover != null) fields.push(['交接净重', amount(row.handover) + ' 吨'])
@@ -59,14 +61,15 @@ function Basics({ row }) {
 
 function DispatchAction({ row, c, startPlan }) {
   const { output, error, retry, loading } = useDispatchPlan([row.id], c.version)
-  const plan = bestPlan(output)
+  const best = bestPlan(output)
+  const plan = row.routeMetric ? output?.plans.find((p) => p.metric === row.routeMetric) : best
   const group = plan?.groups.find((g) => g.added.includes(row.id))
   const label = plan && '方案 ' + 'ABC'[output.plans.indexOf(plan)]
   const eta = group && taskEta(row, group)
   const estimate = group?.serviceBreakdown.find((item) => item.id === row.id)
   const shared = group?.order.filter((id) => id !== row.id)
   const canAssign = c.can('调度员')
-  const conflict = output?.plans[0].checks.find((item) => item.hard && item.status !== '通过')
+  const conflict = (plan || output?.plans[0])?.checks.find((item) => item.hard && item.status === '不通过')
   function confirm() {
     if (!canAssign || !group || output.version !== c.version) return
     c.form(
@@ -87,12 +90,13 @@ function DispatchAction({ row, c, startPlan }) {
           full: true,
           value: group.plate + (group.driver ? ' · ' + group.driver : ''),
           hint:
-            (shared.length ? '并入将中断现任务，相关批次 ' + shared.join('、') + '。' : '') +
+            (shared.length ? '合并后将更新同车站序，相关批次 ' + shared.join('、') + '。' : '') +
             '确认后本批次更新为已派车，并写入流转记录。',
         },
+        ...(plan !== best ? [{ key: 'note', label: '采用已选路线的原因', type: 'textarea', required: true, maxlength: 300 }] : []),
       ],
-      () =>
-        c.act('adoptPlan', 'batches', '', { ids: [row.id], metric: plan.metric, previewModel: output.model }),
+      ({ note }) =>
+        c.act('adoptPlan', 'batches', '', { ids: [row.id], metric: plan.metric, previewModel: output.model, note }),
       '确认派车',
     )
   }
@@ -109,7 +113,9 @@ function DispatchAction({ row, c, startPlan }) {
         </p>
       )}
       {output && !group && (
-        <p className="tc-warn">暂无可行方案 · {conflict?.detail || '请复核车辆及路线约束'}</p>
+        <p className="tc-warn">
+          {row.routeMetric && best ? '已选路线不可行，请在方案中切换策略' : '暂无可行方案'} · {conflict?.detail || '请复核车辆及路线约束'}
+        </p>
       )}
       {group && (
         <>
@@ -129,7 +135,7 @@ function DispatchAction({ row, c, startPlan }) {
               预计作业 {estimate.minutes} 分钟 · {estimate.basis}
             </p>
           )}
-          {!!shared.length && <p className="tc-warn">并入将中断现任务 · {shared.join('、')}</p>}
+          {!!shared.length && <p className="tc-warn">合并后将更新同车站序 · {shared.join('、')}</p>}
         </>
       )}
       <div className="tc-buttons">
@@ -141,6 +147,7 @@ function DispatchAction({ row, c, startPlan }) {
         <button className={!canAssign ? 'tc-primary' : ''} onClick={() => startPlan([row.id])}>
           查看方案
         </button>
+        {canBook(c) && <button onClick={() => c.next('rebook', row.id)}>调整预约</button>}
       </div>
     </>
   )
@@ -152,12 +159,12 @@ function WorkflowAction({ row, c, openBatch }) {
   const next = active && driverNext(row)
   const driver = active && c.can('驾驶员')
   const feedback = driver && ['接单', '到达', '离开'].includes(next)
-  const canAdvance = step && canProcess(step, c)
+  const canAdvance = step && canProcess(step, c, row)
   const previous = row.events.at(-1)
   const title = {
     已批准: '核对申报并预约收运',
-    已派车: '等待司机' + next,
-    在途: isAwaitingReceipt(row) ? '现场计量与签收' : '司机离开并跟踪运输',
+    已派车: row.tripWait || '等待司机' + next,
+    在途: isAwaitingReceipt(row) ? '现场计量与签收' : row.tripWait || '司机离开并跟踪运输',
     已签收: '核对签收量并登记处置',
     已处置: row.evidence?.closed ? '处置完成 · 证据已闭环' : '处置完成 · ' + evidenceLabel(row),
   }[row.status]
@@ -169,7 +176,7 @@ function WorkflowAction({ row, c, openBatch }) {
           {previous.action} · {previous.time}
         </p>
       )}
-      {!canAdvance && !feedback && step && (
+      {!canAdvance && !feedback && step && !row.tripWait && (
         <p>
           {step[1]}由{step[2]}
           {row.status === '已批准' && '或调度员'}办理
@@ -181,7 +188,7 @@ function WorkflowAction({ row, c, openBatch }) {
             {next}
           </button>
         )}
-        {canAdvance && (!feedback || (row.status === '在途' && isAwaitingReceipt(row))) && (
+        {canAdvance && (
           <button className="tc-primary" onClick={() => c.next(step[0], row.id)}>
             {step[1]}
           </button>
@@ -255,7 +262,7 @@ function Progress({ row }) {
                     : stage === 3
                       ? driverNext(row)
                       : stage === 4
-                        ? '待签收'
+                        ? driverNext(row)
                         : row.status)
                 : done
                   ? record

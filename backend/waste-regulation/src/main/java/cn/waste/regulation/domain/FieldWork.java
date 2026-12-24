@@ -50,6 +50,7 @@ final class FieldWork {
                 default -> false;
             };
             require(valid,"请按接单、到达、现场交接、离开的顺序记录节点");
+            if (action.equals("到达")) DispatchTrip.requireReady(c, batch);
             batch.put("driverNode",action);
         }
         c.event(batch,"司机"+action,batch.get("plate")+" · "+batch.get("driver")+" "+c.note);

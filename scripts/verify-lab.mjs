@@ -154,7 +154,7 @@ try {
   assert.equal(initial.backtest.count, city ? 42 : 10)
   assert.equal(initial.backtest.cases.length, initial.backtest.count)
   assert.equal(initial.backtest.rolling.eligible, initial.rows.length * 4)
-  assert.equal(state.dispatchModel, 'lab-load-2.1')
+  assert.equal(state.dispatchModel, 'lab-load-2.2')
   assert.ok(initial.backtest.maeT < initial.backtest.baselineMaeT)
   const site = state.data.sites.find((s) => s.id === 'CD-2612-001')
   const prediction = initial.rows.find((r) => r.siteId === site.id)
@@ -269,7 +269,13 @@ try {
   const id = await create('LD-LAB', 2, slot)
   assert.equal((await trace(id)).checks.gapT, null)
   const bad = await create('LD-OVER', 999, slot)
-  const tiny = await create('LD-TIME', 1, '2026-12-18 10:00–10:05')
+  const tiny = await create('LD-TIME', 1, '2026-12-18 23:49–23:59')
+  const amended = { destination: state.data.batches.find((b) => b.id === tiny).destination, note: '调整到场时段' }
+  for (const period of ['10:00–10:05', '16:00–14:00']) {
+    await batch('rebook', tiny, { ...amended, slot: '2026-12-18 ' + period }, dispatch, 400)
+  }
+  await batch('rebook', tiny, { ...amended, slot: '2026-12-18 23:48 - 23:58' }, dispatch)
+  assert.equal(state.data.batches.find((b) => b.id === tiny).slot, '2026-12-18 23:48–23:58')
   const volume = await create('LD-VOL', 1, slot, { volume: 2 })
   for (const other of [bad, tiny, volume]) {
     const result = await optimize([id, other])
@@ -277,6 +283,9 @@ try {
     await batch('adoptPlan', '', { ids: [id, other], metric: 'km' }, dispatch, 409)
     assert.equal((await trace(id)).batch.status, '待派车')
   }
+  const vehicles = await request('models/dispatch?manual=true&ids=' + id, undefined, 200, dispatch)
+  assert.equal(vehicles.version, state.version)
+  assert.deepEqual(vehicles.choices[vehicles.recommended].order, [id])
   await batch('adoptPlan', '', { ids: [id], metric: 'mins' }, dispatch)
   let chain = await trace('LD-LAB')
   assert.equal(chain.weeklyPlan.id, decision.id)
@@ -290,9 +299,11 @@ try {
   assert.equal(chain.batch.dispatchDecision.metric, 'mins')
   const task = chain.task
   assert.equal((await trace(task)).batch.id, id)
+  await batch('handover', id, { handover: 2 }, driver, 409)
   await batch('driverNode', id, { node: '接单' }, driver)
   await batch('driverNode', id, { node: '到达' }, driver)
   await batch('handover', id, { handover: 2 }, driver)
+  await batch('receive', id, { received: 2 }, receiver, 409)
   await batch('driverNode', id, { node: '离开' }, driver)
   assert.equal((await trace(id)).batch.handoverSource, '未登记')
   const at = (await trace(id)).batch.handoverAt
@@ -373,6 +384,27 @@ try {
   assert.equal((await trace(id)).openCases, 1)
   await batch('adoptPlan', '', { ids, metric: 'km' }, dispatch)
   assert.ok(ids.every((id) => state.data.batches.find((b) => b.id === id).status === '已派车'))
+  const shared = proposal.plans[0].groups.find((g) => g.order.length > 1)
+  const [start, second] = shared.order
+  const member = (key) => state.data.batches.find((b) => b.id === key)
+  const tripId = member(start).tripId
+  assert.ok(tripId && shared.order.every((key) => member(key).tripId === tripId))
+  await batch('driverNode', start, { node: '接单' }, driver)
+  await batch('driverNode', start, { node: '到达' }, driver)
+  await batch('setRoute', second, { metric: 'mins' }, dispatch, 409)
+  await batch('handover', start, { handover: member(start).amount }, driver)
+  await batch('driverNode', start, { node: '离开' }, driver)
+  assert.equal(member(start).tripWait, '待同车取运完成')
+  await batch('receive', start, { received: member(start).handover }, receiver, 409)
+  const transfer = await request('models/dispatch?manual=true&ids=' + second, undefined, 200, dispatch)
+  const nextPlate = transfer.recommended
+  assert.ok(nextPlate && nextPlate !== shared.plate)
+  await batch('reassign', second, {
+    plate: nextPlate, driver: state.data.vehicles.find((v) => v.plate === nextPlate).driver, note: '分车取运',
+  }, dispatch)
+  assert.equal(member(start).tripId, tripId)
+  assert.notEqual(member(second).tripId, tripId)
+  assert.deepEqual(member(start).plannedRoute.trip.order, shared.order.filter((key) => key !== second))
   await act(
     'save',
     'sites',

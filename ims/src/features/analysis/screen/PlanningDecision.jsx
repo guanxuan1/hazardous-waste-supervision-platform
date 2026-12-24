@@ -165,7 +165,7 @@ function Reasons({ plan, reason, choose, metric }) {
               </span>
               <span>{g.order.map((id, i) => id + ' ' + g.eta[i]).join(' → ')}</span>
               <span>预计 {g.finish} 到达接收单位</span>
-              {g.added.length < g.order.length && <span className="pc-caution">并入将中断现任务</span>}
+              {g.added.length < g.order.length && <span className="pc-caution">合并后将更新同车站序</span>}
             </button>
           ))}
         </div>

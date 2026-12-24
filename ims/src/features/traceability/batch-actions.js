@@ -1,5 +1,6 @@
 import { btn } from '../../components/operations/ui.js'
 import { field, note, reviewer } from '../shared/record-controls.js'
+import { canBook, canProcess } from '../logistics/domain/stages.js'
 
 export function declare(c, original, siteId) {
   const sites = c.data.sites.filter(
@@ -84,7 +85,10 @@ export function batchOps(b, c) {
     在途: ['receive', '签收', '处置员'],
     已签收: ['dispose', '登记处置', '处置员'],
   }[b.status]
-  return step && (c.can(step[2]) || (step[0] === 'book' && c.can('调度员')))
+  const primary = step && canProcess(step, c, b)
     ? btn(step[1], () => c.next(step[0], b.id), 'primary compact')
     : ''
+  return b.status === '待派车' && canBook(c)
+    ? primary + btn('调整预约', () => c.next('rebook', b.id), 'ghost compact')
+    : primary
 }

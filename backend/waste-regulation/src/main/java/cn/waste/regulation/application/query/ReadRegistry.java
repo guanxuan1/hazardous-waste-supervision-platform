@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import cn.waste.regulation.domain.repository.RegistryRepository;
 import static cn.waste.regulation.domain.Values.require;
+import static cn.waste.regulation.domain.Values.ADMIN;
 
 public record ReadRegistry(RegistryRepository repository) {
     public Registry preview() {
@@ -34,6 +35,12 @@ public record ReadRegistry(RegistryRepository repository) {
     }
 
     public Map<String,Object> optimize(Actor actor, List<String> ids, Map<String,Object> options) {
+        if (Boolean.TRUE.equals(options.get("manual"))) {
+            require(actor != null && ("调度员".equals(actor.role()) || ADMIN.equals(actor.role())),
+                    "请由调度员核对车辆", 403);
+            require(ids.size() == 1, "手动选车请指定一笔任务");
+            return LoadOptimizer.manualOptions(visible(actor), ids.getFirst());
+        }
         return LoadOptimizer.run(visible(actor), ids, options);
     }
 

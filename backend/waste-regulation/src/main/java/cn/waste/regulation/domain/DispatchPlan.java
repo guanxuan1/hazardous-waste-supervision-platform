@@ -21,19 +21,25 @@ final class DispatchPlan {
 
     static void route(Change c, Map<String,Object> group) {
         String road = text(group.get("routeMetric"));
+        String plate = text(group.get("plate"));
+        String tripId = DispatchTrip.open(c.rows("batches"), plate).stream()
+                .map(b -> text(b.get("tripId"))).filter(id -> !id.isEmpty()).findFirst()
+                .orElseGet(() -> "CC-" + (c.snapshot().version() + 1) + "-" + c.get("vehicles", plate, "plate").get("id"));
         for (Object id : (List<?>) group.get("order")) {
             var member = c.get("batches", text(id));
+            member.put("tripId", tripId);
             member.put("plannedRoute", map("metric", road, "trip", group, "version", c.snapshot().version()));
             select(member, road);
-            if ("已派车".equals(member.get("status")) && !id.equals(c.id)) {
+            if (DispatchTrip.active(member) && !id.equals(c.id)) {
                 c.touch("batches", member);
-                c.event(member, "更新拼车顺序", text(group.get("plate")) + " · " + road);
+                c.event(member, "更新拼车顺序", plate + " · " + tripId + " · " + road
+                        + ("reassign".equals(c.action) ? " · 改派 " + c.id : ""));
             }
         }
     }
 
     // Recreate the unconstrained recommendation independently, before any selected job is assigned.
-    private static Map<String,Object> recommend(Map<String,Object> result) {
+    static Map<String,Object> recommend(Map<String,Object> result) {
         Map<String,Object> best = null;
         for (var plan : history(result, "plans")) {
             if (!Boolean.TRUE.equals(plan.get("feasible"))) continue;

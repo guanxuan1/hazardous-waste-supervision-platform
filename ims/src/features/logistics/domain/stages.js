@@ -8,7 +8,19 @@ export const workflow = {
 
 export const stages = [...Object.keys(workflow), '已处置']
 
-export const canProcess = (step, c) => c.can(step[2]) || (step[0] === 'book' && c.can('调度员'))
+export const canBook = (c) => c.can('企业经办人') || c.can('调度员')
+
+// Only historical in-transit records can lack both the trip id and driver feedback.
+export const isAwaitingReceipt = (row) =>
+  row.status === '在途' && !row.tripWait && (row.driverNode === '离开' || (!row.tripId && !row.driverNode))
+
+export function canProcess(step, c, row) {
+  if (step[0] === 'book') return canBook(c)
+  if (!c.can(step[2])) return false
+  if (step[0] === 'handover') return row.driverNode === '到达' && !row.tripWait
+  if (step[0] === 'receive') return isAwaitingReceipt(row)
+  return true
+}
 
 // Promote a deep-linked batch without changing the order of other records in the snapshot.
 export const stageRows = (rows, statuses, id) =>

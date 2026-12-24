@@ -1,8 +1,6 @@
 import { minutes } from '../../logistics/domain/period.js'
 
-// Legacy in-transit batches may predate driver feedback. They already have a handover.
-export const isAwaitingReceipt = (row) =>
-  row.status === '在途' && (!row.driverNode || row.driverNode === '离开')
+export { isAwaitingReceipt } from '../../logistics/domain/stages.js'
 export const isAwaitingHandover = (row) => row.status === '已派车'
 
 // The sample business date can differ from the wall clock date. Use local time of day

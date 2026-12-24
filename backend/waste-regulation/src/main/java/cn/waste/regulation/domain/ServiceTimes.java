@@ -9,7 +9,7 @@ import static cn.waste.regulation.domain.Values.*;
 
 /** Read only completed jobs in this authorized snapshot. Never infer an arrival from a booking or ETA. */
 final class ServiceTimes {
-    private static final int MINIMUM = 10;
+    static final int MINIMUM = 10;
     private static final int REQUIRED = 3;
     private final Map<String,List<Long>> seconds = new HashMap<>();
 

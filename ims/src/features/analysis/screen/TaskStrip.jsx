@@ -33,6 +33,7 @@ const fields = [
   ['废物代码', 'code'],
   ['预约时段', 'slot'],
   ['车牌', 'plate'],
+  ['运输车次', 'tripId'],
   ['驾驶员', 'driver'],
   ['接收单位', 'destination'],
   ['交接量（吨）', 'handover'],
@@ -58,6 +59,7 @@ export function filterTasks(records, { area, query, stage, driver, node }) {
   const collection = records.filter((r) => inArea(r, area))
   const statuses = stages.filter((status) => inArea({ status }, area))
   if (statuses.includes('已签收')) statuses.push(allSigned)
+  if (area === scales) statuses.push('待签收')
   statuses.push('异常')
   const key = query.trim().toLowerCase()
   const matching = collection.filter(

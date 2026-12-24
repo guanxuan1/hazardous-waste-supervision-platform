@@ -8,7 +8,8 @@ import static cn.waste.regulation.domain.Values.*;
 
 /** One open trip per truck. Branch-and-bound over assignments and time-feasible pickup permutations. */
 public final class LoadOptimizer {
-    public static final String MODEL = "lab-load-2.1";
+    public static final String MODEL = "lab-load-2.2";
+    private static final int SEARCH_LIMIT = 50_000;
     static final Pattern SLOT = Pattern.compile("(\\d{4}-\\d{2}-\\d{2}) ([01]\\d|2[0-3]):([0-5]\\d)\\s*[-–—~至]\\s*([01]\\d|2[0-3]):([0-5]\\d)");
     private record Job(String id, String code, String slot, String destination, int start, int end,
                        long kg, long liters, int point, int target, ServiceTimes.Estimate estimate) {
@@ -49,6 +50,7 @@ public final class LoadOptimizer {
     private final List<Map<String,Object>> vehicles = new ArrayList<>();
     private final Map<String,String> blocked = new LinkedHashMap<>();
     private final Map<String,String> failures = new LinkedHashMap<>();
+    private String excludedPlate = "";
     private record RouteKey(List<Job> jobs, int allowance) {}
     private final Map<RouteKey,Optional<Trip>> routes = new HashMap<>();
     private final Map<String,Group> groups = new LinkedHashMap<>();
@@ -64,14 +66,28 @@ public final class LoadOptimizer {
         return text(row.get("volume")).isEmpty() ? 0 : milli(row.get("volume"));
     }
 
-    private Job job(Map<String,Object> b) {
-        String slot = text(b.get("slot"));
+    static String normalizeSlot(Object value) {
+        String slot = text(value);
         var m = SLOT.matcher(slot);
-        require(m.matches(), b.get("id") + " 请补齐预约日期与起止时间");
-        require(validDate(m.group(1)).compareTo(TODAY) >= 0, b.get("id") + " 预约时段已过期");
+        return m.matches() ? m.group(1) + " " + m.group(2) + ":" + m.group(3)
+                + "–" + m.group(4) + ":" + m.group(5) : slot;
+    }
+
+    record Window(String slot, int start, int end) {}
+
+    static Window window(Object value, String prefix) {
+        String slot = normalizeSlot(value);
+        var m = SLOT.matcher(slot);
+        require(m.matches(), prefix + "请补齐预约日期与起止时间");
+        require(validDate(m.group(1)).compareTo(TODAY) >= 0, prefix + "预约日期不能早于样本日");
         int start = Integer.parseInt(m.group(2))*60+Integer.parseInt(m.group(3));
         int end = Integer.parseInt(m.group(4))*60+Integer.parseInt(m.group(5));
-        require(end > start, b.get("id") + " 请核对预约时窗");
+        require(end - start >= ServiceTimes.MINIMUM, prefix + "预约时段须按先后顺序填写，至少 " + ServiceTimes.MINIMUM + " 分钟");
+        return new Window(slot, start, end);
+    }
+
+    private Job job(Map<String,Object> b) {
+        var window = window(b.get("slot"), b.get("id") + " ");
         String destination = mandatory(b.get("destination"), "处置单位");
         var org = state.data().get("companies").stream().filter(o -> destination.equals(o.get("name"))
                 && "正常".equals(o.get("status")) && "处置单位".equals(o.get("type"))).findFirst()
@@ -85,22 +101,28 @@ public final class LoadOptimizer {
         require((point < 23) == (dest < 23), "该企业缺少东莞模拟点位，不能混用两套路网");
         String code = mandatory(b.get("code"), "废物代码");
         long kg = milli(mass(b.get("amount"), "申报量"));
-        return new Job(text(b.get("id")), code, slot, destination, start, end, kg,
+        long reserved = b.get("handover") == null ? kg : milli(b.get("handover"));
+        return new Job(text(b.get("id")), code, window.slot, destination, window.start, window.end, reserved,
                 volume(b), point, dest, serviceTimes.estimate(code, kg));
     }
 
-    private LoadOptimizer(Registry state, List<String> ids, DispatchCriteria criteria, boolean existing) {
+    private LoadOptimizer(Registry state, List<String> ids, DispatchCriteria criteria) {
         this.state = state;
         this.criteria = criteria;
         selection = ids;
+        serviceTimes = new ServiceTimes(state.data().get("batches"));
+    }
+
+    private LoadOptimizer(Registry state, List<String> ids, DispatchCriteria criteria, boolean existing) {
+        this(state, ids, criteria);
         require(!ids.isEmpty() && ids.size() <= 40 && new HashSet<>(ids).size() == ids.size(),
                 "请选择 1 至 40 笔不重复的待派车任务");
         var data = state.data();
-        serviceTimes = new ServiceTimes(data.get("batches"));
         for (String id : ids) {
             var b = data.get("batches").stream().filter(x -> id.equals(x.get("id"))).findFirst()
                     .orElseThrow(() -> new RuleViolation(404, "未找到任务 " + id));
             require((existing ? "已派车" : "待派车").equals(b.get("status")), id + " 当前状态不可调度", 409);
+            if (existing && criteria.plate().isEmpty()) excludedPlate = text(b.get("plate"));
             excluded.put(id, new TreeMap<>());
             candidates.put(id, map("id", id, "code", b.get("code"), "slot", b.get("slot"),
                     "destination", b.get("destination"), "amount", b.get("amount"), "plates", List.of()));
@@ -123,8 +145,8 @@ public final class LoadOptimizer {
         }
         for (var v : data.get("vehicles")) {
             String plate = text(v.get("plate")), driver = text(v.get("driver"));
-            var active = data.get("batches").stream().filter(b -> plate.equals(b.get("plate"))
-                    && !ids.contains(b.get("id")) && Set.of("已派车","在途").contains(b.get("status"))).toList();
+            var active = DispatchTrip.open(data.get("batches"), plate).stream()
+                    .filter(b -> !ids.contains(b.get("id"))).toList();
             var people = data.get("people").stream().filter(p -> driver.equals(p.get("name"))
                     && "驾驶员".equals(p.get("role"))).toList();
             var person = people.size() == 1 ? people.getFirst() : null;
@@ -132,12 +154,11 @@ public final class LoadOptimizer {
                     && !ids.contains(b.get("id")) && !plate.equals(b.get("plate"))
                     && Set.of("已派车", "在途").contains(b.get("status")));
             var busy = new ArrayList<Job>();
-            boolean unavailable = active.stream().anyMatch(b -> "在途".equals(b.get("status")));
+            boolean unavailable = active.stream().anyMatch(DispatchTrip::started);
             if (!unavailable) {
                 try { active.forEach(b -> busy.add(job(b))); }
                 catch (RuleViolation ex) { unavailable = true; }
             }
-            busy.sort(Comparator.comparing(Job::id));
             var truck = new Truck(plate, driver, milli(v.get("capacity")), volume(v), busy,
                     completedMinutes(data.get("batches"), driver));
             long reserved = active.stream().mapToLong(b -> milli(b.get("handover") == null ?
@@ -158,7 +179,7 @@ public final class LoadOptimizer {
                 else if (!splitCodes(text(v.get("codes"))).contains(j.code))
                     block = new Block("category", "无该代码资质");
                 else if (!BatchWorkflow.available(v, j.slot)) block = new Block("window", "不在车辆可用时段");
-                else if (unavailable) block = new Block("window", "在途或已有时窗不可用");
+                else if (unavailable) block = new Block("window", "车辆已到达、在途或已有时窗不可用");
                 else if (doubleBooked) block = new Block("hours", "司机已在其他车辆执行任务");
                 else if (truck.used(j) + j.service() + DemoRoads.TIME.leg(j.point, j.target).mins() > SHIFT_MINUTES)
                     block = new Block("hours", "司机当日剩余工时不足");
@@ -184,7 +205,7 @@ public final class LoadOptimizer {
     }
 
     private boolean selected(String plate) {
-        return criteria.plate().isEmpty() || plate.equals(criteria.plate());
+        return !plate.equals(excludedPlate) && (criteria.plate().isEmpty() || plate.equals(criteria.plate()));
     }
 
     private static Block compatible(Truck t, List<Job> current, Job j) {
@@ -204,8 +225,9 @@ public final class LoadOptimizer {
     private double cost(Trip trip) { return distance ? trip.km : trip.mins; }
 
     private Trip route(Truck truck, List<Job> jobs) {
+        // Stable sort keeps existing stops in their confirmed order before ordered additions.
         Comparator<Job> order = criteria.ordered()
-                ? Comparator.comparingInt((Job j) -> selection.indexOf(j.id)).thenComparing(Job::id)
+                ? Comparator.comparingInt((Job j) -> selection.indexOf(j.id))
                 : Comparator.comparing(Job::id);
         var key = new RouteKey(jobs.stream().sorted(order).toList(), SHIFT_MINUTES - truck.used(jobs.getFirst()));
         if (routes.containsKey(key)) return routes.get(key).orElse(null);
@@ -368,11 +390,27 @@ public final class LoadOptimizer {
         routes.clear();
         failures.clear();
         failures.putAll(blocked);
-        budget = 50000;
+        budget = SEARCH_LIMIT;
         best = null;
         score = null;
         if (blocked.isEmpty()) search(0);
         return summary(distance ? "km" : "mins", best, score, budget <= 0);
+    }
+
+    private static Map<String,Object> tripDetails(Group g, List<String> added) {
+        var t = g.truck;
+        var trip = g.trip;
+        int total = g.minutes(), onsite = g.jobs.stream().mapToInt(Job::service).sum();
+        var breakdown = trip.ids.stream().map(id -> g.jobs.stream().filter(j -> j.id.equals(id))
+                .findFirst().orElseThrow().estimate.describe(id)).toList();
+        long load = g.load();
+        return map("plate", t.plate, "driver", t.driver, "added", added, "order", trip.ids, "nodes", trip.nodes,
+                "eta", trip.eta, "km", round(trip.km), "mins", total, "service", onsite,
+                "drivingMinutes", total - onsite, "serviceBreakdown", breakdown,
+                "loadT", load/1000.0, "capacityT", t.kg/1000.0, "volumeChecked", g.jobs.getFirst().liters>0,
+                "routeMetric", trip.routeMetric, "finish", clock(g.finish()), "finishAt", g.completion(),
+                "remainingT", (t.kg - load)/1000.0, "driverMinutes", g.duty(),
+                "utilizationPct", round(100.0*load/t.kg));
     }
 
     private Map<String,Object> summary(String metric, List<Group> solution, Score ranking, boolean limited) {
@@ -384,26 +422,14 @@ public final class LoadOptimizer {
         int duty = 0;
         String finish = "";
         if (feasible) for (var g : solution) {
-            var t = g.truck;
             var trip = g.trip;
-            int total = g.minutes();
-            int onsite = g.jobs.stream().mapToInt(Job::service).sum();
-            service += onsite;
-            var breakdown = trip.ids.stream().map(id -> g.jobs.stream().filter(j -> j.id.equals(id))
-                    .findFirst().orElseThrow().estimate.describe(id)).toList();
-            long load = g.load();
             var added = trip.ids.stream().filter(selection::contains).toList();
             km += trip.km;
-            mins += total;
+            mins += g.minutes();
+            service += g.jobs.stream().mapToInt(Job::service).sum();
             duty = Math.max(duty, g.duty());
             if (finish.compareTo(g.completion()) < 0) finish = g.completion();
-            result.add(map("plate", t.plate, "driver", t.driver, "added", added, "order", trip.ids, "nodes", trip.nodes,
-                    "eta", trip.eta, "km", round(trip.km), "mins", total, "service", onsite,
-                    "drivingMinutes", total - onsite, "serviceBreakdown", breakdown,
-                    "loadT", load/1000.0, "capacityT", t.kg/1000.0, "volumeChecked", g.jobs.getFirst().liters>0,
-                    "routeMetric", trip.routeMetric, "finish", clock(g.finish()), "finishAt", g.completion(),
-                    "remainingT", (t.kg - load)/1000.0, "driverMinutes", g.duty(),
-                    "utilizationPct", round(100.0*load/t.kg)));
+            result.add(tripDetails(g, added));
         }
         if (!feasible && failures.isEmpty()) failures.put("capacity", limited
                 ? "搜索达到上限，请减少任务后重算" : "可用车辆不足，无法覆盖全部任务");
@@ -446,18 +472,78 @@ public final class LoadOptimizer {
     }
 
     static Map<String,Object> compare(Registry state, List<String> ids, DispatchCriteria criteria, boolean existing) {
-        var optimizer = new LoadOptimizer(state, ids, criteria, existing);
-        var a = optimizer.solve(true);
-        var distanceGroups = optimizer.best;
-        var b = optimizer.solve(false);
-        optimizer.blend(distanceGroups);
-        optimizer.blend(optimizer.best);
-        var c = optimizer.summary("balanced", optimizer.balanced, optimizer.balancedScore,
+        return new LoadOptimizer(state, ids, criteria, existing).compare();
+    }
+
+    private Map<String,Object> compare() {
+        var a = solve(true);
+        var distanceGroups = best;
+        var b = solve(false);
+        blend(distanceGroups);
+        blend(best);
+        var c = summary("balanced", balanced, balancedScore,
                 Boolean.TRUE.equals(a.get("limited")) || Boolean.TRUE.equals(b.get("limited")));
         return map("model", MODEL, "version", state.version(), "plans", List.of(a,b,c),
                 "weights", criteria.weights(), "plate", criteria.plate(), "ordered", criteria.ordered(),
-                "excluded", optimizer.excluded, "vehicles", optimizer.vehicles,
-                "candidates", List.copyOf(optimizer.candidates.values()));
+                "excluded", excluded, "vehicles", vehicles,
+                "candidates", List.copyOf(candidates.values()));
+    }
+
+    /** Check each plate independently, including the full itinerary and completed duty. */
+    public static Map<String,Object> manualOptions(Registry state, String id) {
+        var row = state.data().get("batches").stream().filter(b -> id.equals(b.get("id"))).findFirst()
+                .orElseThrow(() -> new RuleViolation(404, "未找到任务"));
+        boolean existing = "已派车".equals(row.get("status"));
+        var solver = new LoadOptimizer(state, List.of(id), DEFAULT, existing);
+        var result = solver.compare();
+        var plans = history(result,"plans");
+        var preferred = DispatchPlan.recommend(result);
+        String metric = text(row.get("routeMetric"));
+        if (metric.isEmpty() && preferred != null)
+            metric = text(history(preferred,"groups").getFirst().get("routeMetric"));
+        solver.distance = !"mins".equals(metric);
+        if (!text(row.get("routeMetric")).isEmpty()) preferred = plans.get(solver.distance ? 0 : 1);
+        String recommended = preferred == null || !Boolean.TRUE.equals(preferred.get("feasible")) ? ""
+                : text(history(preferred, "groups").getFirst().get("plate"));
+        var choices = new LinkedHashMap<String,Object>();
+        var excluded = solver.excluded.get(id);
+        solver.routes.clear();
+        for (var j : solver.jobs) for (var t : solver.options.get(j)) {
+            if (!solver.selected(t.plate)) continue;
+            solver.failures.clear();
+            solver.budget = SEARCH_LIMIT;
+            var tasks = new ArrayList<>(t.busy);
+            tasks.add(j);
+            var trip = t.busy.isEmpty() || solver.route(t, t.busy) != null ? solver.route(t, tasks) : null;
+            if (trip == null) {
+                excluded.put(t.plate, solver.failures.values().stream().findFirst().orElse("站序计算未完成，请重新试算"));
+            } else {
+                choices.put(t.plate, map("order",trip.ids, "eta",trip.eta, "km",round(trip.km),
+                        "mins",(int)Math.ceil(trip.mins), "metric",trip.routeMetric, "nodes",trip.nodes,
+                        "service", tasks.stream().mapToInt(Job::service).sum()));
+            }
+        }
+        return map("id", id, "version", state.version(), "model", MODEL, "recommended", recommended,
+                "choices", choices, "excluded", excluded);
+    }
+
+    /** Removing a stop keeps the old truck's order, including any stops already visited.
+     * No new job is added here, so an offline old truck must still be able to release a load. */
+    static Map<String,Object> remaining(Registry state, List<Map<String,Object>> members) {
+        var first = members.getFirst();
+        String plate = text(first.get("plate")), driver = text(first.get("driver"));
+        var ids = members.stream().map(b -> text(b.get("id"))).toList();
+        var v = state.data().get("vehicles").stream().filter(t -> plate.equals(t.get("plate"))).findFirst()
+                .orElseThrow(() -> new RuleViolation(409, "找不到原车档案"));
+        var solver = new LoadOptimizer(state, ids, new DispatchCriteria(plate, true, DEFAULT.weights()));
+        solver.budget = SEARCH_LIMIT;
+        solver.distance = !"mins".equals(first.get("routeMetric"));
+        var jobs = members.stream().map(solver::job).toList();
+        var truck = new Truck(plate, driver, milli(v.get("capacity")), volume(v), jobs,
+                completedMinutes(state.data().get("batches"), driver));
+        var trip = solver.route(truck, jobs);
+        require(trip != null, "原车剩余任务无法按原站序完成，请复核预约与工时", 409);
+        return tripDetails(new Group(truck, jobs, trip), List.of());
     }
 
     /** The legacy manual assignment commands must not bypass duty, timing or eligibility checks. */

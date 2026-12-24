@@ -30,7 +30,7 @@ export function TaskQueue({ view, taskFilter, active, openBatch, selected, setId
       <div className="ds-scroll">
         {rows.map((r) => {
           const next =
-            view === 'driver' && activeTask(r) ? driverNext(r) : workflow[r.status]?.[1] || '查看回单'
+            activeTask(r) ? driverNext(r) : workflow[r.status]?.[1] || '查看回单'
           return (
             <div className="ds-queue-item" key={r.id}>
               {view === 'routes' && <PlanCheck row={r} picks={picks} setIds={setIds} />}

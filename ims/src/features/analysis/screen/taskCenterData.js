@@ -49,6 +49,7 @@ export function sectionOf(stage) {
 
 export function nextAction(row) {
   if (row.exception) return '查看异常并处理'
+  if (row.tripWait) return row.tripWait
   if (isAwaitingReceipt(row)) return '现场计量与签收'
   return {
     已批准: '审核任务',
@@ -67,6 +68,8 @@ export function taskEta(row, trip = row.plannedRoute?.trip ?? row.dispatchDecisi
 
 const businessActions = new Set([
   '收运预约',
+  '调整预约',
+  '更新拼车顺序',
   '派车',
   '改派',
   '司机接单',
@@ -127,7 +130,7 @@ export function taskMatches(row, { company, time, query = '' }, today) {
   const text = query.trim().toLowerCase()
   return (
     !text ||
-    [row.id, row.company, row.waste, row.code, row.plate, row.driver, row.manifest, row.receipt].some(
+    [row.id, row.tripId, row.company, row.waste, row.code, row.plate, row.driver, row.manifest, row.receipt].some(
       (field) => field?.toLowerCase().includes(text),
     )
   )
@@ -184,6 +187,7 @@ export function exportTable(records) {
     ['产废点', 'site'],
     ['申报日', 'date'],
     ['车牌', 'plate'],
+    ['运输车次', 'tripId'],
     ['驾驶员', 'driver'],
     ['预计到达', (row) => taskEta(row)],
     ['交接量（吨）', 'handover'],

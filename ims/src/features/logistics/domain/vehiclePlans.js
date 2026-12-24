@@ -1,5 +1,5 @@
 import { minutes } from './period.js'
-export const signature = (r) => [r.code, r.slot, r.destination].join('|')
+export const signature = (r) => [r.code, r.slot?.replace(/(\d\d:\d\d)\s*[-–—~至]\s*/, '$1–'), r.destination].join('|')
 
 // A shared time window and destination alone do not imply that a vehicle can take both jobs.
 export function canCombine(row, other, options) {
@@ -24,7 +24,7 @@ export function activeLoads(batches, plate, currentId) {
 }
 
 // Always derive available payload from the current manifest and uncompleted journeys.
-export function vehiclePlans(r, c) {
+export function vehiclePlans(r, c, verified) {
   return c.data.vehicles
     .map((v) => {
       const busy = activeLoads(c.data.batches, v.plate, r.id)
@@ -35,6 +35,15 @@ export function vehiclePlans(r, c) {
       const freeLitres =
         Math.round(Number(v.volume || 0) * 1000) -
         busy.reduce((n, b) => n + Math.round((b.volume || 0) * 1000), 0)
+      if (verified) {
+        const trip = verified.choices[v.plate]
+        if (!trip) problems.push(verified.excluded[v.plate] || '不符合当前车次约束')
+        return { v, busy, remain, problems, freeLitres, trip, recommended: verified.recommended === v.plate }
+      }
+      const slot = minutes(r.slot)
+      if (!slot || slot[1] - slot[0] < 10 || r.slot.slice(0, 10) < c.today) problems.push('预约时段不可用')
+      if (busy.some((b) => b.driverNode === '到达')) problems.push('司机已到达')
+      if (busy.some((b) => !!b.volume !== !!r.volume)) problems.push('缺少配套容积数据')
       if (r.volume && !v.volume) problems.push('未登记容积')
       else if (Math.round((r.volume || 0) * 1000) > freeLitres) problems.push('容积不足')
       if (v.availableFrom) {
@@ -63,6 +72,7 @@ export function vehiclePlans(r, c) {
       return { v, busy, remain, problems, freeLitres }
     })
     .sort(
-      (a, b) => a.problems.length - b.problems.length || b.busy.length - a.busy.length || a.remain - b.remain,
+      (a, b) => a.problems.length - b.problems.length || Number(!!b.recommended) - Number(!!a.recommended)
+        || b.busy.length - a.busy.length || a.remain - b.remain,
     )
 }

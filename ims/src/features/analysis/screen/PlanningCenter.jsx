@@ -262,7 +262,7 @@ function Planner({ snapshot, current, model, scene, actions, openTasks }) {
             : !c.can('调度员')
               ? '只读预演 · 调度员可确认派车'
               : groups.some((g) => g.order.length > g.added.length)
-                ? '并入将中断现任务，请核对执行顺序。'
+                ? '合并后将更新同车站序，请核对执行顺序。'
                 : '')
   useEffect(() => {
     scene.field('planner')({ key: draftKey, version, ids, ordered, plate, weights, manual, history })

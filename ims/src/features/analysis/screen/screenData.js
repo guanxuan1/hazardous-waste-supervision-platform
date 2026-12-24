@@ -234,10 +234,10 @@ export function waterRoute(t) {
 
 export const routeColor = (i) => ['#ffc162', '#59ead0', '#acb7ff', '#73c9ff', '#ff9985'][i % 5]
 
-export function batchRoutes(row, snapshot) {
+export function batchRoutes(row, snapshot, verified) {
   if (!row || !['待派车', '已派车'].includes(row.status)) return null
-  const { available, trip, options } = previewTrip(row, snapshot)
-  const metric = row.routeMetric || 'km'
+  const { available, trip, options } = previewTrip(row, snapshot, verified)
+  const metric = trip.metric || row.routeMetric || 'km'
   const other = metric === 'km' ? 'mins' : 'km'
   const alternative = routePlan(row, snapshot, available?.busy, other)
   const mapRoute = (plan) =>

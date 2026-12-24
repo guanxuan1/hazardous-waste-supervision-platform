@@ -453,7 +453,7 @@ export function TaskCenter({
     if (row.status === '已派车' || (row.status === '在途' && !isAwaitingReceipt(row))) return openBatch(row)
     pick(row.id)
     if (row.status === '已签收') return openReceipt(row, c)
-    if (isAwaitingReceipt(row) && canProcess(workflow[row.status], c)) return c.next('receive', row.id)
+    if (isAwaitingReceipt(row) && canProcess(workflow[row.status], c, row)) return c.next('receive', row.id)
     if (row.status === '已处置' || row.status === '已批准') c.detail(row.id)
   }
   return (
