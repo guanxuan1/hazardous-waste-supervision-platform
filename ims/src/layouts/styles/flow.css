@@ -1,22 +1,6 @@
-/* One native scroll surface. Short sections end with their content. */
-:root {
-  /* Section offsets are preserved by usePageFlow during multi-section reflows. */
-  overflow-anchor: none;
-}
 .workspace-flow {
   position: relative;
   background: #f5f7fb;
-}
-.workspace-flow .fleet-shell:not(:last-child, [data-page='tasks'], [data-page='workbench']) .fleet-desk {
-  min-height: 0;
-  padding-bottom: clamp(24px, 2.2vw, 42px);
-}
-.workspace-flow .fleet-shell + .fleet-shell .fleet-desk::before {
-  content: '';
-  position: absolute;
-  inset: 0 var(--x) auto;
-  height: 1px;
-  background: #d7dfe8;
 }
 .workspace-flow > .fleet-shell[hidden] {
   display: none;

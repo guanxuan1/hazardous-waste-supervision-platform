@@ -73,7 +73,16 @@ async function main() {
       [390, 844],
     ]) {
       await page.setViewportSize({ width, height })
-      await page.waitForTimeout(150)
+      // The map's ResizeObserver updates its projection after the layout changes.
+      await page.waitForFunction(() => {
+        const map = document.querySelector('.ds-map')
+        const world = map?.querySelector('.ds-world')
+        return (
+          world?.offsetWidth > 0 &&
+          Math.abs(world.offsetWidth + 2 * world.offsetLeft - map.clientWidth) <= 2 &&
+          Math.abs(world.offsetHeight + 2 * world.offsetTop - map.clientHeight) <= 2
+        )
+      })
       const clipped = await page.evaluate(() =>
         [
           ...document.querySelectorAll(

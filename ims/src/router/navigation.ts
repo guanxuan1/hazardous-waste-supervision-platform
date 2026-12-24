@@ -22,14 +22,6 @@ export const menus: Section[] = business.map(({ title, icon, pages }) => [
   Object.fromEntries(pages.map(({ id, title }) => [id, title])),
 ])
 
-export const pageOrder = [
-  defaultPage,
-  ...business
-    .filter((menu) => menu.feature !== 'logistics')
-    .flatMap(({ pages }) => pages.map(({ id }) => id)),
-  'notices',
-]
-
 const routes = new Map(
   catalog.flatMap((menu) =>
     menu.pages.map(

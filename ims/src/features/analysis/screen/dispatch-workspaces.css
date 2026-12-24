@@ -1051,9 +1051,6 @@
   }
 }
 
-.top:has(~ .dispatch-workspace) .dg-launch {
-  display: none;
-}
 .ds-screen .ds-tools .dw-reset {
   flex: none;
   min-width: 28px;

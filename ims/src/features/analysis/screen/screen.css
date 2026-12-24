@@ -1,4 +1,3 @@
-.topTools .dg-launch,
 .dg-board .dg-launch {
   display: inline-flex;
   align-items: center;
@@ -12,15 +11,9 @@
   white-space: nowrap;
   font-weight: 600;
 }
-.topTools .dg-launch:hover,
 .dg-board .dg-launch:hover {
   background: #25615d;
   color: white;
-}
-@media (max-width: 1180px) {
-  .topTools .dg-launch {
-    display: none;
-  }
 }
 html:has(.ds-screen),
 body:has(.ds-screen) {

@@ -1,7 +1,90 @@
 // Read-only browser checks for the local Dongguan preview. Requires Playwright and Chrome.
 const assert = require('node:assert/strict')
+const { existsSync, readdirSync } = require('node:fs')
+const { join } = require('node:path')
 const { chromium } = require('playwright')
 const base = 'http://127.0.0.1:' + Number(process.env.WASTE_PORT || 18850) + '/ims/#'
+const features = join(__dirname, '../ims/src/features')
+const pages = readdirSync(features)
+  .filter((name) => name !== 'logistics' && existsSync(join(features, name, 'menu.json')))
+  .flatMap((name) => require(join(features, name, 'menu.json')).pages)
+
+async function verifyNavigation(page) {
+  const visible = page.locator('.workspace-flow > .fleet-shell:visible')
+  async function selected(id) {
+    await page.locator(`.workspace-flow > .fleet-shell[data-page="${id}"]:visible`).waitFor()
+    assert.deepEqual(await visible.evaluateAll((list) => list.map((el) => el.dataset.page)), [id])
+  }
+  async function scrollEnd(id) {
+    const url = page.url()
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+    await page.mouse.wheel(0, 1400)
+    await page.waitForTimeout(120)
+    assert.equal(page.url(), url)
+    await selected(id)
+  }
+  await selected('workbench')
+  assert.equal(await page.locator('.workspace-flow > .fleet-shell').count(), 1)
+  assert.equal(await page.locator('.top a[href="#cockpit/screen"]').count(), 1)
+  await scrollEnd('workbench')
+  await page.goto(base + 'batches')
+  await selected('batches')
+  const filter = visible.locator('input[type="search"]').first()
+  await filter.fill('PC-2612')
+  await visible.locator('.pager').getByText('2', { exact: true }).click()
+  await scrollEnd('batches')
+  const y = await page.evaluate(() => window.scrollY)
+  assert.ok(y > 0)
+  await page.locator('#rail a[href="#approval"]').click()
+  await selected('approval')
+  await page.goBack()
+  await selected('batches')
+  assert.equal(await filter.inputValue(), 'PC-2612')
+  assert.equal(await visible.locator('.pager [aria-current]').innerText(), '2')
+  assert.equal(await page.evaluate(() => window.scrollY), y)
+  await page.goForward()
+  await selected('approval')
+  await page.locator('#rail a[href="#batches"]').press('Enter')
+  await selected('batches')
+  await visible.locator('.kpi.metric').nth(1).press('Enter')
+  await visible.locator('.metric-scope:focus').waitFor()
+  assert.match(decodeURIComponent(page.url()), /#batches\?metric=待审批/)
+  await page.goto(base + 'trace/PC-2612-086')
+  await selected('trace')
+  assert.match(await visible.innerText(), /PC-2612-086/)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await scrollEnd('trace')
+  await visible.locator('.page-menu').click()
+  await page.locator('#rail a[href="#traceability"]').click()
+  await selected('traceability')
+  assert.equal(await page.locator('#rail:visible').count(), 0)
+  await page.goto(base + 'disposalOverview')
+  await selected('disposalOverview')
+  await visible.locator('.page-menu').press('Enter')
+  await page.locator('#rail [aria-current]:focus').waitFor()
+  await page.keyboard.press('Escape')
+  await visible.locator('.page-menu:focus').waitFor()
+  await visible.locator('.page-menu').click()
+  await page.locator('#rail a[href="#receive"]').click()
+  await selected('receive')
+  await scrollEnd('receive')
+  await page.setViewportSize({ width: 1440, height: 970 })
+  await page.locator('#rail .ib').press('Enter')
+  await visible.locator('.page-menu:focus').press('Enter')
+  await page.locator('#rail [aria-current]:focus').waitFor()
+  await page.goto(base + 'home')
+  await selected('registry')
+  assert.equal(pages.length, 57)
+  for (const { id, title } of pages) {
+    await page.goto(base + id)
+    await selected(id)
+    const view = visible.locator('.workspace')
+    await view.filter({ hasText: /\S/ }).waitFor()
+    assert.doesNotMatch(await view.innerText(), /页面加载失败/, id)
+    assert.equal(await page.title(), title + ' · 危废监管平台')
+  }
+}
+
 async function main() {
   const browser = await chromium.launch({ channel: process.env.WASTE_BROWSER || 'chrome', headless: true })
   const failures = []
@@ -14,6 +97,7 @@ async function main() {
     })
     await page.goto(base)
     await page.locator('.workbench').waitFor()
+    await verifyNavigation(page)
     await page.goto(base + 'registry')
     await page.locator('.archive-gallery').waitFor()
     assert.equal(await page.locator('.archive-slide').count(), 10)
@@ -25,32 +109,7 @@ async function main() {
     const map = page.locator('.dg-board')
     await map.locator('.dg-dot').first().waitFor()
     await page.waitForFunction(() => document.querySelector('.dg-sheet img')?.naturalWidth === 1000)
-    const sections = page.locator('.workspace-flow .fleet-shell')
-    assert.equal(await sections.count(), 57)
-    // React Activity suspends effects on hidden analysis pages. Check each one while visible.
-    const analyses = await sections.evaluateAll((els) =>
-      els.filter((el) => el.dataset.feature === 'analysis').map((el) => el.dataset.page),
-    )
-    for (const id of analyses) {
-      await page.goto(base + id)
-      const view = page.locator(`.fleet-shell[data-page="${id}"]:not([hidden]) .workspace`)
-      await view.filter({ hasText: /\S/ }).waitFor()
-      assert.doesNotMatch(await view.innerText(), /页面加载失败/, id)
-    }
-    await page.goto(base + 'cockpit')
-    await map.locator('.dg-dot').first().waitFor()
-    assert.deepEqual(
-      await sections.evaluateAll((els) =>
-        els
-          .filter((el) => el.dataset.feature !== 'analysis')
-          .filter(
-            (el) =>
-              !el.querySelector('.workspace')?.innerText.trim() || el.innerText.includes('页面加载失败'),
-          )
-          .map((el) => el.dataset.page),
-      ),
-      [],
-    )
+    assert.equal(await map.locator('.dg-launch[href="#cockpit/screen"]').count(), 1)
     assert.equal(await map.locator('.dg-dot').count(), 50)
     assert.equal(await map.locator('.dg-car').count(), 2)
     await map.locator('[type=checkbox]').uncheck()
@@ -131,7 +190,7 @@ async function main() {
     assert.equal(await page.getByText('页面加载失败，请刷新重试。').count(), 0)
     assert.deepEqual(failures, [])
     console.log(
-      '57 workspace sections and dispatch screen rendered, workbench and archive gallery, 50 markers, search, filters, dialogs, mobile, planning, replay and water balance OK',
+      '57 single-page routes, scroll isolation, history, mobile menus and dispatch screen, workbench and archive gallery, 50 markers, search, filters, dialogs, mobile, planning, replay and water balance OK',
     )
   } finally {
     if (failures.length) console.error(failures)

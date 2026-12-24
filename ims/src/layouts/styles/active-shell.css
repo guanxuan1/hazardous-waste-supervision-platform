@@ -96,9 +96,6 @@ body.ims:before {
 .workspace-flow .fleet-shell {
   background: transparent;
 }
-.workspace-flow .fleet-shell + .fleet-shell .fleet-desk:before {
-  background: linear-gradient(90deg, #83e4f372, #987cc95c 45%, #516a8019);
-}
 .fleet-desk-heading h1 {
   color: var(--at-ink);
   font-weight: 550;

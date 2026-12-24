@@ -1,5 +1,6 @@
-import { Activity, memo, useLayoutEffect, useMemo, useReducer, useState } from 'react'
-import { landings, pageOrder, type RouteInfo } from '../router/navigation'
+import { Activity, memo, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { landings, menus, type RouteInfo } from '../router/navigation'
+import { Icon } from '../components/icons/Icon'
 import { FeaturePage, PageBoundary } from '../router/FeaturePage'
 import { useWorkspace } from '../features/supervision/stores/workspace'
 import type { Snapshot, Account } from '../features/supervision/api/supervision.api'
@@ -16,23 +17,19 @@ import { WorkspaceHeader } from './components/WorkspaceHeader'
 import { Refresh } from './components/ScopeControls'
 import { AnalysisHeader } from '../features/analysis/components/AnalysisHeader'
 
-function standalonePage(route: RouteInfo) {
-  return route.feature === 'registry' || route.feature === 'analysis' || route.page === 'traceability'
-}
-
 interface Props {
   route: RouteInfo
   state: Snapshot
   current: Account
 }
 
-// The header tracks scrolling. Stable section props keep forms, visualisations and pagination mounted.
 const BusinessSection = memo(function BusinessSection({
   route,
   state,
   current,
   hidden,
-}: Props & { hidden: boolean }) {
+  openMenu,
+}: Props & { hidden: boolean; openMenu?: () => void }) {
   const { page, feature } = route
   const [revision, refresh] = useReducer((x: number) => x + 1, 0)
   const context = useMemo(() => operations(state, current, route, refresh), [state, current, route, revision])
@@ -48,6 +45,16 @@ const BusinessSection = memo(function BusinessSection({
         <div className="fleet-desk-heading">
           {archive ? <ArchiveHeading page={page} /> : <h1>{context.titles[page]}</h1>}
           <div className="fleet-actions">
+            {openMenu && (
+              <button
+                type="button"
+                className="ib page-menu"
+                aria-label={'打开' + menus[route.section][0] + '菜单'}
+                onClick={openMenu}
+              >
+                <Icon name="PanelLeftOpen" size={18} />
+              </button>
+            )}
             <Refresh />
           </div>
         </div>
@@ -68,44 +75,57 @@ const BusinessSection = memo(function BusinessSection({
       <PageBoundary key={current.account + ':' + current.role}>
         {feature === 'analysis' ? (
           <Activity mode={hidden ? 'hidden' : 'visible'}>{content}</Activity>
-        ) : content}
+        ) : (
+          content
+        )}
       </PageBoundary>
     </div>
   )
 })
 
 export function Workspace({ entry, ...props }: Props & { entry?: URLSearchParams }) {
-  if (entry) return <WorkspaceLayout {...props} active={props.route} entry={entry} />
-  return <WorkspaceFlow {...props} />
+  if (entry) return <WorkspaceLayout {...props} entry={entry} />
+  return <WorkspaceFlow key={props.current.id + ':' + props.current.role} {...props} />
 }
 
 function WorkspaceFlow(props: Props) {
   const flow = usePageFlow(props.route)
-  useGlass(flow.main)
-  return <WorkspaceLayout {...props} active={flow.active} flow={flow} />
+  useGlass(flow.main, props.route.page)
+  return <WorkspaceLayout {...props} flow={flow} />
 }
 
-type LayoutProps = Props & { active: RouteInfo } & (
-    | { flow: ReturnType<typeof usePageFlow>; entry?: never }
-    | { entry: URLSearchParams; flow?: never }
-  )
-function WorkspaceLayout({ route, state, current, active, entry, flow }: LayoutProps) {
+type LayoutProps = Props &
+  ({ flow: ReturnType<typeof usePageFlow>; entry?: never } | { entry: URLSearchParams; flow?: never })
+function WorkspaceLayout({ route, state, current, entry, flow }: LayoutProps) {
   const error = useWorkspace((s) => s.error)
   const { panel, open, drawer, setDrawer } = useWorkspacePanel(route)
   const [collapsed, setCollapsed] = useState(false)
-  useLayoutEffect(() => setCollapsed(false), [active.section])
-  const section = drawer ?? active.section
+  const menuFocus = useRef<'page' | 'rail' | null>(null)
+  useLayoutEffect(() => setCollapsed(false), [route.section])
+  useLayoutEffect(() => {
+    if (drawer !== null || !menuFocus.current) return
+    const target =
+      menuFocus.current === 'rail' ? '#rail [aria-current]' : '.fleet-shell:not([hidden]) .page-menu'
+    document.querySelector<HTMLElement>(target)?.focus({ preventScroll: true })
+    menuFocus.current = null
+  }, [drawer, collapsed])
+  const section = drawer ?? route.section
   const dispatchMenu = landings[section] === 'dispatch'
-  const standalone = standalonePage(route)
   const showRail =
     section >= 0 &&
     !['registry', 'analysis'].includes(landings[section]) &&
-    (drawer !== null || (!collapsed && active.page !== 'traceability' && !dispatchMenu))
+    (drawer !== null || (!collapsed && route.page !== 'traceability' && !dispatchMenu))
   const [revision, refresh] = useReducer((x: number) => x + 1, 0)
-  const context = useMemo(
-    () => operations(state, current, active, refresh),
-    [state, current, active, revision],
-  )
+  const context = useMemo(() => operations(state, current, route, refresh), [state, current, route, revision])
+  // These pages have a secondary menu but no top-level drawer trigger.
+  const pageMenu =
+    route.feature === 'disposal' || (route.feature === 'traceability' && route.page !== 'traceability')
+  function openPageMenu() {
+    const mobile = matchMedia('(max-width: 960px)').matches
+    menuFocus.current = mobile ? 'page' : 'rail'
+    if (mobile) setDrawer(route.section)
+    else setCollapsed(false)
+  }
   function navigation(page: string, onView?: (view: string) => void) {
     return (
       showRail && (
@@ -117,7 +137,8 @@ function WorkspaceLayout({ route, state, current, active, entry, flow }: LayoutP
             if (drawer !== null) setDrawer(null)
             else {
               setCollapsed(true)
-              document.getElementById('module-' + section)?.focus({ preventScroll: true })
+              if (pageMenu) menuFocus.current = 'page'
+              else document.getElementById('module-' + section)?.focus({ preventScroll: true })
             }
           }}
         />
@@ -135,7 +156,7 @@ function WorkspaceLayout({ route, state, current, active, entry, flow }: LayoutP
         collapsed={collapsed}
         expand={() => setCollapsed(false)}
       />
-      {!dispatchMenu && navigation(active.page)}
+      {!dispatchMenu && navigation(route.page)}
       {error && flow && (
         <div className="hint warning flow-warning" role="alert">
           {error} <Refresh />
@@ -143,13 +164,12 @@ function WorkspaceLayout({ route, state, current, active, entry, flow }: LayoutP
       )}
       {flow ? (
         <main ref={flow.main} inert={drawer !== null} className="workspace-flow">
-          {pageOrder.map((page) => (
+          {flow.pages.map((view) => (
             <BusinessSection
-              key={page}
-              route={flow.pages[page]}
-              hidden={
-                standalone ? page !== route.page : standalonePage(flow.pages[page])
-              }
+              key={view.page}
+              route={view}
+              hidden={view.page !== route.page}
+              openMenu={view.page === route.page && pageMenu ? openPageMenu : undefined}
               state={state}
               current={current}
             />
@@ -163,7 +183,7 @@ function WorkspaceLayout({ route, state, current, active, entry, flow }: LayoutP
               current={current}
               entry={entry}
               inert={drawer !== null}
-              showNavigation={() => setDrawer(active.section)}
+              showNavigation={() => setDrawer(route.section)}
               renderNavigation={(view: string, pick: (key: string) => void) =>
                 dispatchMenu &&
                 navigation(view, (key) => {

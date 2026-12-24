@@ -1,7 +1,7 @@
 import { useEffect, type RefObject } from 'react'
 
 // One pointer light for the entire scroll surface. Never update the React page tree on pointer movement.
-export function useGlass(main: RefObject<HTMLElement | null>) {
+export function useGlass(main: RefObject<HTMLElement | null>, page: string) {
   useEffect(() => {
     const root = main.current!
     const motion = matchMedia('(prefers-reduced-motion: no-preference)')
@@ -45,7 +45,8 @@ export function useGlass(main: RefObject<HTMLElement | null>) {
       for (const entry of entries)
         entry.target.classList.toggle('at-enter', entry.isIntersecting && motion.matches)
     })
-    root.querySelectorAll('.fleet-desk-heading').forEach((el) => reveal.observe(el))
+    const heading = root.querySelector('.fleet-shell:not([hidden]) .fleet-desk-heading')
+    if (heading) reveal.observe(heading)
     motion.addEventListener('change', clear)
     root.addEventListener('pointermove', highlight)
     root.addEventListener('pointerleave', clear)
@@ -61,5 +62,5 @@ export function useGlass(main: RefObject<HTMLElement | null>) {
       root.removeEventListener('pointerdown', clear)
       window.removeEventListener('scroll', clear, true)
     }
-  }, [main])
+  }, [main, page])
 }
