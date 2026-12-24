@@ -23,6 +23,7 @@
 @import '../features/logistics/styles/visual.css';
 @import '../features/registry/record-views.css';
 @import '../features/shared/module-views.css';
+@import '../features/platform/platform.css';
 @import '../layouts/styles/flow.css';
 @import '../../../frontend/src/components/active-theme.css';
 @import '../layouts/styles/active-shell.css';

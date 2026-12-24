@@ -4,7 +4,7 @@
 
 | 功能 | 本地预览 | 页面入口 |
 | --- | --- | --- |
-| 平台总览 | [#platform](http://127.0.0.1:8791/ims/#platform) | [PlatformPage.js](pages/PlatformPage.js) |
+| 平台总览 | [#platform](http://127.0.0.1:8791/ims/#platform) | [PlatformPage.tsx](pages/PlatformPage.tsx) |
 | 政企协同 | [#messages](http://127.0.0.1:8791/ims/#messages) | [MessagesPage.js](pages/MessagesPage.js) |
 | 数据报送 | [#reports](http://127.0.0.1:8791/ims/#reports) | [ReportsPage.js](pages/ReportsPage.js) |
 | 设备运维 | [#maintenance](http://127.0.0.1:8791/ims/#maintenance) | [MaintenancePage.js](pages/MaintenancePage.js) |

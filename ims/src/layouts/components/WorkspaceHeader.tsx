@@ -74,7 +74,7 @@ export function WorkspaceHeader({
                   onClick={(event) => {
                     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
                     if (
-                      ['registry', 'traceability', 'analysis'].includes(landings[index]) ||
+                      ['registry', 'traceability', 'analysis', 'platform'].includes(landings[index]) ||
                       (landings[index] === 'dispatch' && index !== section)
                     ) {
                       setDrawer(null)

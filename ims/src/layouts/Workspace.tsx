@@ -39,7 +39,7 @@ const BusinessSection = memo(function BusinessSection({
     <section className="fleet-desk" tabIndex={-1} aria-label={context.titles[page]}>
       {feature === 'analysis' ? (
         <AnalysisHeader context={context} />
-      ) : gallery || page === 'traceability' ? (
+      ) : gallery || page === 'traceability' || page === 'platform' ? (
         <h1 className="archive-sr">{context.titles[page]}</h1>
       ) : (
         <div className="fleet-desk-heading">
@@ -73,7 +73,7 @@ const BusinessSection = memo(function BusinessSection({
       style={archive?.style}
     >
       <PageBoundary key={current.account + ':' + current.role}>
-        {feature === 'analysis' ? (
+        {feature === 'analysis' || page === 'platform' ? (
           <Activity mode={hidden ? 'hidden' : 'visible'}>{content}</Activity>
         ) : (
           content
@@ -111,10 +111,11 @@ function WorkspaceLayout({ route, state, current, entry, flow }: LayoutProps) {
   }, [drawer, collapsed])
   const section = drawer ?? route.section
   const dispatchMenu = landings[section] === 'dispatch'
+  const platformHome = route.page === 'platform'
   const showRail =
     section >= 0 &&
     !['registry', 'analysis'].includes(landings[section]) &&
-    (drawer !== null || (!collapsed && route.page !== 'traceability' && !dispatchMenu))
+    (drawer !== null || (!collapsed && route.page !== 'traceability' && !dispatchMenu && !platformHome))
   const [revision, refresh] = useReducer((x: number) => x + 1, 0)
   const context = useMemo(() => operations(state, current, route, refresh), [state, current, route, revision])
   // These pages have a secondary menu but no top-level drawer trigger.
