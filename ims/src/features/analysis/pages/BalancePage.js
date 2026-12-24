@@ -2,6 +2,7 @@ import { btn, esc, fmt, kpis, link, table, tag } from '../../../components/opera
 import { deck, card, facts, feature } from '../../shared/record-cards.js'
 import { workArea, info } from '../../logistics/components/shared.js'
 import '../../shared/extensions.css'
+import { waterOutlook } from '../water-outlook.js'
 
 const kg = (n) => Math.round(n * 1000)
 const tons = (n) => (n == null ? '—' : fmt(n / 1000) + ' 吨')
@@ -142,6 +143,7 @@ export default function BalancePage(c) {
     choices,
     head,
     transferCheck,
+    month === c.today.slice(0, 7) ? waterOutlook(c) : '',
     info(
       '企业按期初 + 产生 − 收运 − 期末核对，中心按期初 + 接收 − 处理 − 期末核对，另核对处理 − 排放 − 回用 − 其他及损耗。收运和接收按各自实际日期入账。水表读数不折算为吨，缺少月报时不计算差额。',
     ),
