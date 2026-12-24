@@ -22,9 +22,9 @@
 
 导航、顶栏、标题栏和筛选位于 `layouts`，全局搜索、帮助和个人中心入口分别位于 `layouts/dialogs`。存量全局样式由 `styles/index.css` 依次引入，保留原有层叠次序。新增页面的局部样式可从本页导入，并用独立选择器或 CSS Modules 限定作用域。
 
-## 连续浏览、指标与表单
+## 页面切换、指标与表单
 
-- `layouts/hooks/usePageFlow.ts` 按菜单顺序观察分区位置，滚动只替换当前网址。区块使用稳定的 `data-page` 和独立的 `OperationPage` 表格缓存。动态插入按钮后同步调用 `clean(root)` 绑定局部事件，避免跨区选择同名节点。验证同屏衔接、返回时保留筛选、折叠和窗口缩放、任务看板内部滚动。
+- `layouts/hooks/usePageFlow.ts` 按首次访问顺序缓存常规页面，只有当前路由的 `data-page` 可见，滚动仅记录位置。页面使用独立的 `OperationPage` 表格缓存。动态插入按钮后同步调用 `clean(root)` 绑定局部事件，避免跨区选择同名节点。验证页尾不会换页、返回时保留筛选和分页、菜单收起和恢复、窗口缩放及任务看板内部滚动。
 - 存量业务页在生成目标 `table()` 前调用 `kpis(items, targets)`，按顺序为每项配置业务路径、操作或明细条件。`components/operations/metrics.js` 只在当前页同步渲染期间记录选择，明细可按 `filter`、`match` 或 `group` 限定。跨页使用 `metricURL` 生成带指标和分组的地址，不在链接中保存整条记录。
 - 通用表单固定选项使用 `select`。允许新值的建议项设置 `allowOther`，联动选项通过 `setChoices` 更新。仅展示的审核身份设置 `displayOnly`，禁止以该字段覆盖服务端审计身份。
 
@@ -48,7 +48,7 @@
 
 ### 收运数据视图
 
-收运调度仅在 `#cockpit/screen` 渲染。`router/navigation.ts` 兼容原批次、预约、任务、交接、司机反馈、路线、周计划、预测及沙盘地址。无旧地址参数时按现有岗位选择常用视图。菜单只登记 `DispatchPage.tsx`。调度驾驶舱、收运任务中心、智能调度中心与收运监管中心通过 `DispatchHeader` 切换，详见[收运调度开发说明](../design/收运调度重组-开发说明.md)。`WorkspaceLayout` 复用顶栏及全局弹窗，收运大屏占满顶栏下方的内容区。`dispatchViews` 提供八个切换入口。点击标题前的菜单或再次点击顶栏“收运调度”时，桌面显示临时菜单，手机打开抽屉，选择后自动关闭。弹出菜单与原看板下方“任务范围”选择器共用 `dispatchGroups`。地图专题独立于业务选择。办理时临时替换两侧面板和底部列表，使用 `useDispatchScene` 返回原视野与筛选。原收运页不加入工作台连续滚动区。
+收运调度仅在 `#cockpit/screen` 渲染。`router/navigation.ts` 兼容原批次、预约、任务、交接、司机反馈、路线、周计划、预测及沙盘地址。无旧地址参数时按现有岗位选择常用视图。菜单只登记 `DispatchPage.tsx`。调度驾驶舱、收运任务中心、智能调度中心与收运监管中心通过 `DispatchHeader` 切换，详见[收运调度开发说明](../design/收运调度重组-开发说明.md)。`WorkspaceLayout` 复用顶栏及全局弹窗，收运大屏占满顶栏下方的内容区。`dispatchViews` 提供八个切换入口。点击标题前的菜单或再次点击顶栏“收运调度”时，桌面显示临时菜单，手机打开抽屉，选择后自动关闭。弹出菜单与原看板下方“任务范围”选择器共用 `dispatchGroups`。地图专题独立于业务选择。办理时临时替换两侧面板和底部列表，使用 `useDispatchScene` 返回原视野与筛选。顶栏保留“收运调度”作为唯一调度入口，综合驾驶舱的地图链接保留。
 
 `features/analysis/screen/TaskStrip.jsx` 与 `TaskCards.jsx` 共用筛选集合和勾选集合，表格及 CSV 使用全部命中记录。交接双环和点位需求图按各自的全部筛选结果计算刻度。`useTableView` 在当前标签页按视图记忆图表或表格偏好，存储不可用时仍可切换。`ForecastWork` 查询点位与计划，改造档案操作与基础档案共用。
 

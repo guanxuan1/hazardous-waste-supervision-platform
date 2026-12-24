@@ -72,11 +72,15 @@
 
 | action | id 和 fields | 校验与结果 |
 | --- | --- | --- |
-| `setRoute` | 批次编号，`metric` 为 `km` 或 `mins` | 待派车或已派车可操作。写入本批次 `routeMetric` 并记录选择，不推进流程 |
+| `setRoute` | 批次编号，`metric` 为 `km` 或 `mins` | 待派车记录策略，已派车重算同车路线。任一站到达或在途后禁止切换 |
 | `adoptPlan` | 空 id，`ids` 批次编号数组、`metric`、`previewModel`、`note` 和预演时使用的 `plate`、`ordered`、`weights` | 调度员按快照版本在写事务内重算并采纳完整方案，保存计划与派车快照 |
 | `collect` | 批次 id、kind、source、recordId、at 和相应证据 | 追加试剂、监测、计量、定位、账实或确认记录，按来源与源编号去重 |
 | `assignMany` | 空 id，`assignments` 为对象数组，每项有 `id`、`plate`、`driver` 和 `metric` | 仅接收非空、不重复的待派车清单。逐条核对资质、在途冲突、同车策略和累计载重，写入派车事件与日志，整体成功只增加一个版本 |
-| `reassign` | 已派车批次编号，`plate`、`driver` 和 `note` | 原车与新车必须不同。重新校验车辆和驾驶员，记录改派原因与原、新车牌 |
+| `reassign` | 已派车批次编号，`plate`、`driver` 和 `note` | 原车与新车必须不同。重新校验车辆和驾驶员，记录改派原因与原、新车牌，按原站序重算原车剩余路线，任一环节失败全部回滚 |
+
+手工选车时，调度员或演示管理员使用 `GET /api/v1/models/dispatch?manual=true&ids=PC-2612-082`。只接受一笔待派车或已派车任务，已派车时排除原车。响应给出 `id`、`version`、`model`、`recommended`、逐车完整核验的 `choices[车牌]` 和 `excluded[车牌]`。每个可行车次带 `order`、`eta`、`nodes`、`metric`、`km`、`mins` 和 `service`。手工派车或改派沿用原命令，携带 `previewModel`、`metric` 和原因，按版本在事务内复核。
+
+新派车批次的 `tripId` 在同车加单、更新站序时保持不变，改派批次采用新车的车次编号。对有权查看执行情况的岗位，活动任务返回 `tripStarted`、`tripWait` 及计划存在时的 `stopNumber`、`stopCount` 和 `eta`。等待原因可为待前站离开、待司机离开、待同车取运完成或空字符串。司机和处置员无需读取整车配载明细。整车累计签收超核载时记录高风险工单，按车次去重，实测量保留。
 
 新演示库直接使用粤牌。旧演示库由仓储适配器按预置车辆编号与原车牌双重匹配映射，遇到已有同名粤牌时跳过。业务和读接口使用映射后的车牌，保留原库关联键与既有审计文本。
 
@@ -111,7 +115,8 @@
 | dossiers · cancel / closeContract / retain | 企业提供 note 申请合同注销，处置员确认或保留。有待转移或转移中的联单时不能确认注销 |
 | dossiers · collect / receive | 驾驶员和处置员依次提交 actualDay、actual（正数吨，至多三位小数）、sourceLabel。收运和接收量差产生工单 |
 | dossiers · save / upload | monthly 企业储水能耗、outlet 中心处理排放按单位和月份唯一。quality 按企业、报告和指标登记。project 按 source 点位新增版本。weekly 按点位保留建议、样本说明及决定，调整或拒绝需理由。佐证复用附件类型和大小限制 |
-| batches · book / driverNode | 预约可传 packages 正整数和 volume（m³）。驾驶员反馈 node，已派车可依次接单和到达，在途可离开，异常需 note。改派清除当前反馈节点，保留历史 |
+| batches · book / rebook | 企业经办人或调度员预约传 slot、destination，可填 packages 正整数和 volume（m³）。同日时段至少 10 分钟，保存为 YYYY-MM-DD HH:mm–HH:mm。待派车可用 rebook 完整替换预约，需 note，省略的可选量将清空。日期变更时重算周计划关联 |
+| batches · driverNode / handover / receive | 驾驶员接单，前站离开后可到达。到达后才能交接，转在途后登记离开。异常需 note，不推进状态。改派清除当前反馈节点，保留历史。处置员在整车取运完成后逐批签收。仅历史无车次且无反馈的在途批次兼容直接签收 |
 | batches · handover / receive / correct / link | weightSource 为过磅单或联单，兼容旧请求缺省为未登记。link 可登记 manifestStatus 及 manifestWeight（吨），不发送外部请求 |
 | vehicles · save | volume 为可选正数容积，availableFrom 和 availableTo 为同日 HH:mm 成对时段。已填体积的任务要求车辆登记容积，派车需满足载重、可用时段和已登记累计体积。历史缺值不反推 |
 

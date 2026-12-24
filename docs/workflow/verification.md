@@ -1,5 +1,21 @@
 # 工程整理验收记录
 
+## 2026-12-24 调度车次与页面切换提交验证
+
+在隔离目录构建当前工作区，`node scripts/workspace.mjs check` 通过。干净检出未包含本机 Vitest 测试源码，前端单元测试跳过。
+
+- `verify-lab.mjs` 使用独立临时数据库，普通场景完成 142 次请求，东莞场景完成 155 次请求。检查预约时段、车辆方案、车次站序、交接和签收约束。
+- `verify-dispatch-work.mjs` 在独立东莞演示库通过，检查预演、版本保护、派车、司机反馈、交接、签收和审计。
+- 页面切换和大屏的浏览器验收见下方记录。三项旧版本地浏览器用例仍依赖已调整的门户与首页元素，未通过。
+
+## 2026-12-24 工作台单页切换
+
+基于 `2676e96` 和本次导航改动，在隔离目录运行 `node scripts/workspace.mjs check`。门户、工作台和 Java 服务构建通过。检出目录没有本地 Vitest 用例，构建脚本跳过该项。页面索引核对通过，保留 8 组菜单、58 个页面和 11 个门户目标。
+
+- 东莞预览下的 `verify-dongguan-ui.cjs` 逐一打开 57 个常规页面，核对每次仅有目标页可见。检查页尾滚动、前进后退、筛选、分页、指标定位、旧链接和手机菜单。触屏模拟滑到监管总览末尾，地址与菜单仍指向监管总览。
+- `verify-dispatch-entries.cjs`、`verify-dispatch-screen.cjs`、`verify-screen-modules.cjs` 和 `verify-detail-map.cjs` 通过。顶栏只有一个调度入口，驾驶舱地图仍可进入大屏。窗口变化时等地图按新尺寸居中，再核对六种窗口下的溢出情况。
+- `smoke.mjs`、`verify-supervision.cjs` 和 `verify-model-upgrade.cjs` 通过。本机未纳入版本管理的 `tests/dev.cjs` 和 `tests/integration.cjs` 两种模式仍依赖旧门户的 `.mast .console` 或旧首页的 `.workspace .stats`，在临时库中等待超时。另行验证 `app.html#home` 按约定进入 `#registry`，监管工作台使用 `#workbench`。
+
 ## 2026-12-24 协作主线集成验收
 
 以主线 dd50838 为基线，保留运营全景、档案轮播和原有监管入口。在 Windows、Node.js 24.21.0、JDK 21、Edge 环境复验，使用独立的东莞演示库。下文两次开发记录中的测试数量对应当时的本地版本。

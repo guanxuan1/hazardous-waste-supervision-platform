@@ -52,7 +52,7 @@ flowchart LR
 
 ### 配载与路线
 
-[LoadOptimizer.java](../backend/waste-regulation/src/main/java/cn/waste/regulation/domain/LoadOptimizer.java) 实现 `lab-load-2.1`。[DemoRoads.java](../backend/waste-regulation/src/main/java/cn/waste/regulation/domain/DemoRoads.java) 与工作台使用相同的 23 节点园区模拟路网。东莞场景另用离线路径矩阵。两者均未连接实车导航。
+[LoadOptimizer.java](../backend/waste-regulation/src/main/java/cn/waste/regulation/domain/LoadOptimizer.java) 实现 `lab-load-2.2`。[DemoRoads.java](../backend/waste-regulation/src/main/java/cn/waste/regulation/domain/DemoRoads.java) 与工作台使用相同的 23 节点园区模拟路网。东莞场景另用离线路径矩阵。两者均未连接实车导航。
 
 1. 每次处理 1 至 40 个待派批次。按车辆在线状态、车辆及驾驶员有效期、承运代码、在途占用、核载、体积数据、预约日期、车辆可用时段和接收单位筛选。沿用仓库的同代码、同去向、完整预约时段一致才可拼车的规则。已有配载一起计算。
 2. 装载重量按整数公斤比较。模型配载时，预约若填写 `volume`，同车各批次与车辆都需有体积数据。全部批次未填时只验重量并显示“容积未核”。暂存容积不直接换算成吨。
@@ -61,6 +61,8 @@ flowchart LR
 5. 司机按预约日模拟 480 分钟班次。已签收车次按计划时长计入，无计划的历史车次按预约窗口估算。同车次仅计一次。行程跨日、工时不足、司机兼任其他执行中车辆均不可派车。
 6. A 和 B 分别以里程、用时为目标。C 从两种路网搜索得到的完整配载中，在最少新增车辆的前提下按综合得分择优，再尝试逐车替换同一装载的另一条可行路线。调整权重后可重算。三种目标可能得到相同路线。
 7. 确认时服务端在版本锁内重算。无完整解则整笔拒绝。结果保存候选和排除原因、三个方案、选择人、时间与版本，地图读取确认后的站序。旧的手动派车入口仍可使用，手工选择单独记录计划路线与日志。
+
+8. 指定顺序追加任务时，原有站点保持已确认的先后顺序。车辆到达首站后不再接收新增任务或重排路线。交接前改派时，同步重算原车的剩余站序、里程、工时和载荷，保留历史决策。工时按车次编号去重。手工候选按单车重新核对完整路线，与整组试算的初选候选分开。
 
 ### 综合评分
 
