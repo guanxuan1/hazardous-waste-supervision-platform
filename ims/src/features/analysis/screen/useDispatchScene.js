@@ -9,6 +9,11 @@ export function taskList(area, stage = '') {
 function initialScene(entry, month) {
   return {
     view: entry.view,
+    boardOpen: !!entry.boardOpen,
+    taskCenter: {},
+    todoTab: '全部',
+    todoOrder: '按优先级',
+    period: 14,
     indicators: entry.indicators,
     mode: entry.mode,
     fleet: entry.fleet,
@@ -54,7 +59,7 @@ export function useDispatchScene(entry, month) {
   const parent = useRef(null)
   const detail = useRef(null)
   const [resetCount, resetMap] = useState(0)
-  const focused = state.view !== 'tasks' || state.selection?.work === 'batch'
+  const focused = state.view !== 'tasks' || state.boardOpen || state.selection?.work === 'batch'
 
   function update(changes) {
     setState((prev) => ({ ...prev, ...changes }))
@@ -66,7 +71,7 @@ export function useDispatchScene(entry, month) {
         return prev[name] === next ? prev : { ...prev, [name]: next }
       })
   }
-  const scrollAreas = '.ds-scroll,.ds-jobs,.ds-lane-items,.ds-mini-table,.ds-lanes'
+  const scrollAreas = '.ds-scroll,.ds-jobs,.ds-lane-items,.ds-mini-table,.ds-lanes,[data-scene-scroll]'
   function capture() {
     const scroll = [root.current, ...root.current.querySelectorAll(scrollAreas)].map((el) => [
       el.scrollLeft,
@@ -117,7 +122,7 @@ export function useDispatchScene(entry, month) {
   function back() {
     if (detail.current) {
       resume(detail.current)
-      if (detail.current.state.view === 'tasks') overview.current = null
+      if (detail.current.state.view === 'tasks' && !detail.current.state.boardOpen) overview.current = null
       detail.current = null
     } else if (parent.current) {
       resume(parent.current)
@@ -139,7 +144,6 @@ export function useDispatchScene(entry, month) {
     update({ ...changes, selection, query: '', pure: false, tour: false, replay: null })
   }
   function enter(view, changes = {}, nested = false) {
-    if (view === 'tasks') return finish()
     remember()
     parent.current =
       nested && state.view !== view && focused ? { ...capture(), detail: detail.current } : null
@@ -160,6 +164,8 @@ export function useDispatchScene(entry, month) {
     resetMap((n) => n + 1)
     update({
       view,
+      boardOpen: view === 'tasks',
+      camera: null,
       mode: forecast ? 'forecast' : routes ? 'dispatch' : 'overview',
       list: taskList(taskAreas[view] || board),
       fleet: routes ? '待派车' : view === 'booking' ? '待预约' : '执行中',
@@ -179,6 +185,7 @@ export function useDispatchScene(entry, month) {
   }
   return {
     state,
+    parentView: parent.current?.state.view,
     root,
     field,
     update,

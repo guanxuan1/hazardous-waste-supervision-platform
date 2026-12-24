@@ -1,10 +1,8 @@
 import { Icon } from '../../../components/icons/Icon'
-import { csv } from '../../../components/operations/download'
 import { driverNext } from '../../logistics/actions/driver'
 import { stages, workflow } from '../../logistics/domain/stages'
 import { activeTask, driverSteps, matchesStage } from './dispatchContext'
 import { amount, compact, total, routeColor } from './screenData'
-import { ScenePicker } from './ScenePicker'
 import { PlanCheck } from './TaskCards'
 
 const queues = {
@@ -130,76 +128,6 @@ export function TaskSummary({ view, taskFilter, list, setList, model, openBatch,
         </div>
         <p className="ds-muted">{c.role || '访客'} · 选择批次查看记录与可办操作</p>
       </div>
-    </section>
-  )
-}
-
-export function PlanStrip({
-  view,
-  pickView,
-  selected,
-  draft,
-  plan,
-  planError,
-  highlight,
-  openBatch,
-  active,
-}) {
-  const rows = selected.map((row) => {
-    const route = draft.find((g) => g.added.includes(row.id))
-    const eta = route?.eta[route.order.indexOf(row.id)]
-    const status = route?.plate || (planError ? '预演失败' : plan ? '未分配' : '计算中…')
-    return { row, status, eta }
-  })
-  function download() {
-    csv('沙盘预演', [
-      ['批次编号', '产废企业', '申报量（吨）', '建议车辆', '预计到达', '预约时段', '接收单位'],
-      ...rows.map(({ row, status, eta }) => [
-        row.id,
-        row.company,
-        row.amount,
-        status,
-        eta || '',
-        row.slot,
-        row.destination,
-      ]),
-    ])
-  }
-  return (
-    <section className="ds-board ds-plan-strip" aria-label="本次预演批次">
-      <div className="ds-board-tools">
-        <ScenePicker view={view} pickView={pickView} />
-        <strong>本次预演</strong>
-        <span>
-          {rows.length} 批 · {amount(total(selected, 'amount'))} 吨
-        </span>
-        <button className="ds-export" onClick={download} disabled={!rows.length}>
-          <Icon name="Download" size={14} />
-          导出
-        </button>
-      </div>
-      {rows.length ? (
-        <div className="ds-jobs">
-          {rows.map(({ row, status, eta }) => (
-            <article key={row.id} data-selected={row.id === active || (!!highlight && status === highlight)}>
-              <button onClick={() => openBatch(row)}>
-                <span className="ds-job-top">
-                  <b>{row.id}</b>
-                  <em>{amount(row.amount)} 吨</em>
-                </span>
-                <strong>{compact(row.company)}</strong>
-                <span>
-                  {status}
-                  {eta && ' · ' + eta + ' 到达'}
-                </span>
-                <span>→ {compact(row.destination)}</span>
-              </button>
-            </article>
-          ))}
-        </div>
-      ) : (
-        <p className="ds-empty">在待派任务中勾选批次，查看建议车辆和到达时间</p>
-      )}
     </section>
   )
 }

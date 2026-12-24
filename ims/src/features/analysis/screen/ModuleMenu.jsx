@@ -39,20 +39,15 @@ export function useModules(current) {
   return { modules, update, trigger, hideModule }
 }
 
-export function ModuleMenu({ modules, trigger, update, mode, pure, selection, close, setPure }) {
+export function ModuleMenu({ modules, trigger, update, pure, selection, close, setPure }) {
   const [open, setOpen] = useState(false)
   const id = useId()
   const menu = useRef(null)
   const items = {
-    fleet: ['车辆调度', 'Truck', 'aqua'],
-    water: ['废水转移', 'Droplets', 'cyan'],
-    risk: ['风险工单', 'ShieldAlert', 'red'],
-    forecast:
-      mode === 'device'
-        ? ['设备监测', 'Activity', 'aqua']
-        : mode === 'forecast'
-          ? ['点位负荷', 'Gauge', 'aqua']
-          : ['收运分析', 'ChartSpline', 'cyan'],
+    fleet: ['我的待办', 'ClipboardList', 'aqua'],
+    water: ['运力与预约', 'CalendarDays', 'cyan'],
+    risk: ['异常预警', 'ShieldAlert', 'red'],
+    forecast: ['趋势与区域', 'ChartSpline', 'cyan'],
   }
   const count = allKeys.filter((key) => modules[key]).length
   function dismiss() {
