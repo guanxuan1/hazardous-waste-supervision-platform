@@ -1,4 +1,26 @@
-﻿# 工程整理验收记录
+# 工程整理验收记录
+
+## 2026-12-24 协作主线集成验收
+
+以主线 dd50838 为基线，保留运营全景、档案轮播和原有监管入口。在 Windows、Node.js 24.21.0、JDK 21、Edge 环境复验，使用独立的东莞演示库。下文两次开发记录中的测试数量对应当时的本地版本。
+
+- `node scripts/check-pages.mjs` 通过，覆盖 8 组、58 个页面和 11 个跳转目标。工作台巡检覆盖 57 个业务页面，按路由逐页打开暂停后台渲染的分析页面。
+- `node scripts/workspace.mjs check` 通过。门户和工作台构建成功，工作台 26 项、后端 26 项测试通过。测试数量包含本地保留的测试源码，干净检出时数量会不同。
+- `verify-lab.mjs` 的默认和东莞场景分别通过 122、135 次请求校验。`verify-model-upgrade.cjs`、`verify-dispatch-work.mjs` 验证模型依据、预演、版本保护、正式派车、交接、签收和审计。
+- `smoke.mjs`、`verify-dispatch-entries.cjs`、`verify-dispatch-screen.cjs`、`verify-screen-modules.cjs`、`verify-detail-map.cjs` 和 `verify-dongguan-ui.cjs` 均通过。
+
+服务端调度策略、路线校验与审批写入共用同一套方案字段。工作台使用同一个现场栈联动多处入口。相互依赖的变更按接口和工作区共同提交，以便同时核对版本、权限和业务口径。
+
+## 2026-12-24 模型改进与预测算法
+
+新增周需求、库存和液位趋势、独立废水测算、五源闭环、作业时长和推荐复盘。工作台 23 项、后端 26 项测试通过。两套独立库分别核对 122、135 次接口请求。模型浏览器用例、调度办理、人工复核及原页面脚本均通过。详见[验收记录与回测局限](../design/模型改进与预测算法-实施验收.md)。
+
+## 2026-12-24 收运调度重组
+
+- 在项目根目录执行 `node scripts/check-pages.mjs --write` 和 `node scripts/workspace.mjs check`，检查通过。工作台 19 项单元测试、后端 8 项单元测试均通过。门户没有随包提供单元测试，已完成构建和浏览器检查。
+- 在独立的东莞演示库用 Edge 执行 `verify-dispatch-entries.cjs`、`verify-dispatch-screen.cjs`、`verify-screen-modules.cjs`、`verify-detail-map.cjs` 和 `verify-dongguan-ui.cjs`，验证工作区导航、旧入口、地图详情与返回、窗口适配和演示数据。
+- `verify-dispatch-work.mjs` 在另一份临时库中通过。验证从待办定位任务、预演无写入、版本冲突与账号变更拦截、提交保护、方案 C 派车、司机接单和到达、现场交接、离开及签收。核对申报量、交接量、接收量及流转日志与驾驶舱更新。
+- 详见[开发说明](../design/收运调度重组-开发说明.md)和[三屏实机截图](../design/收运调度重组-效果图.html)。预演版本保存在当前标签页会话，工时采用演示口径，真实路网限行和司机工时数据待接入。
 
 ## 2026-12-23 运营分析大屏
 
