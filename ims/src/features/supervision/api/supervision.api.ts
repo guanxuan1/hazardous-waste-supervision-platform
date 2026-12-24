@@ -42,7 +42,18 @@ export interface Company extends Row {
 export interface Site extends Row {
   company: string
 }
+export interface BatchEvidence {
+  closed: boolean
+  complete: number
+  validSources: number
+  openCases: number
+  conflict: boolean
+  calibrated: boolean
+  missing: string[]
+  model: string
+}
 export interface Batch extends Row {
+  evidence?: BatchEvidence
   company: string
   site: string
   plate: string
@@ -77,6 +88,26 @@ export interface Snapshot {
   version: number
   today: string
   data: Dataset
+  dispatchModel?: string
+  waterOutlook?: {
+    version: number
+    model: string
+    asOf: string
+    start: string
+    end: string
+    rows: Array<{
+      company: string
+      zone: string
+      days: number
+      generatedWeekT: number | null
+      pickupWeekT: number | null
+      bookedT: number
+      bookings: string[]
+      periods: Array<{ period: string; report: string; generatedT: number; collectedT: number; gapT: number; used: boolean; tickets: string[] }>
+      support: string
+      stopReason: string
+    }>
+  }
   forecast: {
     version: number
     rows: Array<{ company: string; site: string; recommendation: string; basis: string }>
@@ -111,7 +142,13 @@ function matchesRow(key: Collection, item: unknown): boolean {
         Number.isFinite(item.amount) &&
         ['handover', 'received', 'disposed'].every((k) => item[k] === null || Number.isFinite(item[k])) &&
         Array.isArray(item.events) &&
-        Array.isArray(item.files)
+        Array.isArray(item.files) &&
+        (item.evidence === undefined ||
+          (record(item.evidence) &&
+           ['closed', 'conflict', 'calibrated'].every((k) => typeof (item.evidence as Record<string, unknown>)[k] === 'boolean') &&
+           ['complete', 'validSources', 'openCases'].every((k) => Number.isSafeInteger((item.evidence as Record<string, unknown>)[k])) &&
+           typeof item.evidence.model === 'string' && Array.isArray(item.evidence.missing) &&
+           item.evidence.missing.every((s: unknown) => typeof s === 'string')))
       )
     case 'alerts':
       return (
@@ -128,6 +165,12 @@ export function isSnapshot(input: unknown): input is Snapshot {
     !record(input) ||
     (input.current !== null && !isAccountUser(input.current)) ||
     !Number.isSafeInteger(input.version) ||
+    (input.waterOutlook !== undefined &&
+     (!record(input.waterOutlook) || input.waterOutlook.version !== input.version ||
+      input.waterOutlook.asOf !== input.today || !Array.isArray(input.waterOutlook.rows) ||
+      !input.waterOutlook.rows.every((r) => record(r) && typeof r.company === 'string' &&
+        Array.isArray(r.periods) && Array.isArray(r.bookings) && Number.isFinite(r.bookedT) &&
+        ['pickupWeekT', 'generatedWeekT'].every((k) => r[k] === null || Number.isFinite(r[k]))))) ||
     !record(input.forecast) ||
     input.forecast.version !== input.version ||
     !Array.isArray(input.forecast.rows) ||

@@ -1,6 +1,7 @@
 import { http } from '../../api/http/client'
 import { btn, esc, fmt, form, kv, tag } from '../../components/operations/ui.js'
 import { field } from '../shared/record-controls.js'
+import { fiveSourcePanel, forecastInputs } from './trace-sources.js'
 import './trace-model.css'
 
 const mass = (n) => (n == null ? '待补证' : fmt(n) + ' 吨')
@@ -35,6 +36,7 @@ export async function traceModel(c, ref) {
         ['当时核载利用率', saved.trip.utilizationPct + '%'],
         ['预计全程', saved.trip.mins + ' 分钟'],
         ['确认顺序', saved.trip.order.join(' → ')],
+        ...(saved.review?.manual ? [['人工调整', saved.review.reason || '未登记']] : []),
       ])
     : '<small>没有模型派车快照，保留原始办理记录。</small>'
   const evidence = observations
@@ -98,7 +100,9 @@ export async function traceModel(c, ref) {
             '</div>',
         )
         .join('') +
+      fiveSourcePanel(c, result) +
       '<h3>预测与调度依据</h3>' +
+      forecastInputs(c, result) +
       (weeklyPlan
         ? '<p>当时周预测 ' +
           mass(weeklyPlan.week) +
