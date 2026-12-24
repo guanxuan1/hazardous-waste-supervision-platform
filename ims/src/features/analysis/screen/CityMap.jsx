@@ -2,7 +2,7 @@ import { useState, useLayoutEffect, useRef } from 'react'
 import { useStreetCurves } from '../components/useStreetCurves'
 import { DetailMap, MAX_ZOOM, nextZoom } from '../components/DetailMap'
 import { Icon } from '../../../components/icons/Icon'
-import { interpolate, compact, amount, colors, total, routeColor } from './screenData'
+import { interpolate, compact, amount, colors, total } from './screenData'
 
 const layerNames = {
   sites: '产废企业',
@@ -11,7 +11,6 @@ const layerNames = {
   cars: '执行车辆',
   routes: '执行路线',
   flows: '当日任务流向',
-  planned: '预演路线',
   water: '废水线路',
   labels: '企业名称',
   week: '周预测',
@@ -69,12 +68,12 @@ function useView(ref, city) {
       zoomBy(e.deltaY > 0 ? -0.25 : 0.25, e.clientX - box.left - w / 2, e.clientY - box.top - h / 2, xy)
     },
     onDoubleClick(e) {
-      if (e.target.closest('button,a,input,label,summary,details')) return
+      if (e.target.closest('button,a,input,label,summary,details,[role=button]')) return
       const box = ref.current.getBoundingClientRect()
       zoomBy(0.75, e.clientX - box.left - w / 2, e.clientY - box.top - h / 2)
     },
     onPointerDown(e) {
-      if (e.button !== 0 || e.target.closest('button,a,input,label,summary,details')) return
+      if (e.button !== 0 || e.target.closest('button,a,input,label,summary,details,[role=button]')) return
       drag.current = { x: e.clientX - dx, y: e.clientY - dy }
       ref.current.setPointerCapture(e.pointerId)
     },
@@ -285,11 +284,7 @@ function Tracks({ items, selection }) {
             selection.name === t.company ||
             selection.name === t.destination)
         return (
-          <g
-            className={color + (bright ? ' highlighted' : '')}
-            key={t.id + i}
-            style={t.kind === 'draft' ? { color: t.color, opacity: t.dim ? 0.19 : 1 } : undefined}
-          >
+          <g className={color + (bright ? ' highlighted' : '')} key={t.id + i}>
             <polyline points={path} stroke="#06151e" strokeWidth="8" />
             <polyline points={path} stroke="currentColor" opacity=".25" strokeWidth="10" />
             <polyline
@@ -316,14 +311,14 @@ export function CityMap({
   jobs,
   camera,
   restoreCamera,
-  previewPlan,
+  planning,
   preview,
   model,
   mode,
   historyTrip,
   loadTab,
   setLoadTab,
-  rows,
+  rows = [],
   layers,
   setLayers,
   company,
@@ -332,28 +327,22 @@ export function CityMap({
   waterLines,
   focus,
   openTrip,
-  draft,
-  selected: selectedJobs,
-  highlight,
   month,
   risk,
-  query,
+  query = '',
   zone,
   resetCount,
   route,
   routeMetric,
   close,
-  plan,
-  planError,
-  metric,
-  choose,
 }) {
   const ref = useRef(null)
   const view = useView(ref, model.city)
   const trace = useStreetCurves()
   const [hover, tip] = useState(null)
   const [options, toggle] = useState(false)
-  const active = rows.filter((r) => r.xy && (r.center ? layers.centers : layers.sites))
+  const names = planning?.layers ?? (route ? { ...layerNames, planned: '预演路线' } : layerNames)
+  const active = planning?.points ?? rows.filter((r) => r.xy && (r.center ? layers.centers : layers.sites))
   const match = (t) =>
     !query.trim() ||
     rows.some(
@@ -365,14 +354,9 @@ export function CityMap({
       ? model.trucks.filter((t) => t.path.length && match(t))
       : []
   const streetRoute = (t) => ({ ...t, path: model.city ? trace(t.path) : t.path })
-  const vehicles = rawTrips.map(streetRoute)
+  const vehicles = (planning?.trips ?? rawTrips).map(streetRoute)
   const transfer = !historyTrip && layers.water ? waterLines.filter(match).map(streetRoute) : []
-  const proposals = layers.planned
-    ? (route ? [route] : draft)
-        .map((t, i) => ({ ...t, color: routeColor(i), dim: !route && !!highlight && highlight !== t.plate }))
-        .filter(match)
-        .map(streetRoute)
-    : []
+  const proposals = layers.planned && route && match(route) ? [streetRoute(route)] : []
   const lines = [...(layers.routes ? vehicles : []), ...transfer, ...proposals]
   const offsets = callouts(vehicles, transfer, active, replay, view)
   const blockers = [...active.map((r) => r.xy)]
@@ -460,73 +444,80 @@ export function CityMap({
           <img className="ds-base ds-local" alt="园区模拟路网" draggable={false} src="/assets/streets.svg" />
         )}
         {links.length > 0 && <DayFlows links={links} />}
-        <Tracks items={lines} selection={selection} />
-        {active.map((r) => {
-          const [color, tag] = markerStyle(r, mode, layers, month, risk, loadTab)
-          const selected = picked === r.name
-          const extra = [
-            layers.week && r.week != null && amount(r.week) + 't',
-            layers.alarmCounts && r.alarms.length > 0 && r.alarms.length + '单',
-          ].filter(Boolean)
-          const label = [
-            selected || layers.labels || view.zoom >= 2.5 ? compact(r.name) : extra.length ? null : tag,
-            ...extra,
-          ]
-            .filter(Boolean)
-            .join(' · ')
-          return (
-            <button
-              key={r.id}
-              className={
-                'ds-point ' + color + (r.center ? ' is-center' : '') + (selected ? ' is-selected' : '')
-              }
-              style={place(r.xy)}
-              aria-label={r.name}
-              aria-pressed={selected}
-              onClick={() =>
-                focus(
-                  r.name,
-                  mode === 'water'
-                    ? '废水'
-                    : mode === 'device'
-                      ? '设备'
-                      : mode === 'dispatch'
-                        ? '批次'
-                        : mode === 'risk'
-                          ? '预警'
-                          : '概况',
-                )
-              }
-              onDoubleClick={() => view.center(r.xy, nextZoom(view.zoom, 0.8))}
-              onMouseEnter={() => tip(r.name)}
-              onMouseLeave={() => tip(null)}
-              onFocus={() => tip(r.name)}
-              onBlur={() => tip(null)}
-            >
-              {r.center ? <Icon name="Building2" size={15} /> : <i />}
-              {label && (
-                <span>
-                  {label}
-                  {selected && (
-                    <small>
-                      {mode === 'water'
-                        ? r.water.length + ' 份联单'
-                        : r.center
-                          ? r.batch.length + ' 批接收关联'
-                          : (r.level != null ? '液位 ' + r.level + '% · ' : '') + r.alarms.length + ' 单预警'}
-                    </small>
-                  )}
-                </span>
-              )}
-              {!label && r.center && <span>{r.zone.slice(0, 2)}中心</span>}
-            </button>
-          )
-        })}
+        {planning ? (
+          planning.render({ view, trace, place, offsets })
+        ) : (
+          <Tracks items={lines} selection={selection} />
+        )}
+        {!planning &&
+          active.map((r) => {
+            const [color, tag] = markerStyle(r, mode, layers, month, risk, loadTab)
+            const selected = picked === r.name
+            const extra = [
+              layers.week && r.week != null && amount(r.week) + 't',
+              layers.alarmCounts && r.alarms.length > 0 && r.alarms.length + '单',
+            ].filter(Boolean)
+            const label = [
+              selected || layers.labels || view.zoom >= 2.5 ? compact(r.name) : extra.length ? null : tag,
+              ...extra,
+            ]
+              .filter(Boolean)
+              .join(' · ')
+            return (
+              <button
+                key={r.id}
+                className={
+                  'ds-point ' + color + (r.center ? ' is-center' : '') + (selected ? ' is-selected' : '')
+                }
+                style={place(r.xy)}
+                aria-label={r.name}
+                aria-pressed={selected}
+                onClick={() =>
+                  focus(
+                    r.name,
+                    mode === 'water'
+                      ? '废水'
+                      : mode === 'device'
+                        ? '设备'
+                        : mode === 'dispatch'
+                          ? '批次'
+                          : mode === 'risk'
+                            ? '预警'
+                            : '概况',
+                  )
+                }
+                onDoubleClick={() => view.center(r.xy, nextZoom(view.zoom, 0.8))}
+                onMouseEnter={() => tip(r.name)}
+                onMouseLeave={() => tip(null)}
+                onFocus={() => tip(r.name)}
+                onBlur={() => tip(null)}
+              >
+                {r.center ? <Icon name="Building2" size={15} /> : <i />}
+                {label && (
+                  <span>
+                    {label}
+                    {selected && (
+                      <small>
+                        {mode === 'water'
+                          ? r.water.length + ' 份联单'
+                          : r.center
+                            ? r.batch.length + ' 批接收关联'
+                            : (r.level != null ? '液位 ' + r.level + '% · ' : '') +
+                              r.alarms.length +
+                              ' 单预警'}
+                      </small>
+                    )}
+                  </span>
+                )}
+                {!label && r.center && <span>{r.zone.slice(0, 2)}中心</span>}
+              </button>
+            )
+          })}
         {vehicles.map((t) => (
           <button
-            className={'ds-truck ' + (t.status === '在途' ? 'blue' : 'violet')}
+            className={'ds-truck ' + (planning ? 'cyan' : t.status === '在途' ? 'blue' : 'violet')}
             key={t.plate}
-            {...preview(t)}
+            {...(planning ? { title: t.plate + ' · 预演起点' } : preview(t))}
             style={offsets.get(t)}
             aria-label={t.plate + ' ' + t.status}
             onClick={() =>
@@ -555,12 +546,12 @@ export function CityMap({
       <div className="ds-layer">
         <button className="ds-btn" aria-expanded={options} onClick={() => toggle(!options)}>
           <Icon name="Layers" size={15} />
-          图层
+          {planning ? '图层开关' : '图层'}
           <Icon name="ChevronDown" size={13} />
         </button>
         {options && (
           <div className="ds-options">
-            {Object.entries(layerNames).map(([key, name]) => (
+            {Object.entries(names).map(([key, name]) => (
               <label key={key}>
                 <input
                   type="checkbox"
@@ -607,7 +598,7 @@ export function CityMap({
           </span>
         </div>
       )}
-      {!active.length && <div className="ds-zero">当前图层或筛选下没有点位</div>}
+      {!planning && !active.length && <div className="ds-zero">当前图层或筛选下没有点位</div>}
       {mode === 'forecast' && (
         <div className="ds-strategy">
           {['液位', '周预测'].map((tab) => (
@@ -617,108 +608,90 @@ export function CityMap({
           ))}
         </div>
       )}
-      {route ? (
+      {route && (
         <div className="ds-strategy">
           <span>
             {route.id} · {routeMetric === 'km' ? '里程优先' : '时间优先'} · {route.km.toFixed(1)} km ·{' '}
             {route.mins} 分钟
           </span>
         </div>
-      ) : (
-        mode === 'dispatch' &&
-        previewPlan && (
-          <div className="ds-strategy">
-            <button aria-pressed={metric === 0} onClick={() => choose(0)}>
-              里程优先
-            </button>
-            <button aria-pressed={metric === 1} onClick={() => choose(1)}>
-              时间优先
-            </button>
-            <span>
-              {!selectedJobs.length
-                ? '请勾选待派任务'
-                : planError ||
-                  (!plan
-                    ? '计算中…'
-                    : plan.feasible
-                      ? plan.km.toFixed(1) + ' km · 共 ' + plan.mins + ' 分钟'
-                      : '当前组合不可行')}
-            </span>
-          </div>
-        )
       )}
       <div className="ds-map-foot">
-        <div className="ds-legend">
-          {links.length > 0 && <span className="dc-flow-key">当日任务流向</span>}
-          <span>
-            <i className="aqua" />
-            {mode === 'overview' ? '单位' : title} · {active.length} 家
-          </span>
-          <span>
-            <Icon name="Building2" size={14} />
-            处置
-          </span>
-          {mode === 'overview' && !historyTrip && (
-            <>
-              <span className="dc-moving">
-                <Icon name="Truck" size={14} />
-                在途
-              </span>
-              <span className="dc-assigned">
-                <Icon name="Truck" size={14} />
-                已派车
-              </span>
-              <span className="cyan">
-                <Icon name="Droplets" size={14} />
-                废水
-              </span>
-            </>
-          )}
-          {mode === 'risk' || mode === 'overview' ? (
-            <>
-              <span>
-                <i className="red" />
-                高风险
-              </span>
+        {planning ? (
+          planning.legend
+        ) : (
+          <div className="ds-legend">
+            {links.length > 0 && <span className="dc-flow-key">当日任务流向</span>}
+            <span>
+              <i className="aqua" />
+              {mode === 'overview' ? '单位' : title} · {active.length} 家
+            </span>
+            <span>
+              <Icon name="Building2" size={14} />
+              处置
+            </span>
+            {mode === 'overview' && !historyTrip && (
+              <>
+                <span className="dc-moving">
+                  <Icon name="Truck" size={14} />
+                  在途
+                </span>
+                <span className="dc-assigned">
+                  <Icon name="Truck" size={14} />
+                  已派车
+                </span>
+                <span className="cyan">
+                  <Icon name="Droplets" size={14} />
+                  废水
+                </span>
+              </>
+            )}
+            {mode === 'risk' || mode === 'overview' ? (
+              <>
+                <span>
+                  <i className="red" />
+                  高风险
+                </span>
+                <span>
+                  <i className="gold" />
+                  中风险
+                </span>
+                <span>
+                  <i className="blue" />
+                  低风险
+                </span>
+              </>
+            ) : null}
+            {mode === 'forecast' && loadTab === '液位' && (
+              <>
+                <span>
+                  <i className="gold" />≥ 70%
+                </span>
+                <span>
+                  <i className="red" />≥ 85%
+                </span>
+              </>
+            )}
+            {mode === 'dispatch' && (
               <span>
                 <i className="gold" />
-                中风险
+                待派车
               </span>
+            )}
+            {mode === 'device' && (
               <span>
-                <i className="blue" />
-                低风险
+                <i className="red" />
+                有离线设备
               </span>
-            </>
-          ) : null}
-          {mode === 'forecast' && loadTab === '液位' && (
-            <>
+            )}
+            {mode === 'water' && (
               <span>
-                <i className="gold" />≥ 70%
+                <i className="red" />
+                联单量差
               </span>
-              <span>
-                <i className="red" />≥ 85%
-              </span>
-            </>
-          )}
-          {mode === 'dispatch' && (
-            <span>
-              <i className="gold" />
-              待派预演
-            </span>
-          )}
-          {mode === 'device' && (
-            <span>
-              <i className="red" />
-              有离线设备
-            </span>
-          )}
-          {mode === 'water' && (
-            <span>
-              <i className="red" />
-              联单量差
-            </span>
-          )}
-        </div>
+            )}
+          </div>
+        )}
         {model.city ? (
           <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
             © OpenStreetMap contributors · ODbL

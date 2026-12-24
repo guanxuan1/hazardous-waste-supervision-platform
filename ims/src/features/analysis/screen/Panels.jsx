@@ -3,7 +3,6 @@ import { cityPoint } from '../../logistics/domain/roadNetwork.js'
 import { Icon } from '../../../components/icons/Icon'
 import { compact, amount, total, colors } from './screenData'
 import { waterDetail } from '../../shared/water/desk'
-import { DispatchCharts } from './DispatchCharts'
 
 function Head({ icon, title, count, href, onHide, children }) {
   return (
@@ -137,7 +136,6 @@ function Vehicles({ model, c, openBatch, preview, openTrip, vehicleFilter, setVe
 export function FleetPanel({
   vehicleFilter,
   setVehicleFilter,
-  view,
   startPlan,
   appointments,
   openBatch,
@@ -154,12 +152,8 @@ export function FleetPanel({
   openTrip,
   changeMode,
   active,
-  plan,
-  draft,
 }) {
   const { queue, trucks } = model
-  const campus = view === 'campus'
-  const groups = draft
   const shortcut = c.role === '驾驶员' ? '司机任务反馈' : c.role === '处置员' ? '现场计量与交接' : '收运预约'
   function pick(next) {
     if (next === '待派车' && mode !== 'dispatch') changeMode('dispatch')
@@ -168,18 +162,12 @@ export function FleetPanel({
   }
   return (
     <section className="ds-panel ds-fleet">
-      {campus ? (
-        <Head icon="Truck" title="待派任务" count={queue.length} />
-      ) : (
-        <>
-          <Head onHide={() => hideModule('fleet')} icon="Truck" title="车辆调度" count={model.fleet.length}>
-            <button className="ds-inline-link" onClick={() => changeView(shortcut)}>
-              {shortcut}
-            </button>
-          </Head>
-          <Tabs list={['执行中', '待派车', '待预约', '车队']} value={fleet} onPick={pick} />
-        </>
-      )}
+      <Head onHide={() => hideModule('fleet')} icon="Truck" title="车辆调度" count={model.fleet.length}>
+        <button className="ds-inline-link" onClick={() => changeView(shortcut)}>
+          {shortcut}
+        </button>
+      </Head>
+      <Tabs list={['执行中', '待派车', '待预约', '车队']} value={fleet} onPick={pick} />
       <div className="ds-scroll" key={fleet}>
         {fleet === '待预约' &&
           (appointments.length ? (
@@ -255,14 +243,11 @@ export function FleetPanel({
                 <button onClick={() => setIds(selected.length === queue.length ? [] : null)}>
                   {selected.length === queue.length ? '清空' : '全选'}
                 </button>
-                {!campus && (
-                  <button onClick={() => startPlan()} disabled={!selected.length}>
-                    预演
-                  </button>
-                )}
+                <button onClick={() => startPlan()} disabled={!selected.length}>
+                  预演
+                </button>
               </div>
               {queue.map((r) => {
-                const group = groups.find((g) => g.added.includes(r.id))
                 return (
                   <div className="ds-pickrow" key={r.id}>
                     <input
@@ -285,13 +270,7 @@ export function FleetPanel({
                       <p>
                         {r.slot?.slice(11)} · {r.waste}
                       </p>
-                      <p className="ds-suggest">
-                        {group
-                          ? '建议 ' + group.plate + ' · ' + group.eta[group.order.indexOf(r.id)] + ' 到达'
-                          : plan?.feasible === false
-                            ? '暂无可行方案'
-                            : compact(r.destination)}
-                      </p>
+                      <p className="ds-suggest">{compact(r.destination)}</p>
                     </button>
                   </div>
                 )
@@ -318,6 +297,7 @@ export function FleetPanel({
 
 export function WaterPanel({ hideModule, model, month, setMonth, totals, focus, mode, changeMode }) {
   const tickets = [...totals.waiting, ...totals.gaps]
+  const estimated = model.waterOutlook.filter((row) => row.pickupWeekT != null)
   return (
     <section className="ds-panel ds-water">
       <Head onHide={() => hideModule('water')} icon="Droplets" title="废水转移" href={'balance/' + month}>
@@ -357,6 +337,12 @@ export function WaterPanel({ hideModule, model, month, setMonth, totals, focus, 
         </span>
       </div>
       <div className="ds-scroll">
+        {model.waterOutlook.length > 0 && (
+          <a className="ds-row dw-water-next" href="#balance" title="按业务日次日起七天，查看各企业近月收运记录与测算依据">
+            <div><strong>未来 7 日收运参考</strong><b>{estimated.length ? amount(total(estimated, 'pickupWeekT')) + ' 吨' : '待核对'}</b></div>
+            <p>{estimated.length}/{model.waterOutlook.length} 家可测算 · 查看企业月报依据 →</p>
+          </a>
+        )}
         {tickets.length ? (
           tickets.map((t) => (
             <button
@@ -432,9 +418,6 @@ export function RiskPanel({ hideModule, model, focus, risk, setRisk, changeMode 
 }
 
 export function ForecastPanel({
-  jobs,
-  showFleet,
-  changeView,
   openSite,
   hideModule,
   model,
@@ -445,7 +428,6 @@ export function ForecastPanel({
   setLoadTab: set,
 }) {
   const devices = mode === 'device'
-  const analysis = !devices && mode !== 'forecast'
   const sorted = model.rows
     .filter((c) => (devices ? c.hardware.length : !c.center))
     .sort((a, b) =>
@@ -456,16 +438,11 @@ export function ForecastPanel({
     <section className="ds-panel ds-forecast">
       <Head
         onHide={() => hideModule('forecast')}
-        icon={devices ? 'Activity' : analysis ? 'ChartSpline' : 'Gauge'}
-        title={devices ? '设备监测' : analysis ? '收运分析' : '点位负荷'}
+        icon={devices ? 'Activity' : 'Gauge'}
+        title={devices ? '设备监测' : '点位负荷'}
         href={devices ? 'devices' : undefined}
       >
-        {analysis && (
-          <button className="ds-inline-link" onClick={() => changeMode('forecast')}>
-            点位负荷 <Icon name="ChevronRight" size={14} />
-          </button>
-        )}
-        {!devices && !analysis && (
+        {!devices && (
           <Tabs
             list={['液位', '周预测']}
             value={tab}
@@ -488,59 +465,55 @@ export function ForecastPanel({
           </button>
         </div>
       )}
-      {analysis ? (
-        <DispatchCharts {...{ jobs, model, showFleet, changeView, changeMode }} />
-      ) : (
-        <div className="ds-scroll" key={devices ? 'devices' : tab}>
-          {sorted.map((r) => {
-            const v = tab === '液位' ? r.level : r.week
-            const color = devices
-              ? r.offline.length
+      <div className="ds-scroll" key={devices ? 'devices' : tab}>
+        {sorted.map((r) => {
+          const v = tab === '液位' ? r.level : r.week
+          const color = devices
+            ? r.offline.length
+              ? 'red'
+              : 'aqua'
+            : tab !== '液位'
+              ? 'cyan'
+              : r.level >= 85
                 ? 'red'
-                : 'aqua'
-              : tab !== '液位'
-                ? 'cyan'
-                : r.level >= 85
-                  ? 'red'
-                  : r.level >= 70
-                    ? 'gold'
-                    : 'aqua'
-            return (
-              <button
-                key={r.id}
-                className="ds-row ds-load"
-                onClick={() =>
-                  !devices && r.estimates.length
-                    ? openSite(r.estimates[0].siteId)
-                    : focus(r.name, devices ? '设备' : '概况')
+                : r.level >= 70
+                  ? 'gold'
+                  : 'aqua'
+          return (
+            <button
+              key={r.id}
+              className="ds-row ds-load"
+              onClick={() =>
+                !devices && r.estimates.length
+                  ? openSite(r.estimates[0].siteId)
+                  : focus(r.name, devices ? '设备' : '概况')
+              }
+            >
+              <div>
+                <strong>{compact(r.name)}</strong>
+                <b className={color}>
+                  {devices
+                    ? r.offline.length
+                      ? '离线 ' + r.offline.length + ' 台'
+                      : '全部在线'
+                    : v == null
+                      ? '样本不足'
+                      : amount(v) + (tab === '液位' ? '%' : ' 吨')}
+                </b>
+              </div>
+              <Bar
+                percent={
+                  devices
+                    ? (100 * (r.hardware.length - r.offline.length)) / r.hardware.length
+                    : (v * 100) / max
                 }
-              >
-                <div>
-                  <strong>{compact(r.name)}</strong>
-                  <b className={color}>
-                    {devices
-                      ? r.offline.length
-                        ? '离线 ' + r.offline.length + ' 台'
-                        : '全部在线'
-                      : v == null
-                        ? '样本不足'
-                        : amount(v) + (tab === '液位' ? '%' : ' 吨')}
-                  </b>
-                </div>
-                <Bar
-                  percent={
-                    devices
-                      ? (100 * (r.hardware.length - r.offline.length)) / r.hardware.length
-                      : (v * 100) / max
-                  }
-                  color={color}
-                />
-              </button>
-            )
-          })}
-          {!sorted.length && <Empty />}
-        </div>
-      )}
+                color={color}
+              />
+            </button>
+          )
+        })}
+        {!sorted.length && <Empty />}
+      </div>
     </section>
   )
 }

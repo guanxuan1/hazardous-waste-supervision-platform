@@ -57,16 +57,16 @@ export function useScreenOperations(snapshot, current, stopTour, onSaved) {
       const saved = await submit(...args)
       if (generation.current === revision) {
         close()
-        onSaved()
+        onSaved(...args)
       }
       return saved
     },
   })
   const guard = (event) => {
-    if (!view || event.target.closest('.ds-inline')) return
-    const target = event.target.closest('button,a,input,select,.ds-point')
+    if ((!view && !pending) || event.target.closest('.ds-inline')) return
+    const target = event.target.closest('button,a,input,select,.ds-point,[role=button],tr,summary')
     if (!target || target.closest('.ds-zoom,.ds-sync,.ds-full')) return
-    if (!view.editing) {
+    if (!view?.editing && !pending) {
       close()
       return
     }

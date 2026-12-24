@@ -10,6 +10,67 @@ import { amount, compact, total } from './screenData'
 import { WorkPanel } from './LogisticsPanel'
 
 const tons = (v) => (v == null ? '样本不足' : amount(v) + ' 吨')
+const range = (r) => r.rangeT ? amount(r.rangeT.low) + '–' + amount(r.rangeT.high) + ' 吨' : '样本不足'
+const percent = (n) => n == null ? '—' : Number(n.toFixed(1)) + '%'
+const trendDate = (t, warning) => {
+  if (warning && t?.limitPct == null) return '未启用'
+  return (warning ? t?.warningDate : t?.fullDate) || (t?.dailyPct > 0 ? '28 天以外' : '待补数据')
+}
+
+function ForecastBasis({ row, model }) {
+  const { inventory, levelTrend: t } = row
+  if (!inventory || !t) return null
+  return (
+    <>
+      <div className="ds-record">
+        <strong>收运需求与产废核算</strong>
+        <p>七日需求 {tons(row.week)} · 样本支持 {row.support}</p>
+        <p>历史周折算范围 {range(row)}</p>
+        <p>近 28 天库存倒算产废 {inventory.generatedT == null ? '待核对' : tons(inventory.generatedT)}</p>
+        <p>{inventory.days} 天可信台账 · {inventory.reason}</p>
+        <p>未来 7 天产废参考 {inventory.generatedWeekT == null ? '需连续 7 天平衡台账' : tons(inventory.generatedWeekT)}</p>
+        <small>{model} · 签收量仅用于估算收运需求</small>
+      </div>
+      <div className="ds-record">
+        <strong>液位趋势</strong>
+        <p>预计达预警线 {trendDate(t, true)} · 满罐 {trendDate(t, false)}</p>
+        <p>
+          {t.samples.length} 天有效读数
+          {t.currentPct != null && ' · 末次 ' + amount(t.currentPct) + '%'}
+          {t.dailyPct != null && ' · 日增 ' + amount(t.dailyPct) + ' 个百分点'}
+        </p>
+        <p>{t.reason}</p>
+        <small>未把液位或容积换算为吨数</small>
+      </div>
+    </>
+  )
+}
+
+function RollingBacktest({ stats }) {
+  if (!stats) return null
+  return (
+    <details>
+      <summary>四周滚动回测 · 预测覆盖 {percent(stats.coveragePct)}</summary>
+      <p>
+        当前账号可见 {stats.eligible} 个点位周，可预测 {stats.predicted} 个。
+        {stats.noReceipt} 个无签收，{stats.count} 个可核对。
+      </p>
+      {stats.count > 0 && (
+        <p>
+          平均绝对误差 {tons(stats.maeT)} · 平均偏差（预测减签收）{tons(stats.biasT)}
+          · 落入历史范围 {percent(stats.rangeCoveragePct)}
+        </p>
+      )}
+      {stats.weeks.map((w) => (
+        <p key={w.cutoff}>
+          截至 {w.until.slice(5)} · 覆盖 {percent(w.coveragePct)} · {w.count ? '偏差 ' + tons(w.biasT) : '不可核对'}
+        </p>
+      ))}
+      <p>{stats.note}</p>
+    </details>
+  )
+}
+
 function projects(c, r) {
   const versions = c.data.dossiers
     .filter((p) => p.kind === 'project' && p.source === r.id)
@@ -66,7 +127,7 @@ export function useForecastRows(c, zone, filters, enabled) {
   const rows = metric ? visible.filter(metrics[metric]) : visible
   const summary = [
     tons(total(visible, 'qty')),
-    tons(total(visible, 'week')),
+    visible.some((r) => r.week != null) ? tons(total(visible, 'week')) : '样本不足',
     visible.filter(metrics.待补充样本).length + ' 个',
     visible.filter(metrics.已排计划).length + ' 个',
   ]
@@ -146,6 +207,7 @@ export function ForecastFilters({ c, forecastRows, setPoints, weekly: week, open
             )
           })}
         </div>
+        <RollingBacktest stats={test.rolling} />
         <details>
           <summary>上周回测 · 当前账号可见范围</summary>
           <p>
@@ -185,6 +247,14 @@ export function ForecastStrip({ forecastRows, weekly, openSite, view, pickView, 
       '决定',
       '确认节奏',
       '理由',
+      '历史折算范围',
+      '样本支持',
+      '未来七日产废参考（吨）',
+      '库存倒算产废（吨）',
+      '有效台账日',
+      '预计达预警线',
+      '预计满罐',
+      '液位依据',
     ],
     ...rows.map((r) => [
       r.id,
@@ -201,6 +271,14 @@ export function ForecastStrip({ forecastRows, weekly, openSite, view, pickView, 
       r.latest?.decision,
       r.latest?.rhythm,
       r.latest?.note,
+      range(r),
+      r.support,
+      r.inventory?.generatedWeekT,
+      r.inventory?.generatedT,
+      r.inventory?.days,
+      trendDate(r.levelTrend, true),
+      trendDate(r.levelTrend, false),
+      r.levelTrend?.reason,
     ]),
   ]
   const exportRows = () => csv((week ? '收运周计划-' : '收运需求预测-') + period, data)
@@ -212,7 +290,7 @@ export function ForecastStrip({ forecastRows, weekly, openSite, view, pickView, 
           {table ? (week ? '计划卡' : '对比图') : '表格'}
         </button>
         <span>
-          {rows.length} 个点位 · 预测 {tons(total(rows, 'week'))}
+          {rows.length} 个点位 · 预测 {rows.some((r) => r.week != null) ? tons(total(rows, 'week')) : '样本不足'}
         </span>
         <button className="ds-export" onClick={exportRows} disabled={!rows.length}>
           <Icon name="Download" size={14} />
@@ -354,6 +432,7 @@ export function ForecastWork({ c, forecastRows, weekly, siteId, openSite, openBa
             </p>
             {r.latest && <button onClick={() => weekHistory(c, r)}>决定记录 · {r.records.length} 条</button>}
           </div>
+          <ForecastBasis row={r} model={c.forecast.model} />
           {r.pending.map((b) => (
             <button key={b.id} className="ds-row" onClick={() => openBatch(b)}>
               <div>
