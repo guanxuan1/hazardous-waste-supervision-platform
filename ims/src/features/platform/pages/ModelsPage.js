@@ -2,20 +2,7 @@ import { esc } from '../../../components/operations/ui.js'
 import { runtimeModels } from '../runtime-models.js'
 import '../runtime-models.css'
 import { platformTable } from '../platform-table.js'
-import { suggested } from '../../registry/record-fields.js'
-
-const models = {
-  key: 'models',
-  title: '模型',
-  editors: ['运维员'],
-  statuses: ['启用', '停用', '未接入'],
-  fields: [
-    { key: 'name', label: '模型名称' },
-    suggested('type', '类型', ({ models }) => models.map((r) => r.type)),
-    { key: 'version', label: '模型版本' },
-    { key: 'note', label: '用途', type: 'textarea', required: false },
-  ],
-}
+import { models } from '../resources.js'
 
 function versionCard(m) {
   const monitor = m.monitor.length ? m.monitor : ['当前权限内暂无监控样本']
