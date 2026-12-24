@@ -7,7 +7,7 @@
 | GET `/api/v1/health` | 启动检查 | data 包含应用名和本机实例标识 |
 | GET `/api/v1/state` | 读取工作区、刷新 | data 包含 version、today、current、data、forecast。current 为当前账号或 null，内层 data 为按范围过滤的 19 类集合 |
 | GET `/api/v1/models/forecast` | 周预测 | 与同一版本工作区的 forecast 一致，含可见点位、参考样本及回测 |
-| GET `/api/v1/models/dispatch?ids=…` | 批量派车、沙盘 | 候选、排除原因和两种策略的配载结果 |
+| GET `/api/v1/models/dispatch?ids=…` | 智能调度预演 | 版本、候选、排除原因、运力和 A/B/C 三套配载结果 |
 | GET `/api/v1/trace?ref=…` | 反查批次 | 12 个节点、核对结果、工单和可见的决定记录。参见[模型接口](lab-api.md) |
 | POST `/api/v1/action` | 保存、删除、审批或办理环节 | 新的授权范围内工作区快照。失败时原事务回滚 |
 | GET `/api/v1/file/{id}` | 读取凭证 | 成功返回二进制及下载文件名，失败返回 JSON |
@@ -73,12 +73,32 @@
 | action | id 和 fields | 校验与结果 |
 | --- | --- | --- |
 | `setRoute` | 批次编号，`metric` 为 `km` 或 `mins` | 待派车或已派车可操作。写入本批次 `routeMetric` 并记录选择，不推进流程 |
-| `adoptPlan` | 空 id，ids 批次编号数组和 metric | 调度员按批次版本在事务内重算并采纳完整方案，保存计划与派车快照 |
+| `adoptPlan` | 空 id，`ids` 批次编号数组、`metric`、`previewModel`、`note` 和预演时使用的 `plate`、`ordered`、`weights` | 调度员按快照版本在写事务内重算并采纳完整方案，保存计划与派车快照 |
 | `collect` | 批次 id、kind、source、recordId、at 和相应证据 | 追加试剂、监测、计量、定位、账实或确认记录，按来源与源编号去重 |
 | `assignMany` | 空 id，`assignments` 为对象数组，每项有 `id`、`plate`、`driver` 和 `metric` | 仅接收非空、不重复的待派车清单。逐条核对资质、在途冲突、同车策略和累计载重，写入派车事件与日志，整体成功只增加一个版本 |
 | `reassign` | 已派车批次编号，`plate`、`driver` 和 `note` | 原车与新车必须不同。重新校验车辆和驾驶员，记录改派原因与原、新车牌 |
 
 新演示库直接使用粤牌。旧演示库由仓储适配器按预置车辆编号与原车牌双重匹配映射，遇到已有同名粤牌时跳过。业务和读接口使用映射后的车牌，保留原库关联键与既有审计文本。
+
+### 预演、确认与审计
+
+`GET /api/v1/models/dispatch` 只读。访客读取固定样本，登录后仅使用当前会话可见的数据。预演选择变化时须重新请求。确认派车须携带预演版本、当前账号与岗位，服务端重新计算，忽略客户端的可行性、分数、载重和路径。
+
+| 参数 | 查询与确认约定 |
+| --- | --- |
+| `ids` | 1 至 40 个不重复的待派车批次。GET 使用逗号分隔，确认传字符串数组 |
+| `plate` | 可选。空值自动配车，指定车牌后全部选中批次须能同车执行 |
+| `ordered` | 默认 `false`。为 `true` 时每辆车按 `ids` 的相对顺序执行新增任务，同车已有任务在前 |
+| `weights` | 逗号分隔的五个非负整数，合计 100，依次为距离、时间窗口、利用率、成本、路线风险。默认 `25,25,20,15,15` |
+| `metric` | 仅确认时传入，依次为 `km`（A）、`mins`（B）、`balanced`（C） |
+
+查询返回 `version`、`model`、参数回显、`candidates[].plates` 单批候选、`excluded[批次编号][车牌]` 排除依据以及 `vehicles[]` 的车牌、剩余吨数 `remainingT`、业务日已计工时分钟 `driverMinutes` 和是否执行中 `busy`。有单批候选仍可能整组不可行。预约失效保留其他任务的候选。不可见的编号返回 404，非待派车返回 409。
+
+`plans` 固定按 A、B、C 返回。每项含 `feasible`、`limited`、`km`、`mins`（车次分钟之和）、`finish`、`finishAt`（含日期的最晚预计完成时间）、`utilizationPct`、`score`、`scores`（五项得分）、`reasons`、`checks` 和 `groups`。各车次的 `order` 包含同车已有任务，`added` 仅含本次新增任务。预计到达 `eta` 与 `order` 一一对应。地图读取 `nodes` 和 `routeMetric`，底层道路策略维持 `km` 或 `mins`。C 按权重从两套路网搜索到的完整配载中选取综合方案，结果可与 A 或 B 相同。成本和路线风险为模拟指数，不代表报价或实际道路限制。
+
+`checks` 逐项提供 `key`、`label`、`hard`、`status` 和 `detail`。车辆与驾驶员资质、同车累计运力、危废代码、预约窗口和司机工时独立校验。未通过的方案无得分、无可执行车次，确认返回 409 和拦截原因。每批取运至少预留 10 分钟，有足够同类作业样本时按历史中位数向上取整。至处置点行程另计。按预约日模拟 480 分钟司机班次，已签收的同车次只计一次，历史车次无计划时使用预约窗口估算。司机跨车占用、跨日完工均阻止确认。真实工时数据及限行区域待接入，路线限制以软约束提示复核。单批派车、改派、批量指定与已派车路线调整也在服务端检查工时及时间窗口。
+
+新写入的批次 `events` 和对应 `logs` 保留操作账号、岗位、服务器时间 `time`、业务日 `businessDay`、内容、`beforeStatus`、`afterStatus`、`abnormal`（操作时存在未办结关联工单）。旧记录缺失的字段不回填。申报量、交接量、签收量分别保存为 `amount`、`handover`、`received`，按吨校验，计量凭据记录原始数值、单位和来源。
 
 ## 单据与节点
 
@@ -94,3 +114,8 @@
 | batches · book / driverNode | 预约可传 packages 正整数和 volume（m³）。驾驶员反馈 node，已派车可依次接单和到达，在途可离开，异常需 note。改派清除当前反馈节点，保留历史 |
 | batches · handover / receive / correct / link | weightSource 为过磅单或联单，兼容旧请求缺省为未登记。link 可登记 manifestStatus 及 manifestWeight（吨），不发送外部请求 |
 | vehicles · save | volume 为可选正数容积，availableFrom 和 availableTo 为同日 HH:mm 成对时段。已填体积的任务要求车辆登记容积，派车需满足载重、可用时段和已登记累计体积。历史缺值不反推 |
+
+
+### 模型依据与人工调整
+
+`/models/dispatch` 的 candidates[].serviceEstimate 与 groups[].serviceBreakdown 按批返回时长 minutes、同类分组 scene、样本数 samples、来源 source 和依据 basis。方案和车组的 service、drivingMinutes 分别表示现场和行驶分钟。新确认请求传 previewModel，版本变化返回 409。指定车辆、顺序、调整权重以及新入口改选非推荐策略时，服务端要求 note。仅含 ids 和 metric 的历史入口保留兼容。手动派车与改派需说明理由。dispatchDecision.review 保存推荐与实际选择、差异和原因，reviews 保存历史，访客与受限岗位继续脱敏。
