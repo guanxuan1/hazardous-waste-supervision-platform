@@ -1,0 +1,69 @@
+.runtime-models h3 {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-bottom: 12px;
+  color: var(--ink);
+  font-size: 18px;
+}
+.runtime-models h3 small {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: normal;
+}
+.runtime-model-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.runtime-model {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-wrap: anywhere;
+  background: var(--at-panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.runtime-model h4 {
+  font-size: 16px;
+  color: var(--ink);
+  margin: 0;
+}
+.runtime-model code {
+  color: var(--at-accent);
+  font-size: 14px;
+}
+.runtime-model details {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.runtime-model summary {
+  cursor: pointer;
+  color: var(--at-blue);
+}
+.runtime-model dl {
+  margin: 8px 0 0;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.runtime-model dd {
+  margin: 0;
+  color: var(--muted);
+}
+@media (max-width: 1280px) {
+  .runtime-model-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 680px) {
+  .runtime-model-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
