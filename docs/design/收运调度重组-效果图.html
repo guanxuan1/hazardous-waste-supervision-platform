@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>收运调度 · 三屏实机效果</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#06131c;color:#ecf8ff;font:14px/1.6 "Microsoft YaHei",sans-serif}
+header{position:sticky;top:0;display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#0a1e2bfa;border-bottom:1px solid #214c60;padding:12px 3vw}
+b{font-size:17px;margin-right:auto}
+nav{display:flex;flex-wrap:wrap;gap:7px}
+a{color:#96c8de;text-decoration:none}nav a{padding:5px 10px;background:#103041;border-radius:8px;border:1px solid #285163}
+a:hover,a:focus-visible,a[aria-current]{color:#7bfbe4;border-color:#28cfb6}
+main{max-width:2050px;margin:auto;padding:0 3vw 3vw}
+figure{scroll-margin-top:92px;margin:28px 0 48px}
+figcaption{color:#b1cddd;margin:10px 0}
+figcaption b{color:#60e7d3;margin-right:18px}
+img{display:block;width:100%;height:auto;border:1px solid #24475b;border-radius:12px}
+</style>
+<header><b>收运调度 · 东莞演示库实机截图</b><nav aria-label="查看工作区">
+<a href="#overview">01 调度驾驶舱</a><a href="#tasks">02 收运任务中心</a><a href="#plan">03 智能调度中心</a></nav></header>
+<main>
+<figure id="overview"><figcaption><b>01 调度驾驶舱</b>从待办定位批次，从地图下方五个阶段进入对应列表。</figcaption><a href="收运调度重组-驾驶舱.png"><img width="1920" height="1080" src="收运调度重组-驾驶舱.png" alt="调度驾驶舱实机截图，点击查看原尺寸"></a></figure>
+<figure id="tasks"><figcaption><b>02 收运任务中心</b>选择批次后查看当前办理、流转记录和关联信息。</figcaption><a href="收运调度重组-任务中心.png"><img width="1920" height="1080" src="收运调度重组-任务中心.png" alt="收运任务中心实机截图，点击查看原尺寸"></a></figure>
+<figure id="plan"><figcaption><b>03 智能调度中心</b>核对三套方案、推荐依据和硬约束。访客仅可预演。</figcaption><a href="收运调度重组-智能调度.png"><img width="1920" height="1080" src="收运调度重组-智能调度.png" alt="智能调度中心实机截图，点击查看原尺寸"></a></figure>
+</main>
+<script>
+const refresh = () => document.querySelectorAll('nav a').forEach(link => {
+  if (link.hash === (location.hash || '#overview')) link.setAttribute('aria-current','location')
+  else link.removeAttribute('aria-current')
+})
+window.addEventListener('hashchange',refresh)
+refresh()
+</script>
+</html>
