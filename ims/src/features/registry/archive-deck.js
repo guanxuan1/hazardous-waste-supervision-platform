@@ -46,6 +46,7 @@ export function archiveDeck(context, label, glyph, card) {
           ${part.length > 1 ? recordIndex(part, context) : ''}
           <output aria-live="polite"></output>
           <button type="button" aria-label="下一条">${icon('ArrowRight')}</button>
+          <button type="button" class="archive-toggle"></button>
         </div>
       </div>`
     },
@@ -85,6 +86,33 @@ function mount(host) {
   }
   show(0)
   if (count === 1) return
+  const toggle = host.querySelector('.archive-toggle')
+  let paused = matchMedia('(prefers-reduced-motion: reduce)').matches
+  let since
+  function updatePlayback() {
+    toggle.textContent = paused ? '▶' : 'Ⅱ'
+    toggle.title = paused ? '开始自动轮播' : '暂停自动轮播'
+    toggle.setAttribute('aria-label', toggle.title)
+    output.setAttribute('aria-live', paused ? 'polite' : 'off')
+    since = performance.now()
+  }
+  toggle.onclick = () => {
+    paused = !paused
+    updatePlayback()
+  }
+  updatePlayback()
+  const timer = setInterval(() => {
+    if (!host.isConnected) return clearInterval(timer)
+    const now = performance.now()
+    if (paused || document.hidden || !host.getClientRects().length ||
+        document.querySelector('dialog[open]') || pointer !== null ||
+        host.querySelector(':focus-visible:not(.archive-toggle)')) {
+      since = now
+    } else if (now - since >= 3000) {
+      show(1)
+      since = now
+    }
+  }, 250)
   track.tabIndex = 0
   track.setAttribute('aria-label', '使用左右方向键浏览档案')
   bars.forEach((bar, i) => {
@@ -121,8 +149,11 @@ function mount(host) {
     pointer = null
     track.style.removeProperty('--offset')
   }
-  track.onlostpointercapture = event => {
-    if (event.target !== track) return
+  track.onpointerleave = event => {
+    if (event.pointerId === pointer && !track.hasPointerCapture(pointer)) pointer = null
+  }
+  track.onpointercancel = track.onlostpointercapture = event => {
+    if (event.pointerId !== pointer) return
     pointer = null
     track.style.removeProperty('--offset')
   }

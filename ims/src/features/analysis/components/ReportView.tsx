@@ -16,13 +16,15 @@ export function ReportView({ context, metric }: View & { metric: ReportMetric })
 export function ReportContent({
   result,
   onMeasure,
+  initialDaily,
 }: {
   result: ReportResult
   onMeasure?: (index: number) => void
+  initialDaily?: boolean
 }) {
   return (
     <>
-      <ReportCharts result={result} overview={!!onMeasure} />
+      <ReportCharts result={result} overview={!!onMeasure} initialDaily={initialDaily} />
       <CompanyTable
         title={result.title}
         rows={result.ranking}

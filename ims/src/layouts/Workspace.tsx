@@ -1,4 +1,4 @@
-import { memo, useLayoutEffect, useMemo, useReducer, useState } from 'react'
+import { Activity, memo, useLayoutEffect, useMemo, useReducer, useState } from 'react'
 import { landings, pageOrder, type RouteInfo } from '../router/navigation'
 import { FeaturePage, PageBoundary } from '../router/FeaturePage'
 import { useWorkspace } from '../features/supervision/stores/workspace'
@@ -13,7 +13,12 @@ import { useGlass } from './hooks/useGlass'
 import { usePageFlow } from './hooks/usePageFlow'
 import DispatchPage from '../features/logistics/pages/DispatchPage'
 import { WorkspaceHeader } from './components/WorkspaceHeader'
-import { Refresh, ScopeControls } from './components/ScopeControls'
+import { Refresh } from './components/ScopeControls'
+import { AnalysisHeader } from '../features/analysis/components/AnalysisHeader'
+
+function standalonePage(route: RouteInfo) {
+  return route.feature === 'registry' || route.feature === 'analysis' || route.page === 'traceability'
+}
 
 interface Props {
   route: RouteInfo
@@ -35,13 +40,15 @@ const BusinessSection = memo(function BusinessSection({
   const archive = gallery ? undefined : archiveIndex.get(page)
   const content = (
     <section className="fleet-desk" tabIndex={-1} aria-label={context.titles[page]}>
-      {gallery || page === 'traceability' ? (
+      {feature === 'analysis' ? (
+        <AnalysisHeader context={context} />
+      ) : gallery || page === 'traceability' ? (
         <h1 className="archive-sr">{context.titles[page]}</h1>
       ) : (
         <div className="fleet-desk-heading">
           {archive ? <ArchiveHeading page={page} /> : <h1>{context.titles[page]}</h1>}
           <div className="fleet-actions">
-            {feature === 'analysis' && page !== 'balance' ? <ScopeControls context={context} /> : <Refresh />}
+            <Refresh />
           </div>
         </div>
       )}
@@ -58,7 +65,11 @@ const BusinessSection = memo(function BusinessSection({
       data-page={page}
       style={archive?.style}
     >
-      <PageBoundary key={current.account + ':' + current.role}>{content}</PageBoundary>
+      <PageBoundary key={current.account + ':' + current.role}>
+        {feature === 'analysis' ? (
+          <Activity mode={hidden ? 'hidden' : 'visible'}>{content}</Activity>
+        ) : content}
+      </PageBoundary>
     </div>
   )
 })
@@ -85,10 +96,10 @@ function WorkspaceLayout({ route, state, current, active, entry, flow }: LayoutP
   useLayoutEffect(() => setCollapsed(false), [active.section])
   const section = drawer ?? active.section
   const dispatchMenu = landings[section] === 'dispatch'
-  const standalone = route.feature === 'registry' || route.page === 'traceability'
+  const standalone = standalonePage(route)
   const showRail =
     section >= 0 &&
-    landings[section] !== 'registry' &&
+    !['registry', 'analysis'].includes(landings[section]) &&
     (drawer !== null || (!collapsed && active.page !== 'traceability' && !dispatchMenu))
   const [revision, refresh] = useReducer((x: number) => x + 1, 0)
   const context = useMemo(
@@ -137,7 +148,7 @@ function WorkspaceLayout({ route, state, current, active, entry, flow }: LayoutP
               key={page}
               route={flow.pages[page]}
               hidden={
-                standalone ? page !== route.page : flow.pages[page].feature === 'registry' || page === 'traceability'
+                standalone ? page !== route.page : standalonePage(flow.pages[page])
               }
               state={state}
               current={current}

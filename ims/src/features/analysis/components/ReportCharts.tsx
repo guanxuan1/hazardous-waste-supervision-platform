@@ -43,10 +43,18 @@ function range(days: ReportItem[]) {
   return days.length === 1 ? first : first + ' 至 ' + days[days.length - 1].name.slice(5)
 }
 
-function Trend({ history, previous, metric, show, start, date }: ReportResult) {
+function Trend({
+  history,
+  previous,
+  metric,
+  show,
+  start,
+  date,
+  initialDaily = false,
+}: ReportResult & { initialDaily?: boolean }) {
   const { field, label, unit } = metric
   const [compare, setCompare] = useState(true)
-  const [daily, setDaily] = useState(false)
+  const [daily, setDaily] = useState(initialDaily)
   const gradient = useId()
   const format = (v: number | null) => fmt(v, unit === '条' ? 0 : 2)
   const hasData = (day: ReportItem) =>
@@ -290,10 +298,18 @@ function Ranking({ ranking, metric, show }: ReportResult) {
   )
 }
 
-export function ReportCharts({ result, overview }: { result: ReportResult; overview: boolean }) {
+export function ReportCharts({
+  result,
+  overview,
+  initialDaily,
+}: {
+  result: ReportResult
+  overview: boolean
+  initialDaily?: boolean
+}) {
   return (
     <div className="reportCharts" data-measure={result.metric.field} data-days={result.history.length}>
-      <Trend {...result} />
+      <Trend {...result} initialDaily={initialDaily} />
       {overview ? <Composition {...result} /> : <Ranking {...result} />}
     </div>
   )

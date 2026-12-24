@@ -55,7 +55,9 @@ flowchart TD
 
 智能校验与监管的 `risk-overview.js` 基于当前角色可见快照统计办理状态及辖区风险。操作表格 `table.js` 的可选 `bindFilters` 将图表的选择写入同一张表的筛选状态，表格重绘时同步选中项。`measurement-table.js` 计算各校验结果占比时，使用 `filtered('flag')` 保留指标、辖区和搜索条件。点击结果后，卡片、表格和 CSV 按完整条件读取数据。详见[智能校验与监管设计参考](frontend/智能校验与监管设计参考.md)。
 
-顶部的收运调度直达 `#cockpit/screen`，其余五个可见模块直接展示各自总览。处置监管在顶栏隐藏，处置总览仍使用 `#disposalOverview`，处置记录使用 `#disposal`。运营总览和报表共用 `useReport`、`ScopeControls` 和企业明细组件。`metrics.ts` 在当前用户可见的快照内分别计算本期与前一等长周期，`ReportCharts` 按日对齐趋势和可导出的明细。`#analysis` 的 `Composition` 按当前环节已登记重量的批次分组，`CompanyTable` 在总览中同时承担排行和企业明细，筛选仅影响企业列表和对应导出。
+顶部的收运调度直达 `#cockpit/screen`，其余五个可见模块直接展示各自总览。处置监管在顶栏隐藏，处置总览仍使用 `#disposalOverview`，处置记录使用 `#disposal`。
+
+运营分析各页面独立展示，`AnalysisHeader` 从模块菜单生成专题入口。运营总览和报表共用 `useReport`、`ScopeControls` 和企业明细组件。`metrics.ts` 在当前用户可见的快照内分别计算本期与前一等长周期。`#analysis` 的 `Panorama` 使用当前环节已登记重量的批次绘制放射图、构成和流向，`panorama.ts` 统一分组及流带宽度计算。数据明细复用 `ReportCharts` 的逐日对比、构成和导出，`CompanyTable` 的搜索仅影响企业列表和对应导出。
 
 ## 设计边界
 
