@@ -50,8 +50,12 @@ public class RegistryController {
     @GetMapping("/models/dispatch")
     public Result<Map<String,Object>> dispatch(
             @CookieValue(value=AccountController.COOKIE, required=false) String token,
-            @RequestParam(required=false) List<String> ids) {
-        return Result.success(query.optimize(sessions.find(token), ids == null ? List.of() : ids));
+            @RequestParam(required=false) List<String> ids,
+            @RequestParam(defaultValue="") String plate,
+            @RequestParam(defaultValue="false") String ordered,
+            @RequestParam(defaultValue="") String weights) {
+        return Result.success(query.optimize(sessions.find(token), ids == null ? List.of() : ids,
+                Map.of("plate", plate, "ordered", ordered, "weights", weights)));
     }
 
     @GetMapping("/trace")

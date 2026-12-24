@@ -18,6 +18,7 @@ public final class Change {
     private final AccessPolicy access;
     private final Map<String,Integer> counters;
     private final Map<String,Mutation> changes = new LinkedHashMap<>();
+    private final Map<String,String> batchStates = new HashMap<>();
     private Evidence evidence;
 
     public Change(Registry registry, Map<String,Integer> counters, Operation request, Actor actor) {
@@ -33,6 +34,9 @@ public final class Change {
         account = actor.account();
         fields = request.fields() == null ? Map.of() : request.fields();
         require(PREFIX.containsKey(key) && !key.equals("logs"), "不支持修改此类记录");
+        if (key.equals("batches")) {
+            for (var batch : rows(key)) batchStates.put(text(batch.get("id")), text(batch.get("status")));
+        }
         note = text(fields.get("note"));
         now = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
     }
@@ -104,6 +108,14 @@ public final class Change {
     void event(Map<String,Object> row, String action, String note, String actor) {
         var item = map("action", action, "time", now, "note", note, "role", actor,
                 "account", actor.equals("系统") ? "system" : account);
+        if ("batches".equals(key) && row.get("id") instanceof String batchId && batchId.startsWith("PC-")) {
+            String after = text(row.get("status"));
+            boolean abnormal = rows("alerts").stream().anyMatch(a ->
+                    batchId.equals(a.get("batch")) && !"已办结".equals(a.get("status")));
+            item.putAll(map("beforeStatus", batchStates.getOrDefault(batchId, ""), "afterStatus", after,
+                    "abnormal", abnormal, "businessDay", TODAY));
+            batchStates.put(batchId, after);
+        }
         if (row.containsKey("events")) history(row, "events").add(item);
         var log = map("name", action, "zone", row.get("zone"), "target", row.get("id"), "status", "成功");
         log.putAll(item);

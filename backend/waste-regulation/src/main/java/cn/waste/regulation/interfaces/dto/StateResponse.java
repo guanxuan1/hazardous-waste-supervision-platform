@@ -1,18 +1,30 @@
 package cn.waste.regulation.interfaces.dto;
 
 import cn.waste.regulation.domain.Values;
+import cn.waste.regulation.domain.BatchTrace;
+import cn.waste.regulation.domain.WaterOutlook;
 import cn.waste.regulation.domain.LabForecast;
+import cn.waste.regulation.domain.LoadOptimizer;
 import cn.waste.regulation.domain.model.Registry;
 import cn.waste.regulation.domain.model.Actor;
 import cn.waste.regulation.domain.AccessPolicy;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 public record StateResponse(long version, String today, Map<String,List<Map<String,Object>>> data, AccountView current,
-                            Map<String,Object> forecast) {
+                            Map<String,Object> forecast, Map<String,Object> waterOutlook, String dispatchModel) {
     public static StateResponse from(Registry registry, Actor actor) {
         var visible = AccessPolicy.view(registry, actor);
-        return new StateResponse(visible.version(), Values.TODAY, visible.data(), AccountView.from(actor),
-                LabForecast.run(visible));
+        // Derive from the same authorised view as /trace. No derived fields enter the write model.
+        var data = new LinkedHashMap<>(visible.data());
+        var alerts = data.get("alerts");
+        data.put("batches", data.get("batches").stream().map(b -> {
+            Map<String,Object> row = new LinkedHashMap<>(b);
+            row.put("evidence", BatchTrace.summary(b, alerts));
+            return row;
+        }).toList());
+        return new StateResponse(visible.version(), Values.TODAY, data, AccountView.from(actor),
+                LabForecast.run(visible), WaterOutlook.run(visible), LoadOptimizer.MODEL);
     }
 }

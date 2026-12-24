@@ -33,8 +33,8 @@ public record ReadRegistry(RegistryRepository repository) {
         return LabForecast.run(visible(actor));
     }
 
-    public Map<String,Object> optimize(Actor actor, List<String> ids) {
-        return LoadOptimizer.run(visible(actor), ids);
+    public Map<String,Object> optimize(Actor actor, List<String> ids, Map<String,Object> options) {
+        return LoadOptimizer.run(visible(actor), ids, options);
     }
 
     public Evidence download(String id) {

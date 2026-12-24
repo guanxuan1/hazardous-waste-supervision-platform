@@ -79,7 +79,11 @@ public final class BatchWorkflow {
             case "assign" -> assign(c, row, c.fields);
             case "setRoute" -> {
                 row.remove("plannedRoute");
-                yield DispatchPlan.select(row, c.fields.get("metric"));
+                String label = DispatchPlan.select(row, c.fields.get("metric"));
+                if ("已派车".equals(row.get("status"))) {
+                    DispatchPlan.route(c, LoadOptimizer.manual(c.snapshot(), row, text(row.get("plate"))));
+                }
+                yield label;
             }
             case "reassign" -> {
                 String previous = text(row.get("plate"));
@@ -194,12 +198,16 @@ public final class BatchWorkflow {
         String plate = mandatory(fields.get("plate"), "车牌号");
         String driver = mandatory(fields.get("driver"), "驾驶员");
         vehicle(c, batch, plate, decimal(batch.get("amount")), driver);
+        String audit = "";
+        if (!"adoptPlan".equals(c.action)) {
+            audit = DispatchPlan.manual(c, batch, plate, fields.containsKey("note") ? text(fields.get("note")) : c.note);
+        }
         linkPlan(c, batch);
         batch.put("plate", plate);
         batch.put("driver", driver);
         batch.remove("driverNode");
         batch.put("task", "YS-" + batch.get("id") + "-" + (history(batch, "events").size() + 1));
-        return plate + " · " + driver;
+        return plate + " · " + driver + audit;
     }
 
     private static String handover(Change c, Map<String, Object> batch) {
