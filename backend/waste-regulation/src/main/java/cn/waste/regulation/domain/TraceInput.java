@@ -36,7 +36,7 @@ final class TraceInput {
                 if (f.get("levelPct") != null) o.put("levelPct", quantity(f.get("levelPct"), "液位", 0, 100));
                 if (f.get("waterM3") != null) o.put("waterM3", quantity(f.get("waterM3"), "用水量", 0, 100000000));
             }
-            case "scale", "flow", "level", "gps" -> transport(c, b, o, at, kind);
+            case "scale", "flow", "level", "gps", "duration" -> transport(c, b, o, at, kind);
             case "confirm" -> {
                 c.allow("企业经办人", "驾驶员", "处置员");
                 require("已处置".equals(b.get("status")), "请先完成处置", 409);
@@ -62,11 +62,13 @@ final class TraceInput {
             }
             default -> throw new RuleViolation(400, "不支持的证据类型");
         }
+        if (FiveSources.KINDS.contains(kind)) o.put("quality", FiveSources.quality(o));
         history(b, "observations").add(o);
-        c.event(b, "登记链路证据", kind + " · " + source + " / " + record);
         if (METERS.contains(kind) || "ledger".equals(kind)) {
             TraceChecks.evaluate(c, b, kind, o);
         }
+        String measured = METERS.contains(kind) ? " · " + measure(o.get("tonnes")) + " 吨" : "";
+        c.event(b, "登记链路证据", kind + " · " + source + " / " + record + measured);
     }
 
     private static void reagent(Change c, Map<String,Object> b, Map<String,Object> o) {
@@ -105,18 +107,39 @@ final class TraceInput {
         require(!task.isBlank() && task.equals(mandatory(c.fields.get("task"), "任务号")), "任务与批次不匹配", 409);
         o.putAll(map("task", task, "plate", b.get("plate")));
         LocalDateTime start = time(eventTime(b, "handoverAt", "现场交接"));
+        var f = c.fields;
+        // Retain older GPS payloads without assuming the missing status was good.
+        if ("gps".equals(kind) && !f.containsKey("online") && !f.containsKey("calibratedUntil")) {
+            o.put("quality", "设备状态待补");
+        } else {
+            quality(c, o, at);
+        }
         if ("gps".equals(kind)) {
             require(!at.isBefore(start) && (b.get("received") == null ||
                     !at.isAfter(time(eventTime(b, "receivedAt", "末端签收")))), "定位不在本次运输时段");
             o.put("lat", quantity(c.fields.get("lat"), "纬度", -90, 90));
             o.put("lon", quantity(c.fields.get("lon"), "经度", -180, 180));
+            checkFlag(o, f, "drift", false, "定位漂移");
             return;
         }
-        quality(c, o, at);
         if (at.isBefore(start.minusMinutes(30)) || at.isAfter(start.plusMinutes(30))) {
             o.put("quality", "交接窗口外");
         }
-        var f = c.fields;
+        if (!"scale".equals(kind)) checkFlag(o, f, "pumpInterrupted", false, "泵送中断");
+        if ("duration".equals(kind)) {
+            var duration = quantity(f.get("minutes"), "现场作业时长（分钟）", 0, 1440);
+            require(duration.signum() > 0, "作业时长必须大于零");
+            o.put("minutes", duration);
+            return;
+        }
+        checkFlag(o, f, "stable", true, "读数窗口不稳定");
+        if ("level".equals(kind)) checkFlag(o, f, "postureOk", true, "车辆姿态异常");
+        if (f.get("uncertaintyT") != null || !text(f.get("uncertaintyBasis")).isEmpty()) {
+            var uncertainty = quantity(f.get("uncertaintyT"), "标准不确定度（吨）", 0, 100000000);
+            require(uncertainty.signum() > 0, "标准不确定度必须大于零");
+            o.put("uncertaintyT", uncertainty);
+            o.put("uncertaintyBasis", mandatory(f.get("uncertaintyBasis"), "标准不确定度标定依据"));
+        }
         String unit = mandatory(f.get("unit"), "计量单位");
         require("scale".equals(kind) ? Set.of("kg", "t").contains(unit) : "m3".equals(unit),
                 "称重只收 kg 或 t，流量与已标定液位差只收 m3");
@@ -131,6 +154,16 @@ final class TraceInput {
             tonnes = raw.multiply(density).movePointLeft(3);
         }
         o.put("tonnes", tonnes);
+    }
+
+    private static void checkFlag(Map<String,Object> o, Map<String,Object> fields,
+                                  String key, boolean expected, String message) {
+        if (!fields.containsKey(key)) return;
+        require(fields.get(key) instanceof Boolean, "请核对设备状态标识 " + key);
+        o.put(key, fields.get(key));
+        if ("有效".equals(o.get("quality")) && !Boolean.valueOf(expected).equals(fields.get(key))) {
+            o.put("quality", message);
+        }
     }
 
     static String task(Map<String,Object> b) {
