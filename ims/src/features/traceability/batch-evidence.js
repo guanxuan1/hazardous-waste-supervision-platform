@@ -1,10 +1,13 @@
 import { csv, delta, esc, fmt, icon, pct } from '../../components/operations/ui.js'
 import { field, note } from '../shared/record-controls.js'
 
-export function addEvidence(b, c, collection = 'batches') {
+export function addEvidence(b, c, collection = 'batches', fixed = '') {
   const f = c.form(
     '添加原始凭证',
     [
+      field('purpose','附件用途','select',fixed||'其他佐证',{options:fixed?[fixed]:['其他佐证',
+        ...(c.can('企业经办人','驾驶员','处置员')&& (b.kind==='pickup'||b.plate)?['现场影像']:[]),
+        ...(b.receipt&&c.can('处置员')?['处置凭证']:[])]}),
       field('attachment', '选择文件', 'file', '', {
         full: true,
         accept: '.pdf,.jpg,.jpeg,.png',
@@ -21,7 +24,7 @@ export function addEvidence(b, c, collection = 'batches') {
         reader.onerror = () => reject(Error('读取失败'))
         reader.readAsDataURL(file)
       })
-      await c.act('upload', collection, b.id, { name: file.name, note: v.note, dataURL })
+      await c.act('upload', collection, b.id, { name: file.name, purpose:v.purpose, note: v.note, dataURL })
     },
     '上传凭证',
   )
@@ -48,7 +51,7 @@ export function attachments(b) {
   return (b.files || [])
     .map(
       (f) =>
-        `<a class="file" download href="/api/v1/file/${encodeURIComponent(f.id)}">${icon('FileDown')}<span>${esc(f.name)}　${esc(f.note)}<small>${esc(f.time)}　SHA-256　${esc(f.sha256)}</small></span></a>`,
+        `<a class="file" download href="/api/v1/file/${encodeURIComponent(f.id)}">${icon('FileDown')}<span>${esc(f.purpose||'历史附件')} · ${esc(f.name)}　${esc(f.note)}<small>${esc(f.time)}　SHA-256　${esc(f.sha256)}</small></span></a>`,
     )
     .join('')
 }
