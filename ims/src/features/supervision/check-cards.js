@@ -1,4 +1,4 @@
-import { anomalyThreshold } from './measurement-checks.js'
+import { anomalyThreshold, lastInventory } from './measurement-checks.js'
 import { esc, delta, fmt, pct } from '../../components/operations/ui.js'
 import { card, deck, facts, feature } from '../shared/record-cards.js'
 import { weights } from '../shared/weights.js'
@@ -65,6 +65,9 @@ export function measurementCards(c, actions) {
   const anomalies = c.page === 'anomalies'
   return deck(c, anomalies ? '样本卡' : '计量卡', 'Scale', (r, all) => {
     const gap = delta(r)
+    const ledger = lastInventory(r)
+    const cross = c.page === 'cross'
+    const conflict = cross ? r.evidence?.conflict : !anomalies && ledger?.conflict
     const body = anomalies
       ? sampleEvidence(r)
       : weights(
@@ -79,13 +82,18 @@ export function measurementCards(c, actions) {
         ) +
         facts([
           ['交接减签收', gap == null ? '—' : fmt(gap) + ' 吨'],
-          ['偏差率', pct(r)],
+          ['交签偏差率', pct(r)],
+          ...(cross
+            ? [['五源有效', (r.evidence?.validSources ?? 0) + ' / 5'],
+              ['三源比对', conflict ? '冲突待复核' : r.evidence?.calibrated ? '未超限' : '待补证']]
+            : [['库存偏离率', ledger?.ratePct == null ? '—' : ledger.ratePct + '%'],
+              ['库存分级', r.ledgerGrade]]),
         ])
     return card(c, r, {
       title: r.company,
       sub: r.code + ' · ' + r.waste,
-      status: r.flag,
-      tone: measurementTone(r.flag),
+      status: conflict ? (cross ? '计量冲突' : ledger.grade) : r.flag,
+      tone: conflict ? 'amber' : measurementTone(r.flag),
       body,
       foot: esc(r.date),
       actions: actions(r),

@@ -1,11 +1,10 @@
 import { delta } from '../../components/operations/ui.js'
+import { anomalyThreshold, nearestSamples } from './nearest-samples.js'
 
-// 近邻样本始终取同代码、较早日期、已签收的批次。各校验表沿用相同的距离排序。
-function nearestSamples(batch, batches) {
-  const peers = batches.filter((x) => x.date < batch.date && x.code === batch.code && x.received != null)
-  const sorted = peers.map((x) => Math.abs(+x.amount - batch.amount)).sort((a, b) => a - b)
-  const score = sorted.length >= 3 && +batch.amount > 0 ? sorted[2] / batch.amount : null
-  return { peers: peers.length, score }
+export { anomalyThreshold }
+
+export function lastInventory(batch) {
+  return batch.observations?.findLast(o => o.kind === 'ledger')?.check
 }
 
 function measurementResult(batch) {
@@ -27,8 +26,6 @@ export function measurementRows(batches, { include = () => true, classify = meas
 export function handoverRows(batches) {
   return measurementRows(batches, { include: (batch) => batch.handover != null })
 }
-
-export const anomalyThreshold = 0.35
 
 export function anomalyRows(batches) {
   return measurementRows(batches, {

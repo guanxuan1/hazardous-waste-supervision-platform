@@ -2,6 +2,7 @@ import { measurementCards, measurementTone } from './check-cards.js'
 import { delta, esc, fmt, kpis, table } from '../../components/operations/ui.js'
 import { ghost } from '../shared/record-controls.js'
 import { raise } from './alert-actions.js'
+import { traceModel } from '../traceability/trace-model.js'
 import './measurement.css'
 
 export const weightColumns = [
@@ -10,8 +11,11 @@ export const weightColumns = [
 ]
 
 function checkActions(r, c) {
-  const issue = c.data.alerts.find((a) => a.batch === r.id)
-  const evidence = ghost('证据', () => c.detail(r.id))
+  const matches = c.data.alerts.filter(a => a.batch === r.id)
+  const preferred = c.page === 'variance' ? '账实偏差' : '多源计量偏差'
+  const issue = matches.find(a => a.type === preferred && a.status !== '已办结') || matches[0]
+  const evidence = ghost('证据', () => c.detail(r.id)) +
+    (c.page === 'anomalies' ? '' : ghost('全过程校验', () => traceModel(c, r.id)))
   if (issue) return evidence + ghost('工单', () => c.alert(issue))
   return evidence + (c.can('核查员') ? ghost('转核查', () => raise(c, r)) : '')
 }
@@ -81,6 +85,7 @@ export function measurementTable(c, { title, rows, intro, columns }) {
     visual: measurementCards(c, (r) => checkActions(r, c)),
     filters: [
       ['flag', '全部结果', { values: flags, initial: c.pageId === 'gap' ? '交接签收偏差' : '' }],
+      ...(c.page === 'variance' ? [['ledgerGrade', '全部库存分级']] : []),
       ['zone', '全部辖区'],
     ],
     columns: [
