@@ -126,7 +126,10 @@ export default function BalancePage(c) {
         r.trips
           .map(
             (t) =>
-              `<div class="bar">${link(esc(t.id), 'water/' + t.id)}${esc(t.status)}<b>${fmt(r.center ? t.received : t.collected)} 吨</b></div>`,
+              `<div class="bar">${link(esc(t.id), 'water/' + t.id)}${esc(t.status)}
+              <span>${r.center?'接收':'收运'} · ${esc(r.center?t.receiveDay:t.collectDay)}</span>
+              <b>${(r.center ? t.received : t.collected).toFixed(3)} 吨</b>
+              ${link('凭证与回执','governance/'+t.id)}</div>`,
           )
           .join('') || info('本期没有对应的实际收运或接收记录。'),
       )

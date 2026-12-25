@@ -85,6 +85,7 @@ export function disposalCards(c, actions) {
     destinations: '去向卡',
   }
   return {
+    presentation: 'record',
     label: names[c.page],
     icon: c.page === 'receipts' ? 'FileCheck2' : 'PackageCheck',
     size: 9,
