@@ -176,6 +176,7 @@ try {
   console.log('核查定性、资质核验、正式申请、回复排期、派车与司机收单通过', task.manifestNo)
 
   assert.equal(task.pickupStage, '待接单')
+  assert.equal(task.pickupFlowVersion, 2)
   await act(truck, 'arrivePickup', pickup, {}, 409)
   const accepted = await act(truck, 'acceptPickup', pickup)
   assert.ok(accepted.acceptedAt)
@@ -185,11 +186,21 @@ try {
   assert.ok(arrived.arrivedAt)
   assert.equal(arrived.pickupStage, '已到达')
   const measurement = {actualDay:day, actual:4.8, actualType:waterType, sourceLabel:'演示磅单'}
+  await pending(truck, pickup, '核验类别与水量')
+  await act(receiver, 'verifyPickup', pickup, measurement, 403)
+  await act(truck, 'verifyPickup', pickup, {...measurement, actualType:'漂洗废水'}, 409)
+  const verified = await act(truck, 'verifyPickup', pickup, measurement)
+  assert.equal(verified.pickupStage, '已核验')
+  assert.equal(verified.verifiedType, waterType)
+  assert.equal(verified.verifiedAmount, 4.8)
+  assert.equal(verified.collected, undefined)
+  assert.equal(verified.taskLabel, '上传现场影像')
   await act(truck, 'collect', pickup, measurement, 409)
   await act(truck, 'upload', pickup, {purpose:'现场影像', name:'site.png',
     dataURL:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='})
   await act(truck, 'collect', pickup, {...measurement, actualType:'漂洗废水'}, 409)
-  await act(truck, 'collect', pickup, measurement)
+  await act(truck, 'collect', pickup, {...measurement, actual:4.7}, 409)
+  await act(truck, 'collect', pickup)
   const transfer = await pending(receiver, pickup, '确认接收')
   assert.equal(transfer.status, '转移中')
   assert.equal(transfer.collectType, waterType)
@@ -201,7 +212,7 @@ try {
   assert.equal(received.status, '已接收')
   assert.equal(received.receiveType, waterType)
   assert.equal(received.received, 4.8)
-  console.log('司机接单到场、现场影像、收运与接收核量核类通过', pickup, waterType, '4.8 吨')
+  console.log('司机接单到场、核验类别与水量、上传影像、收运和接收实测通过', pickup, waterType, '4.8 吨')
 
   const receipt = 'TEST-HZ-01'
   await act(receiver, 'linkRecords', pickup, {receipt, note:'尝试跳过处置流程'}, 409)

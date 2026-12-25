@@ -36,7 +36,7 @@ public class RegistryController {
 
     @GetMapping("/state")
     public Result<StateResponse> state(@RequestAttribute(AccountController.ACTOR) Actor actor) {
-        return Result.success(StateResponse.from(query.state(), actor));
+        return Result.success(StateResponse.from(query.state(actor), actor));
     }
 
     @GetMapping("/models/forecast")

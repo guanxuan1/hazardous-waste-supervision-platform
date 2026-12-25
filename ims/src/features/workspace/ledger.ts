@@ -59,6 +59,9 @@ export interface Entry extends Row {
   collected?:number
   driverNode?:string
   pickupStage?:string
+  pickupFlowVersion?:number
+  verifiedType?:string
+  verifiedAmount?:number
   taskRole?:string
   taskLabel?:string
   mine?:boolean
@@ -83,6 +86,7 @@ export function pickupAction(r:Entry) {
   if(r.status!=='待转移' || r.taskRole!=='驾驶员') return
   if(r.pickupStage==='待接单') return 'acceptPickup'
   if(r.pickupStage==='已接单') return 'arrivePickup'
+  if(r.pickupFlowVersion===2 && r.pickupStage==='已到达') return 'verifyPickup'
   return r.evidence.photo?'collect':'upload'
 }
 export const billable=(r:Entry)=>r.evidence.closed===true && r.disposed!=null

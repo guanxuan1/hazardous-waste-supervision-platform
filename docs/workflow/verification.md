@@ -1,5 +1,20 @@
 # 工程整理验收记录
 
+## 环境分局废水监管及四端交接 · 2026-12-25
+
+以 `11a8a54` 为基础，在 Windows、Java 21、Node.js 24 和 Edge 上使用独立 SQLite 临时库。界面与其他岗位的衔接见[环境分局端操作指南](../环境分局端操作指南.md)。
+
+| 检查 | 本轮结果 |
+| --- | --- |
+| `node scripts/check-pages.mjs --write`、`node scripts/workspace.mjs check` | 8 组菜单、58 个页面、10 个门户目标。门户、工作台、服务端构建成功。工作台 13 个文件 79 项测试通过。当前检出缺少门户及 Java 单测源码 |
+| `node scripts/verify-branch-desk.mjs` | 四端演示登录。新企业提交申请，分局在浏览器中完成入驻、报备、年度、定性和资质核验。其他岗位使用独立会话办理，直至企业确认。申请 5 吨，现场核验、收运、中心复核、处置各 4.8 吨，两份计量依据独立。分局显示 16/16 完成。另验西部越权、越岗接收及结算、手机和键盘 |
+| `node scripts/verify-water-chain.mjs --browser`、`node scripts/verify-water.mjs` | 真实会话验证分岗派车、司机接单到达、先核验后影像、计量锁定、缺证阻止对账、凭证和企业确认。六窗口同步、独立退出通过 |
+| `node scripts/verify-account-menus.mjs` 及 `--demo-logins`、`node scripts/verify-registration.mjs` | 同端菜单、固定账号登录、改密后禁用自动填写、申请补正、账号找回与跨区隔离通过 |
+| `node scripts/verify-lab.mjs --ports` 及追加 `--dongguan` | 两套样例的权限与危废 15 节点闭环通过 |
+| 本机启动和 `node scripts/smoke.mjs` | 用启动脚本的 `-NoBrowser` 选项启动，18850 端口仅本机监听。重复启动复用当前实例。Edge 手工输入分局演示账号密码登录、筛选、空态恢复和进入待办原单通过 |
+
+核验和凭证使用模拟数据。未接入外部许可系统、真实短信、车载设备、电子签章或支付通道。
+
 ## 四端固定演示账号与协作窗口 · 2026-12-25
 
 按[四端登录要求](../../prd/门户与工作台.md#本机东莞演示登录)在 Windows、JDK 21、Node.js 22 和 Chrome 中复验。以下使用虚构样本和临时数据库。司机小程序待接入。

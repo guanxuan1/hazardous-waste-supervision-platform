@@ -77,7 +77,8 @@ public final class WaterInbox {
                     task=switch(text(r.get("pickupStage"))) {
                         case "待接单" -> "确认接单";
                         case "已接单" -> "确认到达";
-                        default -> Clearance.photo(r)?"确认收水":"上传现场影像";
+                        default -> WaterRecords.verifyBeforePhoto(r) && "已到达".equals(r.get("pickupStage"))
+                                ? "核验类别与水量" : Clearance.photo(r)?"确认收水":"上传现场影像";
                     };
                 }
             }

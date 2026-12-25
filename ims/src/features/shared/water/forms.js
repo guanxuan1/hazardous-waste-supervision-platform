@@ -265,8 +265,16 @@ export function processSheet(c, r, action, title) {
     text('workDay', '作业时间', (r.workDay || r.day) + ' · ' + (r.workSlot || r.slot), { displayOnly: true }),
     text('waterType', '预约废水及水量', r.waterType + ' · ' + r.amount + ' 吨', { displayOnly: true }),
   )
-  if (['collect', 'receive'].includes(action)) {
-    const collect = action === 'collect'
+  const confirmed = action === 'collect' && r.pickupFlowVersion === 2
+  if (confirmed) {
+    fields.push(
+      text('verifiedType', '现场核验废水类别', r.verifiedType, { displayOnly: true }),
+      text('verifiedAmount', '现场核验水量（吨）', r.verifiedAmount, { displayOnly: true }),
+      text('verifiedDay', '现场计量日期', r.verifiedDay, { displayOnly: true }),
+      text('verifiedSource', '计量依据及凭证号', r.verifiedSource, { displayOnly: true }),
+    )
+  } else if (['verifyPickup', 'collect', 'receive'].includes(action)) {
+    const collect = action !== 'receive'
     const expected = collect ? r.amount : r.collected
     const types = [...new Set([r.waterType, ...(r.items || []).map(item => item.waterType)].filter(Boolean))]
     fields.push(
@@ -286,8 +294,10 @@ export function processSheet(c, r, action, title) {
   }))
   const tips = {
     acceptPickup: '请核对派车信息和注意事项。' + (r.precautions || ''),
-    arrivePickup: '到达上门企业后确认，随后上传现场影像。',
-    collect: '核实废水类别并按现场计量填写。类别不符时请暂停收水，联系处理中心核查。',
+    arrivePickup: r.pickupFlowVersion === 2 ? '到达企业后确认，随后核验类别与水量。' : '到达上门企业后确认，随后上传现场影像。',
+    verifyPickup: '按现场实测填写，核验后水量锁定。类别不符时请暂停收水，联系处理中心核查。',
+    collect: confirmed ? '核对现场记录与影像。确认后按以上实测值进入转移中。'
+      : '核实废水类别并按现场计量填写。类别不符时请暂停收水，联系处理中心核查。',
     receive: '核对废水类别，按实际接收量登记。与收运量不符时会生成量差核查工单。',
     requestCheck: '仅提交属地核查，核验通过后需另行提交处理中心。',
     submit: '本次提交给' + (['agreement', 'pickup'].includes(r.kind) ? r.destination : '属地分局') + '。',

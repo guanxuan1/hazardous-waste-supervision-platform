@@ -1,5 +1,6 @@
 package cn.waste.regulation.infrastructure.persistence;
 
+import cn.waste.regulation.domain.AccessPolicy;
 import cn.waste.regulation.domain.BatchIndex;
 import cn.waste.regulation.domain.Change;
 import cn.waste.regulation.domain.RuleViolation;
@@ -34,6 +35,10 @@ public final class SqliteRegistry implements RegistryRepository, AccountReposito
     private final String url;
 
     public SqliteRegistry(Path file, ObjectMapper mapper) {
+        this(file, mapper, false);
+    }
+
+    public SqliteRegistry(Path file, ObjectMapper mapper, boolean localDemo) {
         Path path = file.toAbsolutePath().normalize();
         this.url = "jdbc:sqlite:" + path;
         this.json = mapper;
@@ -43,7 +48,7 @@ public final class SqliteRegistry implements RegistryRepository, AccountReposito
                 stmt.execute("PRAGMA journal_mode=WAL");
             }
             transaction(true, c -> {
-                initialize(c);
+                initialize(c, localDemo);
                 initializeBatchIndex(c);
                 new SqliteAccounts(c, json).initialize();
                 new SqliteRegistrations(c, json).initialize();
@@ -86,9 +91,10 @@ public final class SqliteRegistry implements RegistryRepository, AccountReposito
         }
     }
 
-    private void initialize(Connection c) throws SQLException {
+    private void initialize(Connection c, boolean localDemo) throws SQLException {
         try (var s = c.createStatement()) {
             s.execute("CREATE TABLE IF NOT EXISTS meta (version INTEGER NOT NULL)");
+            if (localDemo) s.execute("CREATE TABLE IF NOT EXISTS demo_fixture (name TEXT PRIMARY KEY)");
             s.execute("CREATE TABLE IF NOT EXISTS sequence (kind TEXT PRIMARY KEY, last_id INTEGER NOT NULL)");
             s.execute("CREATE TABLE IF NOT EXISTS records (kind TEXT NOT NULL, id TEXT PRIMARY KEY, position INTEGER NOT NULL, body TEXT NOT NULL)");
             s.execute("CREATE TABLE IF NOT EXISTS revisions (version INTEGER, id TEXT, previous TEXT NOT NULL, PRIMARY KEY(version,id))");
@@ -101,10 +107,11 @@ public final class SqliteRegistry implements RegistryRepository, AccountReposito
                 if (rs.next()) return;
             }
             s.execute("INSERT INTO meta VALUES (1)");
+            if (localDemo) s.execute("INSERT INTO demo_fixture VALUES ('dongguan-east-v1')");
         }
         try (var insert = c.prepareStatement("INSERT INTO records(kind,id,position,body) VALUES(?,?,?,?)");
              var count = c.prepareStatement("INSERT INTO sequence(kind,last_id) VALUES(?,?)")) {
-            var sample = demo();
+            var sample = demo(localDemo);
             for (var table : sample.entrySet()) {
                 int position = 0, max = 0;
                 for (var row : table.getValue()) {
@@ -127,7 +134,14 @@ public final class SqliteRegistry implements RegistryRepository, AccountReposito
 
     /** Original accounts for validating local demo aliases at startup. */
     public List<Map<String,Object>> demoUsers() {
-        return demo().get("users");
+        // Match the original seed even after restarting or changing business records.
+        boolean east = transaction(false, c -> {
+            try (var s = c.createStatement(); var rs = s.executeQuery(
+                    "SELECT 1 FROM demo_fixture WHERE name='dongguan-east-v1'")) {
+                return rs.next();
+            }
+        });
+        return demo(east).get("users");
     }
 
     private void initializeBatchIndex(Connection c) throws SQLException {
@@ -145,11 +159,20 @@ public final class SqliteRegistry implements RegistryRepository, AccountReposito
         }
     }
 
-    private Map<String,List<Map<String,Object>>> demo() {
+    private Map<String,List<Map<String,Object>>> demo(boolean east) {
         // Direct JAR restarts must use the same sample as the Dongguan preview launchers.
         String sample = "park".equals(System.getenv("WASTE_SCENARIO")) ? "/demo/state.json" : "/demo/dongguan.json";
         try (var in = Objects.requireNonNull(getClass().getResourceAsStream(sample))) {
-            return json.readValue(in, SNAPSHOT);
+            var data = json.readValue(in, SNAPSHOT);
+            if (east) {
+                var pickup = data.get("dossiers").stream().filter(r -> "YW-2612-007".equals(r.get("id")))
+                        .findFirst().orElseThrow();
+                for (var user : data.get("users")) {
+                    if ("demo01".equals(user.get("account"))) user.put("company", pickup.get("company"));
+                    if ("demo05".equals(user.get("account"))) user.put("company", pickup.get("destination"));
+                }
+            }
+            return data;
         } catch (IOException e) {
             throw new IllegalStateException("无法读取演示样本", e);
         }
@@ -158,6 +181,19 @@ public final class SqliteRegistry implements RegistryRepository, AccountReposito
     @Override
     public Registry read() {
         return transaction(false, c -> DemoPlateAliases.snapshot(read(c)));
+    }
+
+    @Override
+    public Registry readForState(Actor actor) {
+        return transaction(false, c -> snapshot(c, actor));
+    }
+
+    // Enrich only the outgoing snapshot. Neither the mutable registry nor its revisions store this projection.
+    private Registry snapshot(Connection c, Actor actor) throws SQLException {
+        Registry state = read(c);
+        if (AccessPolicy.isBranch(actor))
+            new SqliteRegistrations(c, json).attachApprovals(actor, state.data().get("companies"));
+        return DemoPlateAliases.snapshot(state);
     }
 
     private Registry read(Connection c) throws SQLException {
@@ -206,7 +242,7 @@ public final class SqliteRegistry implements RegistryRepository, AccountReposito
             try (var s = c.createStatement()) {
                 s.executeUpdate("UPDATE meta SET version=version+1");
             }
-            return DemoPlateAliases.snapshot(read(c));
+            return snapshot(c, actor);
         });
     }
 

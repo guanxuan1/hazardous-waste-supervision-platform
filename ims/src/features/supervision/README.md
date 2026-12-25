@@ -4,7 +4,7 @@
 
 | 功能 | 本地预览 | 页面入口 |
 | --- | --- | --- |
-| 监管总览 | [#supervision](http://127.0.0.1:8791/ims/#supervision) | [SupervisionPage.js](pages/SupervisionPage.js) |
+| 监管总览 | [#supervision](http://127.0.0.1:8791/ims/#supervision) | [SupervisionPage.tsx](pages/SupervisionPage.tsx) |
 | 理论产废核算 | [#theory](http://127.0.0.1:8791/ims/#theory) | [TheoryPage.js](pages/TheoryPage.js) |
 | 多源计量校验 | [#cross](http://127.0.0.1:8791/ims/#cross) | [CrossPage.js](pages/CrossPage.js) |
 | 账实偏差分析 | [#variance](http://127.0.0.1:8791/ims/#variance) | [VariancePage.js](pages/VariancePage.js) |

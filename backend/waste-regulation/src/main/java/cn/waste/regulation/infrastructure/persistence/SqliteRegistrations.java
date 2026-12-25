@@ -210,6 +210,34 @@ final class SqliteRegistrations {
         return ADMIN.equals(actor.role());
     }
 
+    void attachApprovals(Actor actor, List<Map<String,Object>> companies) throws SQLException {
+        accounts.verify(actor);
+        require(!text(actor.zone()).isEmpty(), "请核对分局辖区", 403);
+        var locals = new HashMap<String,Map<String,Object>>();
+        for (var company : companies) {
+            if (actor.zone().equals(company.get("zone")) && "产废企业".equals(company.get("type")))
+                locals.put(text(company.get("id")), company);
+        }
+        // Select only the receipt and timestamps. Applicant identity, login details and review notes stay private.
+        try (var q = db.prepareStatement("""
+                SELECT id, json_extract(body,'$.companyId'), json_extract(body,'$.submittedAt'),
+                       json_extract(body,'$.reviewedAt')
+                FROM auth_registrations
+                WHERE kind='新企业注册' AND status='通过审核' AND json_extract(body,'$.zone')=?
+                """)) {
+            q.setString(1, actor.zone());
+            try (var rows = q.executeQuery()) {
+                while (rows.next()) {
+                    var company = locals.get(rows.getString(2));
+                    if (company == null) continue;
+                    company.put("registration", map("id",rows.getString(1), "kind","新企业注册",
+                            "status","通过审核", "companyId",company.get("id"), "company",company.get("name"),
+                            "zone",actor.zone(), "submittedAt",rows.getString(3), "reviewedAt",rows.getString(4)));
+                }
+            }
+        }
+    }
+
     List<Map<String,Object>> pending(Actor actor) throws SQLException {
         boolean all=unrestricted(actor);
         var rows=new ArrayList<Map<String,Object>>();

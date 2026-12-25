@@ -82,7 +82,8 @@ try {
   let state = await request('state')
   async function act(action, key, id, fields, role, expected = 200, version = state.version) {
     // The seed task belongs to a different enterprise, driver and center than the three demo tenants.
-    const actor = ['企业经办人', '驾驶员', '处置员'].includes(role) && expected !== 403 ? admin : role
+    const assignedDriver = key === 'dossiers' && role === '驾驶员'
+    const actor = !assignedDriver && ['企业经办人', '驾驶员', '处置员'].includes(role) && expected !== 403 ? admin : role
     const session = actor === '审批员' ? actor + state.data[key].find((r) => r.id === id).zone : actor
     const next = await request('action', { version, action, key, id, fields, role: actor }, expected, session)
     if (expected === 200) {
@@ -208,8 +209,8 @@ try {
     if (key==='batches') await act('collect',key,id,{kind:'monitor',source:'PRE',recordId:id,
       at:'2026-01-01T10:00:00',levelPct:65,calibratedUntil:'2029-01-01',online:true},'运维员')
   }
-  const photo = (id,key='batches') => act('upload',key,id,{purpose:'现场影像', name:'site.png',
-    dataURL:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='},admin)
+  const photo = (id,key='batches',user=admin) => act('upload',key,id,{purpose:'现场影像', name:'site.png',
+    dataURL:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='},user)
   assert.equal(state.matrix.length,5)
   await request('models/dispatch?ids='+ids[0],undefined,409)
   for (const id of ids) {
@@ -738,9 +739,14 @@ try {
     )
     await act('acceptPickup', 'dossiers', pickup.id, {}, driver)
     await act('arrivePickup', 'dossiers', pickup.id, {}, driver)
+    await act('verifyPickup','dossiers',pickup.id,fields,driver)
+    const verified = state.data.dossiers.find((d) => d.id === pickup.id)
+    assert.equal(verified.verifiedAmount, fields.actual)
+    assert.equal(verified.verifiedBy, 'demo04')
+    assert.equal(verified.events.at(-1).account, verified.verifiedBy)
     await act('collect','dossiers',pickup.id,fields,driver,409)
-    await photo(pickup.id,'dossiers')
-    await act('collect', 'dossiers', pickup.id, fields, driver)
+    await photo(pickup.id,'dossiers',driver)
+    await act('collect', 'dossiers', pickup.id, {}, driver)
     await act('receive', 'dossiers', pickup.id, { ...fields, actual: 1.85 }, receiver)
     const links = { note: '核对废水联单', settlementNo: 'JS-WATER' }
     await act('linkRecords', 'dossiers', pickup.id, links, receiver, 409)

@@ -22,11 +22,16 @@ public final class AccessPolicy {
     private final Set<String> tasks = new HashSet<>();
     private final Set<String> plates = new HashSet<>();
 
+    public static boolean isBranch(Actor actor) {
+        return actor != null && "platform".equals(actor.type())
+                && Set.of("审批员","核查员","复核员").contains(text(actor.role()));
+    }
+
     AccessPolicy(Registry registry, Actor actor) {
         require(actor != null, "请先登录", 401);
         this.registry = registry;
         this.actor = actor;
-        branch = Set.of("审批员","核查员","复核员").contains(text(actor.role()));
+        branch = isBranch(actor);
         localDispatch = DISPATCH.equals(actor.role()) && !("platform".equals(actor.type())
                 && LoginAccount.cityDispatch(actor.role(),actor.company()) && text(actor.companyId()).isEmpty());
         scoped = localDispatch || TENANT_ROLES.contains(text(actor.role()));
@@ -255,6 +260,7 @@ public final class AccessPolicy {
 
     private Map<String,Object> project(String kind, Map<String,Object> original) {
         var row = new LinkedHashMap<>(original);
+        if (!branch && "companies".equals(kind)) row.remove("registration");
         if ("batches".equals(kind) && !ENTERPRISE.equals(actor.role())) {
             DispatchTrip.describe(row, rows("batches"));
         }
@@ -315,7 +321,7 @@ public final class AccessPolicy {
             if ("weekly".equals(row.get("kind"))) {
                 row.keySet().removeAll(Set.of("result", "sampleIds", "basis"));
             }
-            for (String key : List.of("operator", "collectBy", "receiveBy")) {
+            for (String key : List.of("operator", "verifiedBy", "collectBy", "receiveBy")) {
                 if (row.containsKey(key)) row.put(key, "—");
             }
         }
