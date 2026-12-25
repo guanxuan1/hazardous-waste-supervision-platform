@@ -13,6 +13,7 @@ import static cn.waste.regulation.domain.Values.*;
 public final class Change {
     public record Mutation(String kind, String id, Map<String,Object> row) {}
     final String key, id, action, role, account, note, now;
+    final Actor actor;
     final Map<String,Object> fields;
     private final Registry registry;
     private final AccessPolicy access;
@@ -23,6 +24,7 @@ public final class Change {
 
     public Change(Registry registry, Map<String,Integer> counters, Operation request, Actor actor) {
         request.verifyActor(actor);
+        this.actor = actor;
         access = new AccessPolicy(registry, actor);
         require(request.version() == registry.version(), "记录已更新，请刷新后重新核对再提交", 409);
         this.registry = registry;
@@ -32,7 +34,7 @@ public final class Change {
         action = mandatory(request.action(), "操作类型");
         role = actor.role();
         account = actor.account();
-        fields = request.fields() == null ? Map.of() : request.fields();
+        fields = request.fields() == null ? new LinkedHashMap<>() : new LinkedHashMap<>(request.fields());
         require(PREFIX.containsKey(key) && !key.equals("logs"), "不支持修改此类记录");
         if (key.equals("batches")) {
             for (var batch : rows(key)) batchStates.put(text(batch.get("id")), text(batch.get("status")));
@@ -45,17 +47,19 @@ public final class Change {
         Map<String,Object> row = id.isEmpty() ? null : get(key, id);
         access.requireChange(this, row);
         if (row != null) touch(key, row);
-        switch (key) {
+        if (!Clearance.command(this,row)) switch (key) {
             case "batches" -> BatchWorkflow.apply(this, row);
             case "alerts" -> AlertWorkflow.apply(this, row);
             case "dossiers" -> Dossiers.apply(this, row);
             default -> Archives.apply(this, row);
         }
+        Clearance.refresh(this);
         return this;
     }
 
     public Collection<Mutation> mutations() { return changes.values(); }
     Registry snapshot() { return registry; }
+    Registry planning() { return access.planning(); }
     public Evidence evidence() { return evidence; }
 
     void allow(String... roles) {
@@ -108,6 +112,14 @@ public final class Change {
     void event(Map<String,Object> row, String action, String note, String actor) {
         var item = map("action", action, "time", now, "note", note, "role", actor,
                 "account", actor.equals("系统") ? "system" : account);
+        if (WaterRecords.isWater(row)) {
+            item.put("organization", "系统".equals(actor) ? "平台" : this.actor.company());
+            item.put("businessDay", TODAY);
+            item.put("status", row.get("status"));
+            item.put("submission", row.getOrDefault("submission", 0));
+            WaterInbox.timing(row,item,this.action);
+            if ("reject".equals(this.action)) item.put("returnItems",text(fields.get("returnItems")));
+        }
         if ("batches".equals(key) && row.get("id") instanceof String batchId && batchId.startsWith("PC-")) {
             String after = text(row.get("status"));
             boolean abnormal = rows("alerts").stream().anyMatch(a ->
@@ -119,6 +131,7 @@ public final class Change {
         if (row.containsKey("events")) history(row, "events").add(item);
         var log = map("name", action, "zone", row.get("zone"), "target", row.get("id"), "status", "成功");
         log.putAll(item);
+        log.put("status","成功");
         add("logs", log);
     }
 
@@ -126,9 +139,22 @@ public final class Change {
         evidence = Evidence.from(id, fields);
         var files = history(batch, "files");
         require(files.stream().noneMatch(f -> evidence.hash().equals(f.get("sha256"))), "本批次已上传同一文件", 409);
-        files.add(map("id", evidence.id(), "name", evidence.name(), "size", evidence.content().length,
+        var info=map("id", evidence.id(), "name", evidence.name(), "size", evidence.content().length,
                 "sha256", evidence.hash(), "note", note, "time", now, "role", role, "account", account,
-                "receipt", batch.get("receipt"), "received", batch.get("received")));
-        return evidence.name();
+                "purpose", WaterRecords.isWater(batch) ? WaterForms.purpose(this,batch) : Clearance.purpose(this,batch),
+                "task", "batches".equals(key) ? TraceInput.task(batch) : batch.get("id"),
+                "receipt", batch.get("receipt"), "received", batch.get("received"));
+        // The blob store is unique by dossier and digest. Restore a detached file without rewriting past submissions.
+        if (batch.containsKey("detached")) {
+            var detached=history(batch,"detached");
+            var found=detached.stream().filter(f -> evidence.hash().equals(f.get("sha256"))).findFirst();
+            if (found.isPresent()) {
+                info.putAll(found.get());
+                detached.remove(found.get());
+                evidence=null;
+            }
+        }
+        files.add(info);
+        return text(info.get("name"));
     }
 }

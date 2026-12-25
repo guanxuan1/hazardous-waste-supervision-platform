@@ -3,133 +3,342 @@ package cn.waste.regulation.domain;
 import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
 import java.util.*;
+
 import static cn.waste.regulation.domain.Values.*;
 import static cn.waste.regulation.domain.Dossiers.*;
 
 final class WaterRecords {
-    private static final Set<String> APPLICATIONS = Set.of("filing", "agreement", "annual", "pickup");
+    private static final Set<String> APPLICATIONS=Set.of("filing","change","agreement","annual","pickup","quality");
+    private static final Set<String> EDITABLE=Set.of("草稿","退回修改");
 
-    static void fill(Change c, Map<String,Object> r, String kind) {
-        String unit = kind.equals("outlet") ? "处置单位" : "产废企业";
-        var company = company(c,input(c,"company","申报单位"),unit);
-        r.put("company", company.get("name"));
-        r.put("zone", company.get("zone"));
-        if (!APPLICATIONS.contains(kind)) r.put("status","已登记");
-        switch (kind) {
-            case "filing" -> {
-                copy(c,r,"street","镇街","industry","行业","process","产水工艺","permit","批复文号","waterType","废水类别");
-                r.put("limit",mass(c.fields.get("limit"),"批复年水量"));
-            }
-            case "agreement" -> {
-                var target = company(c,input(c,"destination","处理中心"),"处置单位");
-                r.put("destination",target.get("name"));
-                r.put("expiry",validDate(c.fields.get("expiry")));
-                require(text(r.get("expiry")).compareTo(TODAY)>=0,"合同有效期不能早于业务日");
-                copy(c,r,"waterType","废水类别","reference","合同编号");
-                unique(c,r,"reference");
-            }
-            case "annual" -> {
-                copy(c,r,"year","年度","pollutants","主要污染物");
-                require(text(r.get("year")).matches("[1-9][0-9]{3}"),"请填写四位年度");
-                r.put("amount", mass(c.fields.get("amount"),"计划转移量"));
-                r.put("limit", mass(c.fields.get("limit"),"批复年水量"));
-                parent(c,r,"agreement","合同有效");
-                unique(c,r,"parent","year");
-            }
-            case "pickup" -> {
-                copy(c,r,"slot","上门时段","precautions","特性与注意事项");
-                r.put("day",validDate(c.fields.get("day")));
-                r.put("amount",mass(c.fields.get("amount"),"预约水量"));
-                parent(c,r,"annual","通过审核");
-            }
-            case "monthly" -> monthly(c,r,"opening","generated","closing","water","power");
-            case "outlet" -> {
-                copy(c,r,"method","处理方式","outfall","排口及去向");
-                monthly(c,r,"opening","treated","discharged","reuse","loss","closing");
-            }
-            case "quality" -> {
-                copy(c,r,"reference","报告编号","indicator","检测指标","lab","检测单位","unit","计量单位");
-                r.put("day", validDate(c.fields.get("day")));
-                require(text(r.get("day")).compareTo(TODAY)<=0, "检测日期不能晚于业务日");
-                r.put("reading",quantity(c.fields.get("reading"),"检测值",0,100000000));
-                r.put("limit",quantity(c.fields.get("limit"),"对照值",0,100000000));
-                unique(c,r,"company","reference","indicator");
-            }
-            default -> throw new RuleViolation(400,"不支持的单据");
-        }
+    static boolean application(String kind) { return APPLICATIONS.contains(kind); }
+
+    static boolean isWater(Map<String,Object> row) {
+        String kind=text(row.get("kind"));
+        return application(kind) || "monthly".equals(kind) || "outlet".equals(kind);
     }
 
-    private static Map<String,Object> company(Change c, String name, String type) {
-        var v = c.get("companies", name,"name");
-        require(type.equals(v.get("type")) && "正常".equals(v.get("status")), "请选择正常的" + type);
+    static Map<String,Object> company(Change c, String name, String type) {
+        var v=c.get("companies",mandatory(name,"单位"),"name");
+        require(type.equals(v.get("type")) && "正常".equals(v.get("status")),"请选择正常的"+type);
         return v;
     }
 
-    private static void monthly(Change c, Map<String,Object> r, String... keys) {
-        String period = input(c,"period","月份");
+    static void monthly(Change c, Map<String,Object> r, String kind) {
+        boolean outlet="outlet".equals(kind);
+        String name=input(c,"company","申报单位");
+        String type=outlet?text(c.get("companies",name,"name").get("type")):"产废企业";
+        require(Set.of("处置单位","产废企业").contains(type),"排放主体不适用");
+        var org=company(c,name,type);
+        String period=input(c,"period","月份");
         try { YearMonth.parse(period); }
         catch (DateTimeParseException e) { throw new RuleViolation(400,"月份格式应为 YYYY-MM"); }
         require(period.matches("[0-9]{4}-[0-9]{2}") && period.compareTo(TODAY.substring(0,7))<=0,"月份不能晚于业务月");
-        r.put("period", period);
-        for (String k : keys) {
-            var n = quantity(c.fields.get(k),"月报读数",0,100000000);
+        r.putAll(map("company",name,"companyId",org.get("id"),"zone",org.get("zone"),"period",period,"status","已登记"));
+        if (outlet) copy(c,r,"method","处理方式","outfall","排口及去向");
+        String keys=outlet?"opening treated discharged reuse loss closing":"opening generated closing water power";
+        for (String k : keys.split(" ")) {
+            var n=quantity(c.fields.get(k),"月报读数",0,100000000);
             require(n.stripTrailingZeros().scale()<=3, "最多保留三位小数");
             r.put(k,n);
         }
         unique(c,r,"company","period");
     }
 
-    private static void parent(Change c, Map<String,Object> r, String kind, String status) {
-        String id = text(r.get("parent"));
-        if (!r.containsKey("id")) id = input(c,"parent","关联单据");
-        var p = c.get(KEY,id);
-        require(kind.equals(p.get("kind")) && status.equals(p.get("status"))
-                && r.get("company").equals(p.get("company")), "关联单据与申请主体或状态不符");
-        var agreement = kind.equals("annual") ? c.get(KEY,text(p.get("parent"))) : p;
-        String expiry = text(agreement.get("expiry"));
-        require("合同有效".equals(agreement.get("status")) && expiry.compareTo(TODAY)>=0, "合同已失效");
-        company(c,text(p.get("destination")),"处置单位");
-        if (kind.equals("annual")) {
-            String day = text(r.get("day"));
-            require(day.startsWith(p.get("year")+"-") && day.compareTo(expiry)<=0, "预约日期应在计划年度及合同有效期内");
+    private static void save(Change c, Map<String,Object> row, String kind, String title) {
+        c.allow(ENTERPRISE);
+        String name=input(c,"company","申报单位");
+        var org=company(c,name,"产废企业");
+        if (row!=null) {
+            require(EDITABLE.contains(row.get("status")),"请先撤回或等待退回再编辑",409);
+            require(!("草稿".equals(row.get("status")) && row.containsKey("requestedAt")),"请先撤回核查再编辑",409);
+            require(name.equals(row.get("company")),"不可更换申请主体");
         } else {
-            require(expiry.substring(0,4).compareTo(text(r.get("year")))>=0,"计划年度超出合同期限");
+            row=c.add(KEY,map("kind",kind,"name",title,"events",new ArrayList<>(),"files",new ArrayList<>()));
         }
-        r.put("parent",id);
-        r.put("destination",p.get("destination"));
-        r.put("waterType",p.get("waterType"));
+        row.putAll(map("status","草稿","note",c.note,"company",name,"companyId",org.get("id"),"zone",org.get("zone"),
+                "workflowVersion",2));
+        row.keySet().removeAll(Set.of("dailyLimit","exceeds","destinationId","profileId","profileVersion","requestedAt",
+                "policy","permitCheck","determinationBasis","determinedBy","determinedAt","resumeStatus"));
+        WaterForms.read(c,row,kind);
+        if (kind.equals("agreement")) {
+            if (text(row.get("reference")).isEmpty()) row.put("reference","HT-"+row.get("id"));
+            if (!text(row.get("destination")).isEmpty())
+                row.put("destinationId",company(c,text(row.get("destination")),"处置单位").get("id"));
+        }
+        if (kind.equals("annual") || kind.equals("pickup")) {
+            row.keySet().removeAll(Set.of("destination","limit","items","contractAmount","expiry","start","agreementId"));
+            if (!text(row.get("parent")).isEmpty()) link(c,row,kind,false);
+        }
+        if (kind.equals("change")) {
+            var base=WaterForms.approved(c,row);
+            require(base!=null && base.get("id").equals(row.get("parent")),"请选择当前生效的企业资料",409);
+        }
+        if (kind.equals("quality") && !text(row.get("year")).isEmpty()) unique(c,row,"company","year");
+        c.event(row,"保存"+title,c.note);
     }
 
-    static void advance(Change c, Map<String,Object> r, String kind) {
-        require(APPLICATIONS.contains(kind),"该记录仅供查询");
+    /** Resolve all upstream properties on the server. Never accept a client-supplied counterparty or approval limit. */
+    private static void link(Change c, Map<String,Object> row, String kind, boolean complete) {
+        boolean pickup="pickup".equals(kind);
+        var parent=c.get(KEY,mandatory(row.get("parent"),"关联单据"));
+        require((pickup?"annual":"agreement").equals(parent.get("kind"))
+                && (pickup?"通过审核":"合同有效").equals(parent.get("status"))
+                && row.get("company").equals(parent.get("company")),"关联单据与申请主体或状态不符");
+        var agreement=pickup?c.get(KEY,text(parent.get("parent"))):parent;
+        String start=text(agreement.get("start")), expiry=text(agreement.get("expiry"));
+        boolean released=pickup && "collect".equals(c.action) && "待转移".equals(row.get("status"))
+                && "注销待确认".equals(agreement.get("status"));
+        require("agreement".equals(agreement.get("kind")) && row.get("company").equals(agreement.get("company"))
+                && ("合同有效".equals(agreement.get("status")) || released) && expiry.compareTo(TODAY)>=0,"合同已失效");
+        String destination=text(agreement.get("destination"));
+        var target=company(c,destination,"处置单位");
+        require(destination.equals(parent.get("destination")),"请核对合同对应的处理中心");
+        row.putAll(map("destination",destination,"destinationId",target.get("id"),"expiry",expiry,
+                "start", start,"agreementId",agreement.get("id")));
+        for (String key:List.of("profileId","profileVersion")) if (agreement.containsKey(key)) row.put(key,agreement.get(key));
+        String type=text(row.get("waterType"));
+        if (agreement.get("items") instanceof List<?> items && !items.isEmpty()) {
+            var lines=history(agreement,"items");
+            String selected=type.isEmpty()?text(lines.getFirst().get("waterType")):type;
+            var found=lines.stream().filter(i -> selected.equals(i.get("waterType"))).findFirst()
+                    .orElseThrow(() -> new RuleViolation(400,"该废水类别未在合同中签订"));
+            row.put("waterType",selected);
+            row.put("limit",found.get("limit"));
+            row.put("contractAmount",found.get("contractAmount"));
+            row.put("items",lines);
+        } else {
+            String selected=text(parent.get("waterType"));
+            require(type.isEmpty() || type.equals(selected),"废水类别与关联单据不符");
+            row.put("waterType",selected);
+            Object limit=parent.get("limit");
+            if (!pickup && limit==null) {
+                var prior=WaterForms.approved(c,row);
+                if (prior!=null) {
+                    if (prior.get("waterTypes") instanceof List<?>) {
+                        for (var line : history(prior,"waterTypes"))
+                            if (selected.equals(line.get("waterType"))) limit=line.get("limit");
+                    } else if (selected.equals(prior.get("waterType"))) limit=prior.get("limit");
+                    row.put("profileId",prior.get("id"));
+                    row.put("profileVersion",prior.getOrDefault("profileVersion",1));
+                }
+            }
+            row.put("limit",limit);
+        }
+        if (!complete) return;
+        if (pickup) {
+            require(Objects.equals(parent.get("waterType"),row.get("waterType")),"请按年度计划的废水类别申请转移");
+            var day=validDate(row.get("day"));
+            require(day.startsWith(parent.get("year")+"-") && day.compareTo(start)>=0 && day.compareTo(expiry)<=0,
+                    "预约日期应在计划年度及合同有效期内");
+            mandatory(row.get("slot"),"预约时段");
+            mandatory(row.get("precautions"),"特性与注意事项");
+            if (row.containsKey("workflowVersion")) mandatory(row.get("declarationBasis"),"转移依据或待核查原因");
+            mass(row.get("amount"),"预约水量");
+        } else {
+            String year=mandatory(row.get("year"),"计划年度");
+            require(year.matches("[1-9][0-9]{3}"),"请填写四位年度");
+            require((year+"-12-31").compareTo(start)>=0 && (year+"-01-01").compareTo(expiry)<=0,"计划年度超出合同期限");
+            mandatory(row.get("pollutants"),"主要污染物");
+            mass(row.get("amount"),"计划转移量");
+            if (Boolean.TRUE.equals(row.get("historical"))) WaterForms.requiredFile(row,"已审核申报表");
+            unique(c,row,"parent","year");
+        }
+    }
+
+    private static void check(Change c, Map<String,Object> row, String kind) {
+        company(c,text(row.get("company")),"产废企业");
+        switch (kind) {
+            case "filing","change" -> WaterForms.profile(c,row);
+            case "agreement" -> WaterForms.agreement(c,row);
+            case "quality" -> WaterForms.quality(c,row);
+            case "annual","pickup" -> link(c,row,kind,true);
+            default -> throw new RuleViolation(400,"不支持的申请");
+        }
+    }
+
+    private static void approveProfile(Change c, Map<String,Object> row) {
+        var previous=WaterForms.approved(c,row);
+        int version=1;
+        if (previous!=null) {
+            version=decimal(previous.getOrDefault("profileVersion",1)).intValue()+1;
+            previous.put("effective",false);
+            c.touch(KEY,previous);
+        }
+        row.putAll(map("effective",true,"profileVersion",version,"approvedAt",c.now));
+    }
+
+    private static void upload(Change c, Map<String,Object> row, boolean pickup) {
+        if (pickup) c.allow(ENTERPRISE,CENTER,"驾驶员");
+        else {
+            c.allow(ENTERPRISE);
+            require(EDITABLE.contains(row.get("status")),"已提交资料不可替换，请先撤回或补正",409);
+        }
+        c.event(row,"上传佐证",c.upload(row));
+    }
+
+    private static void schedule(Change c, Map<String,Object> r) {
+        String workDay=validDate(c.fields.get("workDay"));
+        var plan=c.get(KEY,text(r.get("parent")));
+        require(workDay.startsWith(plan.get("year")+"-") && workDay.compareTo(text(r.get("day")))>=0
+                && workDay.compareTo(text(r.get("start")))>=0
+                && workDay.compareTo(text(r.get("expiry")))<=0,"作业日期须在计划年度及合同有效期内");
+        require(r.get("permitCheck") instanceof Map<?,?> p && workDay.compareTo(text(p.get("expiry")))<=0,
+                "接收资质未覆盖回复作业日期",409);
+        r.putAll(map("workDay",workDay,"workSlot",input(c,"workSlot","作业时段"),"repliedAt",c.now));
+        r.putIfAbsent("replyDay",TODAY);
+    }
+
+    private static void dispatch(Change c, Map<String,Object> r) {
+        link(c,r,"pickup",true);
+        Clearance.requireReady(c.snapshot(),r);
+        mandatory(c.note,"收水人工派车依据");
+        if (!text(c.fields.get("workDay")).isEmpty()) schedule(c,r);
+        if (!r.containsKey("repliedAt")) r.putAll(map("workDay",r.get("day"),"workSlot",r.get("slot"),"repliedAt",c.now,"replyDay",TODAY));
+        copy(c,r,"carrier","承运单位","plate","运输车牌","driver","驾驶员","licence","运输证号");
+        var matches=c.rows("people").stream().filter(p -> "驾驶员".equals(p.get("role"))
+                && r.get("driver").equals(p.get("name"))).toList();
+        require(matches.size()==1 && "正常".equals(matches.getFirst().get("status"))
+                && text(matches.getFirst().get("expiry")).compareTo(text(r.get("workDay")))>=0,"请核对驾驶员档案、所属单位及资质");
+        require(r.get("destination").equals(matches.getFirst().get("company")),"请选择接收中心所属驾驶员",403);
+        r.put("driverId",matches.getFirst().get("id"));
+        r.put("driverCompany",matches.getFirst().get("company"));
+        r.put("manifestNo","LS-"+r.get("id"));
+    }
+
+    private static void confirmQuantity(Change c, Map<String,Object> r) {
+        boolean collect=c.action.equals("collect");
+        c.allow(collect?"驾驶员":CENTER);
+        require("pickup".equals(r.get("kind")) && (collect?"待转移":"转移中").equals(r.get("status")),"请按顺序确认转移和接收");
+        String day=validDate(c.fields.get("actualDay"));
+        if (collect) {
+            link(c,r,"pickup",true);
+            Clearance.handover(c,r);
+        }
+        String earliest=collect?text(r.getOrDefault("workDay",r.get("day"))):text(r.get("collectDay"));
+        require(day.compareTo(TODAY)<=0 && day.compareTo(earliest)>=0,
+                "实际日期应符合预约、收运、接收顺序且不晚于业务日");
+        if (collect) {
+            require(day.startsWith(text(r.get("day")).substring(0,4)) && day.compareTo(text(r.get("expiry")))<=0,
+                    "收水日期超出计划年度或合同期限");
+            require(day.compareTo(text(((Map<?,?>)r.get("permitCheck")).get("expiry")))<=0,"收水日期超出接收资质期限");
+        }
+        r.put(collect?"collectDay":"receiveDay",day);
+        r.put(collect?"collected":"received",mass(c.fields.get("actual"),"确认水量"));
+        r.put(collect?"collectBy":"receiveBy",c.account);
+        r.put(collect?"collectSource":"receiveSource",input(c,"sourceLabel","计量依据"));
+        if (!collect && decimal(r.get("received")).compareTo(decimal(r.get("collected")))!=0) {
+            AlertWorkflow.alert(c,r,"收水联单量差",c.id+" 收运 "+measure(r.get("collected"))+
+                    " 吨，接收 "+measure(r.get("received"))+" 吨",RegulationPolicy.grade(r),"",c.id,"",true);
+        }
+    }
+
+    static void apply(Change c, Map<String,Object> r, String kind, String title) {
+        if ("save".equals(c.action)) {
+            save(c,r,kind,title);
+            return;
+        }
+        require(r!=null,"请选择办理记录");
         String status=text(r.get("status"));
         boolean contract=kind.equals("agreement"), pickup=kind.equals("pickup");
         String waiting=contract||pickup?"处理中心确认":"审核中";
         String next;
-        switch(c.action) {
+        switch (c.action) {
+            case "upload" -> { upload(c,r,pickup); return; }
+            case "deleteFile" -> {
+                c.allow(ENTERPRISE);
+                require(EDITABLE.contains(status),"仅草稿或退回记录允许移除附件",409);
+                String fileId=input(c,"fileId","附件编号");
+                var file=history(r,"files").stream().filter(f -> fileId.equals(f.get("id"))).findFirst()
+                        .orElseThrow(() -> new RuleViolation(404,"找不到指定附件"));
+                history(r,"files").remove(file);
+                history(r,"detached").add(map("id",fileId,"name",file.get("name"),"sha256",file.get("sha256")));
+                c.event(r,"移除附件",fileId);
+                return;
+            }
+            case "delete" -> {
+                c.allow(ENTERPRISE);
+                require("草稿".equals(status) && !r.containsKey("submission") && !r.containsKey("requestedAt"),
+                        "仅可删除未发起办理的草稿",409);
+                c.event(r,"删除草稿",title);
+                c.delete();
+                return;
+            }
+            case "requestCheck" -> {
+                c.allow(ENTERPRISE);
+                require(pickup && status.equals("草稿") && !RegulationPolicy.determined(r),"请先保存未核定的申请草稿",409);
+                check(c,r,kind);
+                c.fields.put("objectClass",r.get("objectClass"));
+                c.fields.put("certainty",r.get("certainty"));
+                c.fields.put("declarationBasis",r.get("declarationBasis"));
+                RegulationPolicy.declare(c,r,RegulationPolicy.WATER);
+                r.put("requestedAt",c.now);
+                c.event(r,"发起核查",c.note);
+                return;
+            }
             case "submit" -> {
                 c.allow(ENTERPRISE);
-                require(status.equals("草稿"), "请先保存草稿");
+                require(status.equals("草稿"),"请先保存草稿");
+                check(c,r,kind);
+                if (pickup) Clearance.requireReady(c.snapshot(),r);
                 next=waiting;
+                WaterInbox.submitted(c,r,waiting);
             }
             case "approve","reject" -> {
                 c.allow(contract||pickup?CENTER:REVIEW);
-                require(status.equals(waiting), "当前不在确认阶段");
+                require(status.equals(waiting),"当前不在确认阶段");
                 if (c.action.equals("reject")) {
-                    mandatory(c.note,"退回原因");
+                    r.put("returnItems",text(c.fields.get("returnItems")));
+                    r.put("returnReason",mandatory(c.note,"退回原因"));
                     next="退回修改";
                 } else {
-                    if (pickup) {
-                        parent(c,r,"annual","通过审核");
-                        copy(c,r,"carrier","承运单位","plate","运输车牌","driver","驾驶员","licence","运输证号");
-                    }
-                    if (kind.equals("annual")) parent(c,r,"agreement","合同有效");
-                    if (contract) {
+                    if (pickup) dispatch(c,r);
+                    else if (contract) {
                         company(c,text(r.get("destination")),"处置单位");
-                        require(text(r.get("expiry")).compareTo(TODAY)>=0,"合同已过期");
+                        if (!Boolean.TRUE.equals(r.get("historical"))) require(text(r.get("expiry")).compareTo(TODAY)>=0,"合同已过期");
+                    } else {
+                        check(c,r,kind);
+                        if (kind.equals("filing") || kind.equals("change")) approveProfile(c,r);
+                        if (kind.equals("quality")) {
+                            require(Boolean.TRUE.equals(c.fields.get("cmaChecked")),"请核对报告原件的 CMA 章");
+                            r.putAll(map("cmaChecked",true,"filingReceipt","BA-"+c.id,"filedAt",c.now));
+                        }
                     }
-                    next=contract?"合同有效":pickup?"待转移":"通过审核";
+                    next=switch(kind) {
+                        case "agreement" -> text(r.get("expiry")).compareTo(TODAY)<0?"合同已到期":"合同有效";
+                        case "pickup" -> "待转移";
+                        case "quality" -> "已备案";
+                        default -> "通过审核";
+                    };
                 }
+            }
+            case "withdraw" -> {
+                c.allow(ENTERPRISE);
+                require(status.equals(waiting) || (pickup && (RegulationPolicy.HOLD.equals(status)
+                        || ("草稿".equals(status) && RegulationPolicy.determined(r)))),"当前阶段不能撤回",409);
+                r.keySet().removeAll(Set.of("policy","permitCheck","determinationBasis","determinedAt","determinedBy",
+                        "requestedAt","workDay","workSlot","repliedAt","replyDay","dueDay","transferDueDay","readyAt","resumeStatus"));
+                if (pickup && "已判定".equals(r.get("certainty"))) r.put("certainty","申请核定");
+                r.put("withdrawnAt",c.now);
+                next="草稿";
+            }
+            case "remind" -> {
+                c.allow(ENTERPRISE);
+                require(pickup && (status.equals(waiting) || status.equals(RegulationPolicy.HOLD)
+                        || ("草稿".equals(status) && r.containsKey("requestedAt") && !Clearance.permitted(r))),
+                        "当前没有可催办的申请",409);
+                r.put("reminderCount",decimal(r.getOrDefault("reminderCount",0)).intValue()+1);
+                r.put("remindedAt",c.now);
+                c.event(r,"催单",("处理中心确认".equals(status)?r.get("destination"):r.get("zone")+"审批员")+" · "+c.note);
+                return;
+            }
+            case "reply" -> {
+                c.allow(CENTER);
+                require(pickup && status.equals(waiting),"当前不能回复作业时间",409);
+                link(c,r,kind,true);
+                schedule(c,r);
+                c.event(r,"回复作业时间",r.get("workDay")+" "+r.get("workSlot")+" "+c.note);
+                return;
             }
             case "cancel" -> {
                 c.allow(ENTERPRISE);
@@ -140,7 +349,7 @@ final class WaterRecords {
             case "closeContract","retain" -> {
                 c.allow(CENTER);
                 require(contract && status.equals("注销待确认"),"请先提交注销申请");
-                if(c.action.equals("closeContract")) {
+                if (c.action.equals("closeContract")) {
                     var plans=c.rows(KEY).stream().filter(p->c.id.equals(p.get("parent"))).map(p->p.get("id")).toList();
                     require(c.rows(KEY).stream().noneMatch(t->plans.contains(t.get("parent"))
                             && Set.of("待转移","转移中").contains(t.get("status"))),"仍有待转移或转移中的联单，请先办理",409);
@@ -148,32 +357,17 @@ final class WaterRecords {
                 next=c.action.equals("retain")?"合同有效":"合同注销";
             }
             case "collect","receive" -> {
-                boolean collect=c.action.equals("collect");
-                c.allow(collect?"驾驶员":CENTER);
-                require(pickup && status.equals(collect?"待转移":"转移中"),"请按顺序确认转移和接收");
-                String day=validDate(c.fields.get("actualDay"));
-                if (collect) parent(c,r,"annual","通过审核");
-                require(day.compareTo(TODAY)<=0 && day.compareTo(collect?text(r.get("day")):text(r.get("collectDay")))>=0,
-                        "实际日期应符合预约、收运、接收顺序且不晚于业务日");
-                if(collect) {
-                    var plan=c.get(KEY,text(r.get("parent")));
-                    var agreement=c.get(KEY,text(plan.get("parent")));
-                    require(day.startsWith(text(r.get("day")).substring(0,4)) && day.compareTo(text(agreement.get("expiry")))<=0,
-                            "收水日期超出计划年度或合同期限");
-                }
-                r.put(collect?"collectDay":"receiveDay",day);
-                r.put(collect?"collected":"received",mass(c.fields.get("actual"),"确认水量"));
-                r.put(collect?"collectBy":"receiveBy",c.account);
-                r.put(collect?"collectSource":"receiveSource",input(c,"sourceLabel","计量依据"));
-                if(!collect && decimal(r.get("received")).compareTo(decimal(r.get("collected")))!=0) {
-                    AlertWorkflow.alert(c,r,"收水联单量差",c.id+" 收运 "+measure(r.get("collected"))+
-                        " 吨，接收 "+measure(r.get("received"))+" 吨","中风险","",c.id,"",true);
-                }
-                next=collect?"转移中":"已接收";
+                confirmQuantity(c,r);
+                next=c.action.equals("collect")?"转移中":"已接收";
             }
             default -> throw new RuleViolation(400,"不支持的单据操作");
         }
-        r.put("status", next);
-        c.event(r, r.get("name")+" · "+next, c.note);
+        r.put("status",next);
+        String label=switch (c.action) {
+            case "withdraw" -> "撤回申请";
+            case "retain" -> "保留合同";
+            default -> next;
+        };
+        c.event(r,title+" · "+label,c.note);
     }
 }

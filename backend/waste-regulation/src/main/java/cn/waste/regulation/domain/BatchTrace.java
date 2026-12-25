@@ -24,7 +24,7 @@ public final class BatchTrace {
         var issues = alerts.stream().filter(a -> b.get("id").equals(a.get("batch"))).toList();
         var evidence = new FiveSources(b);
         var stages = stages(b, evidence);
-        var summary = summarize(b, issues, stages, evidence);
+        var summary = Clearance.describe(state,b);
         var forecast = state.data().get("dossiers").stream()
                 .filter(p -> "weekly".equals(p.get("kind")) && p.get("id").equals(b.get("weeklyPlanId")))
                 .findFirst().orElse(null);
@@ -44,17 +44,18 @@ public final class BatchTrace {
     private static List<Map<String,Object>> stages(Map<String,Object> b, FiveSources evidence) {
         var obs = observations(b);
         var parties = confirmed(b);
-        long files = b.get("files") == null ? 0 : history(b, "files").stream().filter(f -> !text(b.get("receipt")).isEmpty()
-                && b.get("receipt").equals(f.get("receipt")) && sameMass(b.get("received"), f.get("received"))
-                && !text(f.get("sha256")).isBlank()).count();
+        String proof = Clearance.proofTime(b);
+        boolean lab = RegulationPolicy.LAB.equals(b.get("objectClass"));
         return List.of(
-            stage("试剂消耗", obs.stream().anyMatch(o -> "reagent".equals(o.get("kind"))), "按本批分摊"),
-            stage("产废监测", obs.stream().anyMatch(o -> "monitor".equals(o.get("kind"))
-                    && "有效".equals(o.get("quality"))), "点位有效读数"),
-            stage("申报审批", !Set.of("已退回", "待审批").contains(b.get("status")), b.get("amount") + " 吨"),
+            stage("属性判定", RegulationPolicy.determined(b), text(b.get("objectClass"))),
+            stage("试剂消耗", !lab || obs.stream().anyMatch(o -> "reagent".equals(o.get("kind"))), lab ? "按本批分摊" : "不适用"),
+            stage("产废监测", Clearance.monitor(b), "最近登记的点位读数"),
+            stage("申报审批", !Set.of("已退回","待审批",RegulationPolicy.HOLD).contains(b.get("status")), b.get("amount") + " 吨"),
             stage("批次建立", true, b.get("id")),
             stage("收运预约", !text(b.get("slot")).isEmpty(), b.get("slot")),
+            stage("接收资质", Clearance.permitted(b), b.get("destination")),
             stage("任务派车", !task(b).isEmpty(), b.get("plate")),
+            stage("现场影像", Clearance.photo(b), task(b)),
             stage("现场计量", b.get("handover") != null && evidence.meters.size() == 3 && evidence.valid("duration"),
                     evidence.meters.size() + " / 3 类重量来源，作业时长" + (evidence.valid("duration") ? "已核" : "待核")),
             stage("在途定位", evidence.valid("gps"), "运输时段定位点"),
@@ -62,9 +63,9 @@ public final class BatchTrace {
             stage("处置回执", "已处置".equals(b.get("status")) && !text(b.get("receipt")).isEmpty()
                     && sameMass(b.get("disposed"), b.get("received")), b.get("receipt")),
             stage("联单确认", !text(b.get("manifest")).isEmpty() && parties.containsAll(PARTIES)
-                    && (!b.containsKey("manifestStatus") || Set.of("已确认", "已办结").contains(b.get("manifestStatus"))),
+                    && Set.of("已确认", "已办结").contains(text(b.get("manifestStatus"))) && sameMass(b.get("manifestWeight"),b.get("received")),
                     parties.size() + " / 3 方"),
-            stage("凭证回传", files > 0, files + " 份当前回执附件"));
+            stage("凭证回传", !proof.isEmpty(), proof.isEmpty() ? "缺当前回执凭证" : proof));
     }
 
     private static boolean sameMass(Object a, Object b) {
@@ -84,7 +85,8 @@ public final class BatchTrace {
                 !sameMass(b.get("manifestWeight"), b.get("received"))) missing.add("联单与签收量不一致");
         if (open > 0) missing.add("待复核工单 " + open + " 单");
         return map("closed", missing.isEmpty(), "complete", complete, "openCases", open,
-                "missing", missing, "validSources", evidence.count(), "conflict", evidence.conflict,
+                "total",stages.size(),"meterReady", evidence.count()==5 && evidence.calibrated && !evidence.conflict,
+                "manifestReady",!missing.contains("联单确认"),"missing", missing, "validSources", evidence.count(), "conflict", evidence.conflict,
                 "calibrated", evidence.calibrated, "model", TraceChecks.VERSION);
     }
 

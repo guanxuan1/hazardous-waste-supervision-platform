@@ -1,6 +1,7 @@
 package cn.waste.regulation.domain;
 
 import cn.waste.regulation.domain.model.Actor;
+import cn.waste.regulation.domain.model.LoginAccount;
 import cn.waste.regulation.domain.model.Registry;
 import java.util.*;
 import static cn.waste.regulation.domain.Values.*;
@@ -9,46 +10,55 @@ import static cn.waste.regulation.domain.Values.*;
 public final class AccessPolicy {
     static final String MASK = "***********";
     private static final String ENTERPRISE = "企业经办人", CENTER = "处置员", DRIVER = "驾驶员";
+    private static final String DISPATCH = "调度员";
     private static final Set<String> TENANT_ROLES = Set.of(ENTERPRISE, CENTER, DRIVER);
     private static final String DENIED = "当前账号无权办理其他企业或人员的业务";
     private final Registry registry;
     private final Actor actor;
     private final boolean scoped;
+    private final boolean branch;
+    private final boolean localDispatch;
     private final Set<String> drivers = new HashSet<>();
     private final Set<String> tasks = new HashSet<>();
     private final Set<String> plates = new HashSet<>();
 
     AccessPolicy(Registry registry, Actor actor) {
+        require(actor != null, "请先登录", 401);
         this.registry = registry;
         this.actor = actor;
-        scoped = actor != null && actor.role() != null && TENANT_ROLES.contains(actor.role());
-        if (actor == null) return;
+        branch = Set.of("审批员","核查员","复核员").contains(text(actor.role()));
+        localDispatch = DISPATCH.equals(actor.role()) && !("platform".equals(actor.type())
+                && LoginAccount.cityDispatch(actor.role(),actor.company()) && text(actor.companyId()).isEmpty());
+        scoped = localDispatch || TENANT_ROLES.contains(text(actor.role()));
         require(ROLES.contains(text(actor.role())) && !text(actor.account()).isEmpty()
                 && !text(actor.id()).isEmpty() && !text(actor.name()).isEmpty(), "请重新登录", 403);
         boolean platform = "platform".equals(actor.type());
         if (platform) {
             require(rows("users").stream().anyMatch(u -> actor.id().equals(u.get("id"))
                     && actor.account().equals(u.get("account")) && actor.role().equals(u.get("role"))
-                    && (!scoped || (actor.name().equals(u.get("name")) && Objects.equals(actor.company(), u.get("company"))))
+                    && (!(scoped || DISPATCH.equals(actor.role())) || (actor.name().equals(u.get("name"))
+                    && Objects.equals(actor.company(), u.get("company"))))
                     && "启用".equals(u.get("status"))), "账号或岗位已变更，请重新登录", 403);
+            if (branch) require(!text(actor.zone()).isEmpty() && rows("users").stream().anyMatch(u ->
+                    actor.id().equals(u.get("id")) && actor.zone().equals(u.get("zone"))), "请核对分局辖区",403);
             if (!scoped) return;
         } else {
             require(scoped && ("employee".equals(actor.type()) || ("company".equals(actor.type())
-                    && actor.id().equals(actor.companyId()) && !DRIVER.equals(actor.role()))), "账号类型与岗位不符", 403);
+                    && actor.id().equals(actor.companyId()) && !DRIVER.equals(actor.role()) && !localDispatch)), "账号类型与岗位不符", 403);
         }
         String type = ENTERPRISE.equals(actor.role()) ? "产废企业" : "处置单位";
         require(!text(actor.company()).isEmpty() && rows("companies").stream().anyMatch(org ->
-                (platform || Objects.equals(actor.companyId(), org.get("id"))) && actor.company().equals(org.get("name"))
+                Objects.equals(actor.companyId(), org.get("id")) && actor.company().equals(org.get("name"))
                 && type.equals(org.get("type")) && "正常".equals(org.get("status"))), "所属企业或岗位已变更，请重新登录", 403);
 
         // Vehicles are assigned through a named driver. A name shared by companies is ambiguous.
-        var otherDrivers = new HashSet<String>();
+        var seen = new HashSet<String>();
         for (var person : rows("people")) {
             if (!DRIVER.equals(person.get("role"))) continue;
-            var names = owns(person) ? drivers : otherDrivers;
-            names.add(text(person.get("name")));
+            var name=text(person.get("name"));
+            if (!seen.add(name)) drivers.remove(name);
+            else if (owns(person)) drivers.add(name);
         }
-        drivers.removeAll(otherDrivers);
         drivers.remove("");
         if (DRIVER.equals(actor.role())) drivers.retainAll(Set.of(actor.name()));
         for (String kind : List.of("batches", "dossiers")) {
@@ -67,23 +77,52 @@ public final class AccessPolicy {
     }
 
     private boolean owns(Map<String,Object> row) {
-        return actor.company().equals(row.get("company"));
+        return actor.company().equals(row.get("company")) && (actor.companyId()==null || actor.companyId().isEmpty()
+                || row.get("companyId")==null || actor.companyId().equals(row.get("companyId")));
     }
 
     private boolean related(String kind, Map<String,Object> row) {
         return switch (actor.role()) {
             case ENTERPRISE -> owns(row);
-            case CENTER -> owns(row) || (actor.company().equals(row.get("destination"))
-                    && !"草稿".equals(row.get("status")));
+            case CENTER, DISPATCH -> {
+                if (CENTER.equals(actor.role()) && owns(row)) yield true;
+                if (!receives(row) || "草稿".equals(row.get("status"))) yield false;
+                if (!"dossiers".equals(kind)) yield true;
+                if (RegulationPolicy.HOLD.equals(row.get("status"))) yield false;
+                if (localDispatch) yield "pickup".equals(row.get("kind"));
+                yield !"annual".equals(row.get("kind")) || "通过审核".equals(row.get("status"));
+            }
             case DRIVER -> actor.name().equals(row.get("driver")) && drivers.contains(actor.name())
+                    && (row.get("driverCompany")==null || actor.company().equals(row.get("driverCompany")))
                     && ("batches".equals(kind) || "pickup".equals(row.get("kind")));
             default -> false;
         };
     }
 
+    private boolean receives(Map<?,?> row) {
+        return actor.company().equals(row.get("destination")) &&
+                (row.get("destinationId")==null || actor.companyId().equals(row.get("destinationId")));
+    }
+
     private boolean visible(String kind, Map<String,Object> row) {
-        if (actor == null) return !Set.of("users", "logs", "messages", "reports").contains(kind);
-        if (!scoped) return true;
+        if ("dossiers".equals(kind) && WaterRecords.isWater(row)) {
+            boolean draft="草稿".equals(row.get("status"));
+            if ("审批员".equals(actor.role())) return actor.zone().equals(row.get("zone")) && (!draft ||
+                    ("pickup".equals(row.get("kind")) && row.containsKey("requestedAt")));
+            if (draft && !scoped && !ADMIN.equals(actor.role())) return false;
+            if (!scoped && !branch && !ADMIN.equals(actor.role()) && !"pickup".equals(row.get("kind"))) return false;
+        }
+        if (branch) return switch(kind) {
+            case "wastes", "rules" -> true;
+            case "companies", "sites", "people", "vehicles", "devices", "contracts", "reagents",
+                 "batches", "alerts", "checks", "dossiers", "messages", "reports" -> actor.zone().equals(row.get("zone"));
+            default -> false;
+        };
+        if (!scoped) {
+            if (ADMIN.equals(actor.role())) return true;
+            if (DISPATCH.equals(actor.role())) return !Set.of("users","logs","messages","reports","interfaces","models").contains(kind);
+            return !Set.of("users","messages","reports").contains(kind);
+        }
         boolean driver = DRIVER.equals(actor.role());
         return switch (kind) {
             case "wastes", "rules" -> true;
@@ -92,23 +131,44 @@ public final class AccessPolicy {
                     && "正常".equals(row.get("status")));
             case "batches", "dossiers" -> tasks.contains(row.get("id"));
             case "contracts" -> !driver && related(kind, row);
-            case "vehicles" -> plates.contains(row.get("plate")) || drivers.contains(row.get("driver"));
+            case "vehicles" -> ENTERPRISE.equals(actor.role()) ? plates.contains(row.get("plate"))
+                    : drivers.contains(row.get("driver"));
             case "people" -> owns(row) && (!driver || (DRIVER.equals(row.get("role"))
                     && actor.name().equals(row.get("name"))));
             case "alerts" -> (!driver && owns(row)) || tasks.contains(row.get("batch")) || tasks.contains(row.get("source"));
-            case "sites", "devices", "reagents", "checks", "messages", "reports" -> !driver && owns(row);
+            case "sites", "devices", "reagents", "checks", "messages", "reports" -> !driver && !localDispatch && owns(row);
             default -> false;
         };
     }
 
     void requireChange(Change change, Map<String,Object> row) {
+        if (branch) {
+            if (row!=null) require(visible(change.key,row),"不在当前辖区",403);
+            if ("save".equals(change.action) && text(change.fields.get("zone")).isEmpty())
+                change.fields.put("zone",actor.zone());
+            for (String k : List.of("company","batch","zone")) {
+                String value=text(change.fields.get(k));
+                if (value.isEmpty()) continue;
+                boolean valid = switch(k) {
+                    case "zone" -> value.equals(actor.zone());
+                    case "company" -> visible("companies",change.get("companies",value,"name"));
+                    default -> visible("batches",change.get("batches",value));
+                };
+                require(valid,"不在当前辖区",403);
+            }
+        }
         if (!scoped) return;
+        if (localDispatch) {
+            requireDispatch(change,row);
+            return;
+        }
         require(Set.of("sites", "reagents", "messages", "reports", "batches", "dossiers").contains(change.key), DENIED, 403);
         if (row != null) require(visible(change.key, row), DENIED, 403);
         var fields = change.fields;
         // Check both sides of an edit so a client cannot move an existing record between companies.
         if (fields.containsKey("company")) require(actor.company().equals(text(fields.get("company"))), DENIED, 403);
         if (!"save".equals(change.action)) return;
+        if (!"dossiers".equals(change.key) && !"batches".equals(change.key)) fields.put("zone",actor.zone());
         if ("dossiers".equals(change.key)) {
             if ("project".equals(text(fields.get("kind")))) {
                 require(owns(change.get("sites", mandatory(fields.get("source"), "产废点"))), DENIED, 403);
@@ -121,34 +181,100 @@ public final class AccessPolicy {
         if (row == null) require(fields.containsKey("company"), "请选择所属企业");
     }
 
+    private void requireDispatch(Change c, Map<String,Object> row) {
+        require("vehicles".equals(c.key) || "batches".equals(c.key),DENIED,403);
+        if (row!=null) require(visible(c.key,row),DENIED,403);
+        if ("vehicles".equals(c.key)) {
+            String driver=text(c.fields.getOrDefault("driver",row==null ? "" : row.get("driver")));
+            require(drivers.contains(driver),"请选择本单位可唯一匹配的驾驶员",403);
+            c.fields.put("zone",actor.zone());
+            return;
+        }
+        if (c.fields.containsKey("destination")) require(actor.company().equals(text(c.fields.get("destination"))),DENIED,403);
+        if (row!=null && Set.of("setRoute","reassign").contains(c.action)) requirePlate(text(row.get("plate")));
+        requirePlate(text(c.fields.get("plate")));
+        if (c.fields.get("ids") instanceof List<?> ids)
+            for (Object id : ids) require(tasks.contains(text(id)),DENIED,403);
+        if (c.fields.get("assignments") instanceof List<?> assignments)
+            for (Object item : assignments) if (item instanceof Map<?,?> fields) {
+                require(tasks.contains(text(fields.get("id"))),DENIED,403);
+                requirePlate(text(fields.get("plate")));
+            }
+    }
+
+    private void requirePlate(String plate) {
+        if (!plate.isEmpty()) require(rows("vehicles").stream().anyMatch(v->plate.equals(v.get("plate"))
+                && visible("vehicles",v)),DENIED,403);
+    }
+
+    // Internal solver input only. A center must not propose a foreign truck. Keep its own drivers' existing
+    // workloads (including other destinations) so duty, overlap and capacity checks remain authoritative.
+    Registry planning() {
+        if (!localDispatch) return registry;
+        var data=new LinkedHashMap<>(registry.data());
+        data.put("vehicles",rows("vehicles").stream().filter(v -> visible("vehicles",v)).toList());
+        data.put("batches",rows("batches").stream().filter(b -> tasks.contains(b.get("id"))
+                || drivers.contains(b.get("driver"))).toList());
+        return new Registry(registry.version(),data);
+    }
+
+    public static Registry forPlanning(Registry registry, Actor actor, List<String> ids) {
+        var access=new AccessPolicy(registry,actor);
+        if (!access.localDispatch) return access.view();
+        for (String id : ids) require(access.tasks.contains(id),"未找到任务",404);
+        return access.planning();
+    }
+
     public static Registry view(Registry registry, Actor actor) {
-        var access = new AccessPolicy(registry, actor);
+        return new AccessPolicy(registry, actor).view();
+    }
+
+    private Registry view() {
         var data = new LinkedHashMap<String,List<Map<String,Object>>>();
         registry.data().forEach((kind, rows) -> data.put(kind, rows.stream()
-                .filter(row -> access.visible(kind, row))
-                .map(row -> access.project(kind, row)).toList()));
+                .filter(row -> visible(kind, row))
+                .map(row -> project(kind, row)).toList()));
         return new Registry(registry.version(), data);
     }
 
     private Map<String,Object> project(String kind, Map<String,Object> original) {
         var row = new LinkedHashMap<>(original);
-        if ("batches".equals(kind) && actor != null && !ENTERPRISE.equals(actor.role())) {
+        if ("batches".equals(kind) && !ENTERPRISE.equals(actor.role())) {
             DispatchTrip.describe(row, rows("batches"));
         }
+        // The center's completeness indicator must not count redacted values as absent.
+        if ("companies".equals(kind) && !scoped && !branch) {
+            row.put("archiveMissing", List.of("name","type","zone","contact","address","phone").stream()
+                    .filter(field -> text(original.get(field)).isEmpty()).toList());
+        }
         // Demo contacts appear in both the company and personnel archives, sometimes with the same number.
-        if (!text(row.get("phone")).isEmpty()) row.put("phone", MASK);
+        if (!text(row.get("phone")).isEmpty() && !("dossiers".equals(kind) && WaterRecords.isWater(row)))
+            row.put("phone", MASK);
+        if ("dossiers".equals(kind) && WaterRecords.isWater(row)) {
+            row.remove("detached");
+            if (!(scoped || branch || ADMIN.equals(actor.role()))) {
+                row.keySet().removeAll(Set.of("submissions","phone","address","creditCode","contact","legalPerson","permitNo"));
+                row.put("files",List.of());
+            }
+            if (DRIVER.equals(actor.role()) || localDispatch) row.remove("submissions");
+            if (CENTER.equals(actor.role()) && !owns(row) && row.get("submissions") instanceof List<?>)
+                row.put("submissions",history(row,"submissions").stream().filter(this::receives).toList());
+        }
         if (scoped && "companies".equals(kind) && !actor.company().equals(row.get("name"))) {
             row.keySet().retainAll(Set.of("id", "name", "type", "zone", "date", "status"));
         }
         if (scoped && "vehicles".equals(kind) && !drivers.contains(row.get("driver"))) {
             row.keySet().removeAll(Set.of("licence", "tracker", "team"));
         }
-        if (actor == null) {
-            row.keySet().removeAll(Set.of("contact", "address", "licence", "tracker", "endpoint", "permit",
-                    "note", "manager", "collectSource", "receiveSource"));
-            if (row.containsKey("files")) row.put("files", List.of());
-        }
-        if (scoped || actor == null) {
+        if ("运维员".equals(actor.role()) || DISPATCH.equals(actor.role()))
+            row.keySet().removeAll(Set.of("phone","contact","address","legalPerson","creditCode","permitNo"));
+        if (scoped || branch) {
+            row.keySet().removeAll(Set.of("inspectedBy","reviewedBy","determinedBy","priorPolicies"));
+            if (row.get("permitCheck") instanceof Map<?,?> entry) {
+                var permit=RegulationPolicy.mapFrom(entry);
+                permit.remove("by");
+                row.put("permitCheck",permit);
+            }
             // Proposals can include tasks and samples from other companies.
             row.keySet().removeAll(Set.of("dispatchDecision", "plannedRoute", "weeklyPlans"));
             if ("weekly".equals(row.get("kind"))) {
@@ -157,12 +283,11 @@ public final class AccessPolicy {
             for (String key : List.of("operator", "collectBy", "receiveBy")) {
                 if (row.containsKey(key)) row.put(key, "—");
             }
-            for (String key : List.of("events", "files", "observations")) {
+            for (String key : List.of("events", "files", "observations", "billHistory")) {
                 if (!(row.get(key) instanceof List<?> entries) || entries.isEmpty()) continue;
                 row.put(key, history(row, key).stream().map(entry -> {
                     var copy = new LinkedHashMap<>(entry);
                     copy.put("account", "—");
-                    if (actor == null) copy.put("note", "");
                     return copy;
                 }).toList());
             }
@@ -171,13 +296,20 @@ public final class AccessPolicy {
     }
 
     public static void requireFile(Registry registry, Actor actor, String fileId) {
-        require(actor != null, "请先登录后再查看凭证", 403);
         var access = new AccessPolicy(registry, actor);
         for (String kind : List.of("batches", "dossiers")) {
             for (var row : access.rows(kind)) {
                 if (!access.visible(kind, row) || !(row.get("files") instanceof List<?> files)) continue;
+                if ("dossiers".equals(kind) && WaterRecords.isWater(row)
+                        && !(access.scoped || access.branch || ADMIN.equals(actor.role()))) continue;
                 for (Object file : files) {
                     if (file instanceof Map<?,?> entry && fileId.equals(entry.get("id"))) return;
+                }
+                if ("dossiers".equals(kind) && !DRIVER.equals(actor.role()) && !access.localDispatch
+                        && row.get("submissions") instanceof List<?> versions) {
+                    for (Object v : versions) if (v instanceof Map<?,?> version &&
+                            (!CENTER.equals(actor.role()) || access.receives(version)) && version.get("files") instanceof List<?> originals)
+                        for (Object f : originals) if (f instanceof Map<?,?> original && fileId.equals(original.get("id"))) return;
                 }
             }
         }
