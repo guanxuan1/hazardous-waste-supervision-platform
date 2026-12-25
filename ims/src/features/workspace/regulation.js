@@ -64,9 +64,16 @@ export function confirmManifest(c,b) {
     note('确认依据')
   ],v=>c.act('collect','batches',b.id,{...v,kind:'confirm'}),'确认当前版本')
 }
+export function activeCoefficients(c, name) {
+  return c.data.rules.filter(rule => rule.type === '产废强度系数' && rule.status === '启用' &&
+    rule.releaseState === '已发布' && rule.reagent === name && rule.validFrom <= c.today && rule.validUntil >= c.today)
+}
+
 export function assignReagent(c,b) {
-  const rows=c.data.reagents.filter(r=>r.company===b.company&&r.site===b.site&&r.date===b.date&&r.status==='正常')
-  if (!rows.length) return c.toast('请先在试剂台账登记同企业、点位和业务日的试剂消耗')
+  const records=c.data.reagents.filter(r=>r.company===b.company&&r.site===b.site&&r.date===b.date&&r.status==='正常')
+  if (!records.length) return c.toast('请先在试剂台账登记同企业、点位和业务日的试剂消耗')
+  const rows = records.filter(r => !activeCoefficients(c, r.name).length)
+  if (!rows.length) return c.toast('试剂已有生效系数，请在产废强度校验中核对适用范围和剩余用量，选择“分摊试剂并核算”')
   c.form('试剂分摊 · '+b.id,[
     choose('reagentId','同日试剂记录',rows.map(r=>({value:r.id,label:r.name+' · '+r.id}))),
     field('usageKg','本批消耗（kg）','number','',{min:0.001,step:0.001}),

@@ -2,7 +2,8 @@ import { http } from '../../api/http/client'
 import { btn, esc, fmt, form, kv, tag } from '../../components/operations/ui.js'
 import { field } from '../shared/record-controls.js'
 import { fiveSourcePanel, forecastInputs } from './trace-sources.js'
-import {confirmManifest,assignReagent} from '../workspace/regulation.js'
+import { confirmManifest, assignReagent } from '../workspace/regulation.js'
+import { reviewView } from './trace-review.js'
 import './trace-model.css'
 
 const mass = (n) => (n == null ? '待补证' : fmt(n) + ' 吨')
@@ -84,8 +85,8 @@ export async function traceModel(c, ref) {
       result.openCases +
       '</h3>' +
       kv([
-        ['理论估算', mass(checks.theoryT)],
-        ['申报减理论', mass(checks.declaredMinusTheoryT)],
+        ['台账单系数估算', mass(checks.theoryT)],
+        ['申报减台账估算', mass(checks.declaredMinusTheoryT)],
         ['交接减签收', mass(checks.gapT)],
         ['相对偏差', checks.gapPct == null ? '待补证' : fmt(checks.gapPct) + '%'],
         ['有效多源极差', mass(checks.spreadT)],
@@ -101,9 +102,11 @@ export async function traceModel(c, ref) {
             '</div>',
         )
         .join('') +
+      '<p class="hint">AI提示，仅供复核</p>' +
+      reviewView(c, result) +
+      forecastInputs(c, result) +
       fiveSourcePanel(c, result) +
       '<h3>预测与调度依据</h3>' +
-      forecastInputs(c, result) +
       (b.objectClass==='实验室废液' && c.can('企业经办人') ? btn('分摊试剂消耗',()=>assignReagent(c,b)):'') +
       (b.receipt && b.manifest && c.can('企业经办人','驾驶员','处置员') ? btn('联单三方确认',()=>confirmManifest(c,b)):'') +
       (weeklyPlan

@@ -28,6 +28,14 @@ function collect(c, { task, batch }, { name, kind }) {
   }
   if (volume || kind === 'duration') fields.push(binary('pumpInterrupted', '泵送中断'))
   if (kind === 'duration') fields.push(field('minutes', '现场作业时长（分钟）', 'number', '', { min: 0, max: 1440 }))
+  if (kind === 'gps' || kind === 'duration') {
+    const gps = kind === 'gps'
+    fields.push(
+      field(gps ? 'uncertaintyM' : 'uncertaintyMinutes', gps ? '定位标准不确定度（米）' : '时长标准不确定度（分钟）',
+        'number', '', { required: false, min: 0 }),
+      field('uncertaintyBasis', '标定依据', 'text', '', { required: false, hint: '与不确定度同时登记，未标定时留空。' }),
+    )
+  }
   if (kind === 'level') fields.push(binary('postureOk', '车辆姿态正常'))
   if (meter) {
     fields.push(
@@ -51,7 +59,11 @@ function collect(c, { task, batch }, { name, kind }) {
       if (key in values) values[key] = values[key] === '是'
     }
     if (meter) values.unit = volume ? 'm3' : 't'
-    if (values.uncertaintyT === '') delete values.uncertaintyT
+    for (const key of ['uncertaintyT', 'uncertaintyM', 'uncertaintyMinutes']) {
+      if (values[key] === '') delete values[key]
+    }
+    if (values.uncertaintyBasis && !values.uncertaintyT && !values.uncertaintyM && !values.uncertaintyMinutes)
+      throw Error('请同时填写标准不确定度与标定依据')
     await c.act('collect', 'batches', batch.id, { ...values, ...(kind === 'monitor' ? {} : { task }), kind })
   }, '登记证据')
 }
@@ -66,10 +78,14 @@ function recordLedger(c, batch) {
     }),
     ...[['openingT','期初'], ['generatedT','产生'], ['treatedT','内部处理'], ['closingT','期末']].map(
       ([key, label]) => field(key, label + '（吨）', 'number', '', { min: 0, step: 0.001 })),
+    field('ledgerUncertaintyT', '账实差额合成标准不确定度（吨）', 'number', '', { min: 0, required: false }),
+    field('uncertaintyBasis', '不确定度依据', 'text', '', { required: false, hint: '未标定时两项留空，按试运行基准分级。' }),
     note('台账依据（仅使用演示数据）'),
   ]
-  c.form('登记库存台账 · ' + batch.id, fields, (values) =>
-    c.act('collect', 'batches', batch.id, { ...values, day: batch.date, kind: 'ledger' }), '登记台账')
+  c.form('登记库存台账 · ' + batch.id, fields, (values) => {
+    if (values.ledgerUncertaintyT === '') delete values.ledgerUncertaintyT
+    return c.act('collect', 'batches', batch.id, { ...values, day: batch.date, kind: 'ledger' })
+  }, '登记台账')
 }
 
 export function forecastInputs(c, result) {
@@ -91,6 +107,10 @@ export function fiveSourcePanel(c, result) {
     const value = r?.tonnes != null ? tonnes(r.tonnes) : r?.minutes != null ? r.minutes + ' 分钟' : ''
     const details = [s.usage, r?.source, r?.recordId, value, r?.at?.replace('T', ' ')]
     if (r?.tonnes != null) details.push(r.uncertaintyT == null ? '待标定' : '标准不确定度 ' + tonnes(r.uncertaintyT), r.uncertaintyBasis)
+    if (r && ['gps', 'duration'].includes(s.kind)) {
+      const u = r.uncertaintyM ?? r.uncertaintyMinutes
+      details.push(u == null ? '不确定度待标定' : '标准不确定度 ' + u + (s.kind === 'gps' ? ' 米' : ' 分钟'), r.uncertaintyBasis)
+    }
     return '<div class="' + (s.valid ? 'complete' : '') + '"><b>' + esc(s.name + ' · ' + s.quality) +
       '</b><small>' + esc(details.filter(Boolean).join(' · ')) + '</small>' +
       (mayRecord ? btn('补录' + s.name, () => collect(c, result, s), 'ghost compact') : '') + '</div>'
@@ -103,7 +123,7 @@ export function fiveSourcePanel(c, result) {
     '<div class="trace-grid">' + rows.join('') + '</div>' +
     '<p>' + esc(report.conclusion + ' · ' + result.checks.model) + '</p>' +
     '<small>演示比对假定三类重量来源独立，取覆盖因子 ' + esc(report.coverageFactor) +
-    '。定位和作业时长仅作辅助证据。异常需人工复核。</small>' + comparisons.join('') +
+    '，复核阈值调节系数 ' + esc(report.adjustment ?? 1) + '。定位和作业时长仅作辅助证据。异常需人工复核。</small>' + comparisons.join('') +
     (result.evidence.missing.length ? '<p class="hint warning">闭环待核　' +
       esc(result.evidence.missing.join('、')) + '</p>' : '')
 }

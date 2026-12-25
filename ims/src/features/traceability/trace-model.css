@@ -19,3 +19,18 @@
   color: inherit;
   margin-top: 5px;
 }
+.trace-review {
+  padding: 14px;
+  min-width: 0;
+  border-radius: 10px;
+  background: rgb(92 201 177 / 7%);
+  border: 1px solid rgb(92 201 177 / 18%);
+  overflow-wrap: anywhere;
+}
+.trace-review summary {
+  padding: 6px 0;
+  cursor: pointer;
+}
+.trace-review details[open] > .kv {
+  margin-block: 8px;
+}
