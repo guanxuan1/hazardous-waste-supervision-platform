@@ -2,6 +2,7 @@ import { useCallback, useEffect } from 'react'
 import { AccountDialog } from '../../../../frontend/src/components/account/AccountDialog'
 import { identityChanged, type AccountUser } from '../../../../frontend/src/components/account/api'
 import { useWorkspace } from '../../features/supervision/stores/workspace'
+import { returnToPortal } from '../../api/session'
 
 export function Accounts({ close }: { close: () => void }) {
   const { pending, loading, load } = useWorkspace()
@@ -14,8 +15,9 @@ export function Accounts({ close }: { close: () => void }) {
   }, [close])
   const sync = useCallback(
     async (user: AccountUser | null, changed: boolean) => {
+      if (!user) return returnToPortal(!changed)
       const current = useWorkspace.getState().current
-      if (changed || current?.account !== (user?.account ?? '') || (user && user.role !== current?.role)) {
+      if (changed || current?.account !== user.account || user.role !== current?.role) {
         await load()
       }
     },

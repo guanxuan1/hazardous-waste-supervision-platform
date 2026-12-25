@@ -1,5 +1,6 @@
 import axios, { type AxiosResponse } from 'axios'
 import { apiBaseUrl } from '../config'
+import { returnToPortal } from '../session'
 import { ApiError } from './api-error'
 
 type QueryValue = string | number | boolean | null | undefined
@@ -63,6 +64,7 @@ function isEnvelope(value: unknown): value is Envelope {
 
 function unwrapResponse(response: AxiosResponse<unknown>): AxiosResponse<unknown> {
   const { data, headers, status } = response
+  if (status === 401 && typeof window !== 'undefined') returnToPortal()
   const mediaType = String(headers['content-type'] ?? '')
     .split(';')[0]
     .trim()
