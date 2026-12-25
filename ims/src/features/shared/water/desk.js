@@ -1,253 +1,115 @@
-import { btn, esc, fmt, icon, kv, link, table, tag, saveBlob } from '../../../components/operations/ui.js'
-import { attachments, addEvidence } from '../../traceability/batch-evidence.js'
-import { card, deck, facts, feature, priority } from '../record-cards.js'
-import { info, workArea } from '../../logistics/components/shared.js'
-import { categories, editSheet, processSheet } from './forms.js'
-import '../extensions.css'
+import { btn, csv, esc, icon, link } from '../../../components/operations/ui.js'
+import { canVisit } from '../../../router/audience'
+import { categories, editSheet } from './forms.js'
+import { approvedProfiles, availableParents, isManifest, waterTypes } from './records.js'
+import { waterKinds, waterPath, waterTitle } from './sections'
+import { ledgerList } from './list.js'
+import { openWaterHub } from './hub'
+import './water.css'
+import './ledger.css'
 
-const fields = {
-  id: '记录编号',
-  name: '单据',
-  status: '办理状态',
-  company: '单位',
-  zone: '辖区',
-  date: '业务日期',
-  street: '所属镇街',
-  industry: '行业',
-  process: '产水工艺',
-  permit: '批复文号',
-  waterType: '废水类别',
-  destination: '处理中心',
-  reference: '外部编号',
-  expiry: '合同有效期',
-  parent: '关联单据',
-  year: '年度',
-  pollutants: '主要污染物',
-  limit: '批复年水量（吨）',
-  amount: '计划或预约量（吨）',
-  period: '月份',
-  opening: '期初（吨）',
-  generated: '产生（吨）',
-  closing: '期末（吨）',
-  water: '用水（m³）',
-  power: '用电（kWh）',
-  day: '业务发生日',
-  slot: '时段',
-  precautions: '特性与注意事项',
-  carrier: '承运单位',
-  licence: '运输证号',
-  plate: '车牌',
-  driver: '驾驶员',
-  collected: '已收运（吨）',
-  received: '已接收（吨）',
-  collectDay: '收运日',
-  receiveDay: '接收日',
-  collectBy: '收运账号',
-  receiveBy: '接收账号',
-  collectSource: '收运依据',
-  receiveSource: '接收依据',
-  method: '处理方式',
-  outfall: '排口及去向',
-  treated: '处理（吨）',
-  discharged: '排放（吨）',
-  reuse: '回用（吨）',
-  loss: '其他及损耗（吨）',
-  lab: '检测单位',
-  indicator: '检测指标',
-  reading: '检测值',
-  unit: '计量单位',
-  note: '说明',
+export { waterDetail } from './detail.js'
+
+function template(profile) {
+  const types = waterTypes(profile)
+  csv('零散工业废水转移合同填报模板', [
+    ['产废企业', '处理中心', '合同编号', '签订类型', '签订日期', '开始日期', '到期日期', '废水类别', '批复年量（吨）', '签订年量（吨，最多四位小数）', '超量说明'],
+    ...(types.length ? types : [{}]).map((item) => [profile?.company, '', '', '', '', '', '', item.waterType, item.limit, '', '']),
+    ['填报参考，双方签署的合同原件请另行上传。超量时须附证明。'],
+  ])
 }
 
-function caption(k, kind) {
-  if (k === 'limit' && kind === 'quality') return '对照值'
-  if (k === 'day') return kind === 'pickup' ? '预约日' : '检测日'
-  return fields[k]
-}
-export { detail as waterDetail }
-function detail(c, r) {
-  const pairs = Object.keys(fields)
-    .filter((k) => r[k] != null && r[k] !== '')
-    .map((k) => [caption(k, r.kind), r[k]])
-  const parent = c.data.dossiers.find((p) => p.id === r.parent)
-  const record = r.events.map((e) => [e.action, e.time + ' · ' + e.role + ' · ' + e.account + ' ' + e.note])
-  const download = () =>
-    saveBlob(
-      r.name + '-' + r.id + '.txt',
-      '\ufeff本地演示 · ' + r.id + '\n' + [...pairs, ...record].map((pair) => pair.join('　')).join('\n'),
-    )
-  c.modal(
-    r.name + ' · ' + r.id,
-    kv(pairs) +
-      `<div class="flex">${btn('下载单据', download)}
-   ${parent ? btn('查看上游单据', () => detail(c, parent)) : ''}
-   ${c.can('处置员', r.kind === 'outlet' ? '处置员' : '企业经办人') ? btn('添加佐证', () => addEvidence(r, c, 'dossiers')) : ''}</div>
-   ${attachments(r)}<h3>办理记录</h3>${kv(record)}`,
-  )
-}
-function actions(c, r) {
-  const items = [btn('详情', () => detail(c, r), 'compact')]
-  const act = (key, title) => items.push(btn(title, () => processSheet(c, r, key, title), 'compact primary'))
-  if (c.can('企业经办人')) {
-    if (['草稿', '退回修改'].includes(r.status))
-      items.push(btn('编辑', () => editSheet(c, r.kind, r), 'compact'))
-    if (r.status === '草稿') act('submit', '提交')
-    if (r.status === '合同有效') act('cancel', '申请注销')
+function newRecord(c, kind, profiles) {
+  if (kind === 'manifest' || !(c.can('企业经办人') || (kind === 'outlet' && c.can('处置员')))) return ''
+  const profile = profiles.get(c.actorCompany)
+  if (kind === 'filing' && profile && c.role === '企业经办人') return link('申请信息变更', 'water/change', 'primary')
+  const parent = { change: 'filing', agreement: 'filing', annual: 'agreement', pickup: 'annual' }[kind]
+  const download = kind === 'agreement' ? btn(icon('Download', 16) + '填报模板', () => template(profile)) : ''
+  if (parent && !availableParents(c, kind).length) {
+    return download + link('先办理' + categories[parent][0], 'water/' + parent, 'primary')
   }
-  if ((r.status === '审核中' && c.can('审批员')) || (r.status === '处理中心确认' && c.can('处置员'))) {
-    act('reject', '退回')
-    act('approve', r.kind === 'pickup' ? '受理派车' : '确认通过')
-  }
-  if (r.status === '注销待确认' && c.can('处置员')) {
-    act('retain', '保留合同')
-    act('closeContract', '确认注销')
-  }
-  if (r.status === '待转移' && c.can('驾驶员')) act('collect', '确认收水')
-  if (r.status === '转移中' && c.can('处置员')) act('receive', '确认接收')
-  return `<div class="flex">${items.join('')}</div>`
-}
-function body(r) {
-  const tons = (n) => (n == null ? '待确认' : fmt(n) + ' 吨')
-  switch (r.kind) {
-    case 'filing':
-      return (
-        feature('Building2', r.industry, r.waterType, r.process) +
-        facts([
-          ['镇街', r.street],
-          ['批复年水量', tons(r.limit)],
-        ])
-      )
-    case 'agreement':
-      return feature('Link', r.reference, r.waterType, '有效期至 ' + r.expiry)
-    case 'annual':
-      return (
-        feature(
-          'CalendarDays',
-          r.year + ' 年计划',
-          tons(r.amount),
-          r.amount > r.limit ? '超过填报的批复年水量' : '批复年水量 ' + tons(r.limit),
-        ) +
-        facts([
-          ['关联合同', r.parent],
-          ['主要污染物', r.pollutants],
-        ])
-      )
-    case 'monthly':
-      return (
-        feature('Gauge', r.period + ' 期末储量', tons(r.closing), '本期产生 ' + tons(r.generated)) +
-        facts([
-          ['用水量', fmt(r.water) + ' m³'],
-          ['用电量', fmt(r.power) + ' kWh'],
-        ])
-      )
-    case 'pickup':
-      return (
-        feature('Truck', r.day + ' ' + r.slot, tons(r.amount), r.plate || '预约收水') +
-        facts([
-          ['实际收运', tons(r.collected)],
-          ['中心接收', tons(r.received)],
-        ])
-      )
-    case 'outlet':
-      return (
-        feature('Recycle', r.period + ' 处理量', tons(r.treated), r.outfall) +
-        facts([
-          ['排放量', tons(r.discharged)],
-          ['回用量', tons(r.reuse)],
-        ])
-      )
-    case 'quality':
-      return (
-        feature(
-          'ScanLine',
-          r.indicator,
-          r.reading + ' ' + r.unit,
-          (r.reading > r.limit ? '超过' : '未超过') + '填报对照值 ' + r.limit + ' ' + r.unit,
-        ) +
-        facts([
-          ['报告编号', r.reference],
-          ['检测单位', r.lab],
-        ])
-      )
-  }
+  return download + btn(icon('Plus', 16) + '新增' + categories[kind][0], () => editSheet(c, kind), 'primary')
 }
 
-export function waterDesk(c, kinds) {
+function reports(c, rows) {
+  const current = c.today.slice(0, 4)
+  const years = new Set([current, String(Number(current) - 1), ...rows.map((r) => r.year).filter(Boolean).map(String)])
+  const year = years.has(c.group) ? c.group : current
+  const reported = new Set(rows.filter((r) => String(r.year) === year && ['审核中', '已备案'].includes(r.status)).map((r) => r.company))
+  const expected = c.data.companies.filter((r) => r.type === '产废企业' && r.status === '正常')
+  const pending = expected.filter((r) => !reported.has(r.name))
+  const counts = [['应报', expected.length], ['已报', expected.length - pending.length], ['未报', pending.length]]
+  const links = [...years].sort().reverse().map((y) =>
+    link(esc(y) + ' 年', 'outfall/quality?group=' + y, y === year ? 'primary compact' : 'compact')).join('')
+  return '<section class="ww-summary"><div class="flex">' + links + '</div><div class="flex">' +
+    counts.map(([label, count]) => '<span>' + label + ' <b>' + count + '</b> 家</span>').join('') +
+    '</div><small>按可见范围内正常产废企业统计，审核中、已备案计入已报。下方台账可单独筛选年度。</small>' +
+    (pending.length ? '<details><summary>查看未报企业</summary>' + pending.map((r) => esc(r.name)).join('、') + '</details>' : '') + '</section>'
+}
+
+function filters(kind) {
+  const basic = [['status', '全部状态'], ['zone', '全部辖区']]
+  if (kind === 'pickup' || kind === 'manifest') {
+    return [...basic, ['destination', '处理中心'], ['waterType', '废水类别'], ['day', '预约日期'],
+      ['workDay', '作业日期'], ['collectDay', '收运日期'], ['receiveDay', '接收日期']]
+  }
+  if (kind === 'annual' || kind === 'quality') return [...basic, ['year', '全部年度']]
+  if (kind === 'agreement') return [...basic, ['destination', '处理中心']]
+  return basic
+}
+
+
+function instruction(c, kind) {
+  if (kind === 'pickup') {
+    if (c.role === '驾驶员') return '核对派车信息，上传现场影像后登记实际收运日期、水量和计量依据。'
+    if (c.role === '处置员') return '回复作业时间并派车，接收后登记处理回执、上传凭证并发起对账。'
+    if (c.role === '审批员') return '核查监管对象属性及接收资质。核验通过后由企业向处理中心提交申请。'
+  }
+  return categories[kind][2]
+}
+
+let navId = 0
+function navigation(c, kinds, current, list) {
+  const viewer = c.current ?? c.role
+  const id = 'ww-tabs-' + ++navId
+  queueMicrotask(() => {
+    const tabs = document.getElementById(id)
+    const active = tabs?.querySelector('[aria-current]')
+    if (active) tabs.scrollLeft = active.offsetLeft - (tabs.clientWidth - active.offsetWidth) / 2
+  })
+  return '<nav id="' + id + '" class="ww-tabs" aria-label="废水业务">' + kinds.map((kind) =>
+    '<a href="#' + waterPath(viewer, kind) + '" data-water-tab="' + kind + '"' +
+    (kind === current ? ' aria-current="page"' : '') + '>' + waterTitle(viewer, kind) +
+    '<b>' + list(kind).length + '</b></a>').join('') +
+    btn('收件箱', () => openWaterHub('inbox'), 'ghost compact') +
+    (canVisit(viewer, 'balance') ? link('水平衡', 'balance', 'compact ghost') : '') + '</nav>'
+}
+
+export function waterDesk(c, embeddedKind = '') {
+  const viewer = c.current ?? c.role
+  const kinds = waterKinds(viewer)
   const records = c.data.dossiers
-  const selected = records.find((r) => r.id === c.pageId)
-  const kind = kinds.find((k) => k === c.pageId || k === selected?.kind) ?? kinds[0]
-  const [name, glyph, tip] = categories[kind]
-  const rows = priority(
-    records.filter((r) => r.kind === kind),
-    c.pageId,
-  )
-  const head = `<nav class="ext-tabs" aria-label="废水业务">${kinds.map((k) => `<a href="#${c.page}/${k}" aria-current="${k === kind ? 'page' : 'false'}">${icon(categories[k][1])}${categories[k][0]}<b>${records.filter((r) => r.kind === k).length}</b></a>`).join('')}</nav>`
-  const parentKind = kind === 'annual' ? 'agreement' : kind === 'pickup' ? 'annual' : ''
-  const validAgreement = (a) => a.kind === 'agreement' && a.status === '合同有效' && a.expiry >= c.today
-  const ready =
-    !parentKind ||
-    records.some((r) =>
-      parentKind === 'agreement'
-        ? validAgreement(r)
-        : r.kind === 'annual' &&
-          r.status === '通过审核' &&
-          records.some((a) => a.id === r.parent && validAgreement(a)),
-    )
-  const tools = c.can(kind === 'outlet' ? '处置员' : '企业经办人')
-    ? ready
-      ? btn(icon('Plus', 16) + '新增' + name, () => editSheet(c, kind), 'primary')
-      : link(parentKind === 'annual' ? '先办理年度计划' : '先办理转移合同', 'water/' + parentKind, 'primary')
-    : ''
-  const related = parentKind && ready ? link('查看' + categories[parentKind][0], 'water/' + parentKind) : ''
-  const keys = Object.keys(fields).filter(
-    (k) => k !== 'name' && k !== 'status' && rows.some((r) => r[k] != null),
-  )
-  const stage = `<div class="bar ext-tip">${info(tip)}<div class="flex">${related}${link('水平衡', 'balance')}${c.page === 'water' ? link('处理中心', 'outfall') : link('企业申报', 'water')}</div></div>`
-  if (!rows.length) {
-    const steps = {
-      filing: ['选择企业与申报工艺', '保存并提交报备', '审批员核实'],
-      agreement: ['企业登记合同', '处理中心确认', '关联年度计划'],
-      annual: ['选择有效合同', '填写转移量及污染物', '审批员审核'],
-      monthly: ['登记期初与产生量', '填写期末储量及能耗', '核对水平衡'],
-      pickup: ['选择已审核计划', '中心受理并派车', '司机确认收水', '中心核对接收'],
-      outlet: ['填写处理中心库存', '登记处理去向', '复核排口水量'],
-      quality: ['登记检测报告', '填写指标与对照值', '上传佐证并复核'],
-    }[kind]
-    return workArea(
-      head,
-      stage,
-      `<section class="ext-start"><div class="bar"><h2>${name}</h2>${tools || '<span>切换至对应演示岗位可新增</span>'}</div>
- <div class="ext-steps">${steps.map((step, i) => `<span><b>0${i + 1}</b>${step}</span>`).join('')}</div>
- <small>尚未登记${name}。仅使用虚构演示资料。</small></section>`,
-    )
+  const selected = records.find((r) => r.id === c.pageId && kinds.includes(r.kind))
+  const fallback = c.page === 'outfall' && kinds.includes('pickup') ? 'pickup' : kinds[0]
+  const kind = embeddedKind || selected?.kind || c.pageId || fallback
+  const manifest = kind === 'manifest'
+  const list = (key) => records.filter((r) => key === 'manifest' ? isManifest(r) : r.kind === key)
+  const head = embeddedKind ? '' : navigation(c, kinds, kind, list)
+  const validId = !c.pageId || c.pageId === kind || (manifest ? selected && isManifest(selected) : selected?.kind === kind)
+  if (!kinds.includes(kind) || !validId) {
+    return '<section class="ww-desk">' + head + '<div class="ww-empty">当前单据不可见或已失效，请选择其他台账。</div></section>'
   }
-  return workArea(
-    head,
-    stage,
-    table({
-      title: name,
-      rows,
-      search: '搜索单位、编号或月份',
-      actions: tools,
-      filters: [
-        ['status', '全部状态'],
-        ['zone', '全部辖区'],
-      ],
-      visual: deck({ ...c, page: c.page + '-' + kind }, '单据卡', glyph, (r) =>
-        card(c, r, {
-          title: r.company,
-          sub: r.destination || r.zone,
-          status: r.status,
-          body: body(r),
-          tone: r.status === '退回修改' ? 'amber' : r.status === '已登记' ? 'teal' : 'blue',
-          actions: actions(c, r),
-        }),
-      ),
-      columns: [
-        ...keys.map((k) => [caption(k, kind), k]),
-        ['状态', (r) => tag(r.status)],
-        ['操作', (r) => actions(c, r)],
-      ],
-    }),
-  )
+  const all = list(kind)
+  const rows = selected ? [selected] : all
+  const profiles = approvedProfiles(records)
+  const title = waterTitle(viewer, kind)
+  const tools = selected ? link('查看全部' + title, waterPath(viewer, kind)) : newRecord(c, kind, profiles)
+  const help = rows.length ? '<details><summary>办理说明</summary><p>' + esc(instruction(c, kind)) + '</p></details>' : ''
+  const heading = embeddedKind || tools ? '<header class="ww-heading"><div>' +
+    (embeddedKind ? '<h2>' + title + '</h2>' : '') + help + '</div><div>' + tools + '</div></header>' : ''
+  const stats = kind === 'quality' && !selected ? reports(c, all) : ''
+  const content = rows.length
+    ? ledgerList({ c, title, rows, filters: filters(kind), profiles, manifest, help: heading ? '' : help })
+    : '<div class="ww-empty"><strong>当前范围暂无' + title + '记录</strong><small>' + esc(instruction(c, kind)) + '</small></div>'
+  return '<section class="ww-desk" data-water-kind="' + kind + '">' + head + heading + stats + content + '</section>'
 }

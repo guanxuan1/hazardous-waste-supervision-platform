@@ -1,0 +1,131 @@
+dialog:has(.ww-editor, .ww-preview) {
+  width: min(880px, 94vw);
+}
+.ww-group,
+.ww-file,
+.ww-version {
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding: 14px;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.ww-group legend,
+.ww-version summary {
+  font-weight: 600;
+}
+.ww-group small,
+.ww-file small {
+  display: block;
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+}
+.ww-checks,
+.ww-line {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  margin-block: 10px;
+}
+.ww-line {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+}
+.ww-line:has(.ww-limit) {
+  grid-template-columns: 1fr auto 1fr auto;
+}
+.ww-line:has([data-key='indicator']) {
+  grid-template-columns: 1.35fr 1fr .9fr 1fr auto;
+}
+.ww-line label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13px;
+}
+.ww-line input,
+.ww-line select {
+  min-width: 0;
+  width: 100%;
+}
+.ww-limit {
+  align-self: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+.ww-checks label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  cursor: pointer;
+}
+.ww-checks input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
+  flex: none;
+  accent-color: #157e62;
+}
+.ww-needed > label::after {
+  content: ' *';
+  color: var(--at-danger, #bd503b);
+}
+.ww-help {
+  margin: 0 0 16px;
+  color: var(--muted);
+}
+.ww-preview img,
+.ww-preview object {
+  width: 100%;
+  max-height: 70dvh;
+  object-fit: contain;
+}
+.ww-preview object { height: 70dvh; }
+.ww-file,
+.ww-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+.ww-file > div:first-child {
+  flex: 1 1 310px;
+  min-width: 0;
+}
+.ww-summary {
+  padding: 16px 20px;
+}
+.ww-summary small,
+.ww-summary details {
+  flex: 1 0 100%;
+  min-width: 0;
+}
+.ww-summary b {
+  font-size: 22px;
+  font-weight: 500;
+}
+.ww-summary summary,
+.ww-version summary {
+  cursor: pointer;
+}
+.ww-version[open] summary {
+  margin-bottom: 12px;
+}
+.ww-warn { color: var(--at-warn, #ffca86); }
+@media (max-width: 680px) {
+  .ww-group { padding: 12px; }
+  .ww-checks,
+  .ww-line,
+  .ww-line:has(.ww-limit),
+  .ww-line:has([data-key='indicator']) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ww-line + .ww-line {
+    border-top: 1px solid var(--line);
+    padding-top: 14px;
+  }
+  .ww-line .btn { justify-self: end; }
+}
