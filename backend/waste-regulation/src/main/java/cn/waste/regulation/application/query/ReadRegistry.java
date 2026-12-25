@@ -14,16 +14,12 @@ import static cn.waste.regulation.domain.Values.require;
 import static cn.waste.regulation.domain.Values.ADMIN;
 
 public record ReadRegistry(RegistryRepository repository) {
-    public Registry preview() {
-        return repository.preview();
-    }
-
     public Registry state() {
         return repository.read();
     }
 
     private Registry visible(Actor actor) {
-        return AccessPolicy.view(actor == null ? preview() : state(), actor);
+        return AccessPolicy.view(state(), actor);
     }
 
     public Map<String,Object> trace(Actor actor, String ref) {
@@ -39,9 +35,9 @@ public record ReadRegistry(RegistryRepository repository) {
             require(actor != null && ("调度员".equals(actor.role()) || ADMIN.equals(actor.role())),
                     "请由调度员核对车辆", 403);
             require(ids.size() == 1, "手动选车请指定一笔任务");
-            return LoadOptimizer.manualOptions(visible(actor), ids.getFirst());
+            return LoadOptimizer.manualOptions(AccessPolicy.forPlanning(state(),actor,ids), ids.getFirst());
         }
-        return LoadOptimizer.run(visible(actor), ids, options);
+        return LoadOptimizer.run(AccessPolicy.forPlanning(state(), actor, ids), ids, options);
     }
 
     public Evidence download(String id) {

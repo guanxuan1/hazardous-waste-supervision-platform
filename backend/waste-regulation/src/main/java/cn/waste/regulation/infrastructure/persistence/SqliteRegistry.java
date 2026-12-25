@@ -8,6 +8,7 @@ import cn.waste.regulation.domain.model.Evidence;
 import cn.waste.regulation.domain.model.LoginAccount;
 import cn.waste.regulation.domain.model.Registry;
 import cn.waste.regulation.domain.repository.AccountRepository;
+import cn.waste.regulation.domain.repository.RegistrationRepository;
 import cn.waste.regulation.domain.repository.RegistryRepository;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
@@ -19,12 +20,13 @@ import java.sql.*;
 import java.util.*;
 import java.util.function.BiFunction;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * Keeps the existing SQLite contract. A writer obtains the lock before reading
  * the global version. Failures roll back history, sequence counters and files.
  */
-public final class SqliteRegistry implements RegistryRepository, AccountRepository {
+public final class SqliteRegistry implements RegistryRepository, AccountRepository, RegistrationRepository {
     private static final TypeReference<LinkedHashMap<String,Object>> RECORD = new TypeReference<>() {};
     private static final TypeReference<Map<String,List<Map<String,Object>>>> SNAPSHOT = new TypeReference<>() {};
     private final ObjectMapper json;
@@ -42,6 +44,7 @@ public final class SqliteRegistry implements RegistryRepository, AccountReposito
             transaction(true, c -> {
                 initialize(c);
                 new SqliteAccounts(c, json).initialize();
+                new SqliteRegistrations(c, json).initialize();
                 return null;
             });
         } catch (IOException | SQLException e) {
@@ -120,12 +123,9 @@ public final class SqliteRegistry implements RegistryRepository, AccountReposito
         }
     }
 
-    @Override
-    public Registry preview() {
-        // Visitors can explore the built-in examples, never a projection of live customer records.
-        var data = demo();
-        Values.PREFIX.keySet().forEach(kind -> data.putIfAbsent(kind, new ArrayList<>()));
-        return DemoPlateAliases.snapshot(new Registry(1L, data));
+    /** Original accounts for validating local demo aliases at startup. */
+    public List<Map<String,Object>> demoUsers() {
+        return demo().get("users");
     }
 
     private Map<String,List<Map<String,Object>>> demo() {
@@ -258,6 +258,26 @@ public final class SqliteRegistry implements RegistryRepository, AccountReposito
     @Override
     public Actor changeAccount(Actor actor, Function<LoginAccount, LoginAccount> change) {
         return transaction(true, c -> new SqliteAccounts(c, json).change(actor, change));
+    }
+
+    @Override public List<String> registrationZones() {
+        return transaction(false, c -> new SqliteRegistrations(c, json).zones());
+    }
+
+    @Override public Map<String,Object> applyRegistration(Map<String,Object> form, String hash, boolean recovery) {
+        return transaction(true, c -> new SqliteRegistrations(c, json).apply(form, hash, recovery));
+    }
+
+    @Override public Map<String,Object> registrationProgress(String id, Predicate<String> check, Map<String,Object> changes) {
+        return transaction(!changes.isEmpty(), c -> new SqliteRegistrations(c, json).progress(id, check, changes));
+    }
+
+    @Override public List<Map<String,Object>> pendingRegistrations(Actor actor) {
+        return transaction(false, c -> new SqliteRegistrations(c, json).pending(actor));
+    }
+
+    @Override public Map<String,Object> reviewRegistration(Actor actor, String id, int revision, String decision, String note) {
+        return transaction(true, c -> new SqliteRegistrations(c, json).review(actor, id, revision, decision, note));
     }
 
     @Override
