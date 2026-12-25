@@ -13,12 +13,27 @@
   font-weight: normal;
 }
 .runtime-model-grid {
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
   gap: 12px;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.runtime-model-grid:has(details[open]) {
+  align-items: start;
+}
+.runtime-models > section > .hint {
+  display: block;
+  margin: 0 0 12px;
+}
+.runtime-models > section > .hint strong {
+  display: inline-block;
+}
+.runtime-models > section > .kpis {
+  margin-bottom: 12px;
 }
 .runtime-model {
   display: flex;
+  flex: 1 1 calc(25% - 9px);
+  min-width: 0;
   flex-direction: column;
   gap: 10px;
   overflow-wrap: anywhere;
@@ -57,13 +72,24 @@
   margin: 0;
   color: var(--muted);
 }
+.runtime-model details .btn {
+  margin-top: 10px;
+}
+.model-sheet {
+  display: grid;
+  gap: 14px;
+  overflow-wrap: anywhere;
+}
+.model-sheet .kv > div {
+  min-width: 0;
+}
 @media (max-width: 1280px) {
-  .runtime-model-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .runtime-model {
+    flex-basis: calc(50% - 6px);
   }
 }
 @media (max-width: 680px) {
-  .runtime-model-grid {
-    grid-template-columns: minmax(0, 1fr);
+  .runtime-model {
+    flex-basis: 100%;
   }
 }
