@@ -1,13 +1,17 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { imsHref, type ImsRoute } from '../../features/portal/content/catalog'
+import { usePortalSession } from './Login'
 
 export function usePortalNavigation() {
-  return useContext(NavigateContext)
+  const navigate = useContext(NavigateContext)
+  if (!navigate) throw Error('门户未初始化导航')
+  return navigate
 }
 
 const NavigateContext = createContext<((href: string) => void) | null>(null)
 
 export function TransitionProvider({ children }: { children: ReactNode }) {
+  const { user, setOpen } = usePortalSession()
   const [state, setState] = useState<'outgoing' | null>(null)
   const pending = useRef<number | null>(null)
 
@@ -25,6 +29,10 @@ export function TransitionProvider({ children }: { children: ReactNode }) {
   }, [])
 
   function navigate(href: string) {
+    if (!user) {
+      setOpen(true)
+      return
+    }
     if (pending.current !== null) return
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
       window.location.assign(href)
@@ -47,30 +55,31 @@ type Props = {
   children: ReactNode
   className?: string
   id?: string
+  current?: boolean
 }
 
-export function ImsLink({ to, children, className, id }: Props) {
-  const navigate = useContext(NavigateContext)
-  const href = imsHref(to)
+export function ImsLink({ to, children, className, id, current }: Props) {
+  const navigate = usePortalNavigation()
+  const { user } = usePortalSession()
   return (
     <a
-      href={href}
+      href={user ? imsHref(to) : '/#login'}
+      aria-haspopup={user ? undefined : 'dialog'}
+      aria-current={current || undefined}
       className={className}
       id={id}
       onClick={(event) => {
         if (
-          !navigate ||
           event.defaultPrevented ||
           event.button !== 0 ||
           event.metaKey ||
           event.ctrlKey ||
           event.shiftKey ||
-          event.altKey ||
-          matchMedia('(prefers-reduced-motion: reduce)').matches
+          event.altKey
         )
           return
         event.preventDefault()
-        navigate(href)
+        navigate(imsHref(to))
       }}
     >
       {children}

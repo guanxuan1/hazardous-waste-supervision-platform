@@ -2,16 +2,18 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 're
 import { Icon } from '../Icon'
 import { AccountError, changeProfile, getProfile, type AccountProfile, type AccountUser } from './api'
 import { EmployeeFields, LoginFields, SecurityFields, readAccountForm } from './AccountForms'
+import { entries, Registration, type Entry } from './Registration'
 import './account.css'
+import { businessEnd, landingFor } from './audience'
 
-type Screen = 'profile' | 'security' | 'team' | 'invite'
+type Screen = 'profile' | 'security' | 'team' | 'invite' | Entry
 const kinds = { company: '企业账号', employee: '员工账号', platform: '平台账号' }
 
 interface Props {
   close: () => void
   sync: (user: AccountUser | null, changed: boolean) => void | Promise<void>
   blocked?: boolean
-  workspaceHref?: string
+  portal?: boolean
 }
 
 function Profile({ user, edit }: { user: AccountUser; edit: () => void }) {
@@ -24,7 +26,7 @@ function Profile({ user, edit }: { user: AccountUser; edit: () => void }) {
         <div>
           <strong>{user.name}</strong>
           <span>
-            {kinds[user.type]} · {user.role}
+            {businessEnd(user)} · {kinds[user.type]} · {user.role}
           </span>
         </div>
       </div>
@@ -98,7 +100,7 @@ function Team({ profile, go }: { profile: AccountProfile; go: (screen: Screen) =
   )
 }
 
-export function AccountDialog({ close, sync, blocked, workspaceHref }: Props) {
+export function AccountDialog({ close, sync, blocked, portal }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const [profile, setProfile] = useState<AccountProfile | null>(null)
   const [screen, setScreen] = useState<Screen>('profile')
@@ -107,6 +109,8 @@ export function AccountDialog({ close, sync, blocked, workspaceHref }: Props) {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const user = profile?.user ?? null
+  const demoName = user?.type === 'platform' && profile?.demoLogins?.[user.account]
+  const displayUser = user && demoName ? { ...user, account: demoName } : user
   const company = user?.type === 'company'
   const disabled = pending || blocked
 
@@ -148,9 +152,9 @@ export function AccountDialog({ close, sync, blocked, workspaceHref }: Props) {
     setScreen(next)
   }
 
-  function enter() {
+  function enter(actor: AccountUser) {
     close()
-    if (workspaceHref) window.location.assign(workspaceHref)
+    if (portal) window.location.assign('/ims/#' + landingFor(actor))
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -167,7 +171,7 @@ export function AccountDialog({ close, sync, blocked, workspaceHref }: Props) {
       const next = await changeProfile(command)
       await sync(next.user, true)
       if (command.action === 'logout') return close()
-      if (command.action === 'login' && !next.user?.initial) return enter()
+      if (command.action === 'login' && next.user && !next.user.initial) return enter(next.user)
       setProfile(next)
       if (command.action === 'employees') go('team', '员工账号已创建。')
       else go('profile', command.action === 'update' ? '账号信息已更新。' : '')
@@ -183,12 +187,13 @@ export function AccountDialog({ close, sync, blocked, workspaceHref }: Props) {
     }
   }
 
-  const title = !profile ? '危废监管平台' : user ? '个人中心' : '登录危废监管平台'
+  const entry = screen === 'register' || screen === 'progress' || screen === 'recover' ? screen : null
+  const title = !profile ? '危废监管平台' : user ? '个人中心' : entry ? entries[entry] : '登录危废监管平台'
   const editing = screen === 'invite' || screen === 'security'
   return (
     <dialog
       ref={ref}
-      className="account-dialog"
+      className={'account-dialog' + (entry === 'register' ? ' is-enrollment' : '')}
       aria-labelledby="account-title"
       onCancel={(e) => {
         e.preventDefault()
@@ -258,19 +263,21 @@ export function AccountDialog({ close, sync, blocked, workspaceHref }: Props) {
           ) : (
             <p role="status">正在读取账号信息…</p>
           )
+        ) : !user && entry ? (
+          <Registration mode={entry} busy={!!disabled} setBusy={setPending} back={() => go('profile')} />
         ) : user && company && screen === 'team' ? (
           <Team profile={profile} go={go} />
         ) : (
           <form key={user ? screen : 'login'} onSubmit={submit}>
             <fieldset disabled={disabled}>
-              {!user ? (
-                <LoginFields />
+              {!displayUser ? (
+                <LoginFields demoLogins={profile.demoLogins} />
               ) : screen === 'security' ? (
-                <SecurityFields user={user} />
+                <SecurityFields user={displayUser} />
               ) : screen === 'invite' && company ? (
                 <EmployeeFields roles={profile.roles} />
               ) : (
-                <Profile user={user} edit={() => go('security')} />
+                <Profile user={displayUser} edit={() => go('security')} />
               )}
               <div className="account-actions">
                 {!user ? (
@@ -296,13 +303,20 @@ export function AccountDialog({ close, sync, blocked, workspaceHref }: Props) {
                     <button type="submit" className="account-secondary">
                       {pending ? '退出中…' : '退出登录'}
                     </button>
-                    <button type="button" className="account-primary" onClick={enter}>
-                      {workspaceHref ? '进入工作台' : '返回工作台'}
+                    <button type="button" className="account-primary" onClick={() => enter(user)}>
+                      {portal ? '进入工作台' : '返回工作台'}
                       <Icon name="launch" />
                     </button>
                   </>
                 )}
               </div>
+              {!user && (
+                <div className="account-entry-links">
+                  {(Object.keys(entries) as Entry[]).map(key => (
+                    <button type="button" key={key} onClick={() => go(key)}>{entries[key]}</button>
+                  ))}
+                </div>
+              )}
             </fieldset>
           </form>
         )}

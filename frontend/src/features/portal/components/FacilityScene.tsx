@@ -61,9 +61,7 @@ export function FacilityScene() {
     history.replaceState(history.state, '', '#modules/' + modules[next].route)
   }
   function enter(i: number) {
-    const href = imsHref(modules[i].route)
-    if (navigate) navigate(href)
-    else location.assign(href)
+    navigate(imsHref(modules[i].route))
   }
 
   useEffect(() => {
@@ -116,7 +114,7 @@ export function FacilityScene() {
       last = 0,
       stepped = -Infinity
     const restore = () => {
-      if (location.hash === '#flow') return
+      if (location.hash === '#flow' || location.hash === '#login') return
       const next = initialChapter()
       if (next === gallery) move(initial() - position.current)
       select(next, true)
@@ -303,10 +301,10 @@ export function FacilityScene() {
           </div>
           <nav aria-label="模块索引" className="module-strip">
             {modules.map((item, i) => (
-              <a key={item.route} href={imsHref(item.route)} aria-current={i === index ? 'true' : undefined}>
+              <ImsLink key={item.route} to={item.route} current={i === index}>
                 <small>{numberLabel(i)}</small>
                 {item.name}
-              </a>
+              </ImsLink>
             ))}
           </nav>
         </>

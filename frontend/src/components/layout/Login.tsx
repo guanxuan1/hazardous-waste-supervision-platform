@@ -1,12 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { imsHref } from '../../features/portal/content/catalog'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { AccountDialog } from '../account/AccountDialog'
 import { getProfile, identityChanged, type AccountUser } from '../account/api'
 import { Icon } from '../Icon'
 import './login.css'
 
-export function Login() {
-  const [open, setOpen] = useState(false)
+function useSession() {
+  const [open, setOpen] = useState(() => location.hash === '#login')
   const [user, setUser] = useState<AccountUser | null>(null)
   const request = useRef<AbortController | null>(null)
   const sync = useCallback((next: AccountUser | null) => {
@@ -15,8 +14,14 @@ export function Login() {
   }, [])
 
   useEffect(() => {
+    const login = () => {
+      if (location.hash !== '#login') return
+      history.replaceState(history.state, '', location.pathname + location.search)
+      setOpen(true)
+    }
     const refresh = () => {
       request.current?.abort()
+      setUser(null)
       const controller = new AbortController()
       request.current = controller
       getProfile(controller.signal)
@@ -38,16 +43,37 @@ export function Login() {
       setOpen(false)
       refresh()
     }
-    refresh()
+    if (location.hash === '#login') login()
+    else refresh()
+    window.addEventListener('hashchange', login)
     window.addEventListener('pageshow', restore)
     window.addEventListener('storage', changed)
     return () => {
       request.current?.abort()
+      window.removeEventListener('hashchange', login)
       window.removeEventListener('pageshow', restore)
       window.removeEventListener('storage', changed)
     }
   }, [])
 
+  return { user, open, setOpen, sync }
+}
+
+const SessionContext = createContext<ReturnType<typeof useSession> | null>(null)
+
+export function PortalSession({ children }: { children: ReactNode }) {
+  const session = useSession()
+  return <SessionContext.Provider value={session}>{children}</SessionContext.Provider>
+}
+
+export function usePortalSession() {
+  const session = useContext(SessionContext)
+  if (!session) throw Error('门户未初始化账号会话')
+  return session
+}
+
+export function Login() {
+  const { user, open, setOpen, sync } = usePortalSession()
   return (
     <>
       <button
@@ -61,7 +87,7 @@ export function Login() {
         <Icon name="account" />
         <span>{user ? user.name : '登录'}</span>
       </button>
-      {open && <AccountDialog sync={sync} close={() => setOpen(false)} workspaceHref={imsHref('registry')} />}
+      {open && <AccountDialog sync={sync} close={() => setOpen(false)} portal />}
     </>
   )
 }
