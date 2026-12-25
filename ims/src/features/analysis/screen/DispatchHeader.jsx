@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { Icon } from '../../../components/icons/Icon'
 import { useWorkspace } from '../../supervision/stores/workspace'
 import { ModuleMenu } from './ModuleMenu'
+import { businessEnd } from '../../../router/audience'
 
 const spaces = [
   ['dashboard', '调度驾驶舱', '看'],
@@ -27,6 +28,7 @@ export function DispatchHeader({
   onAccount,
   space,
   switchSpace,
+  pickView,
   pending,
   scene,
   layout,
@@ -37,6 +39,12 @@ export function DispatchHeader({
   const { state, field, finish, back } = scene
   const { pure, selection, tour, zone } = state
   const dashboard = space === 'dashboard'
+  const personal = businessEnd(current) === '产废企业端'
+  const views = personal ? [
+    ['booking', '收运预约', '约'],
+    ['handover', '现场交接', '交'],
+  ] : businessEnd(current) === '环境分局端' ? spaces.filter(([id]) => id !== 'campus') : spaces
+  const exit = personal ? ['#workbench', '返回工作台'] : ['#cockpit', '返回综合驾驶舱']
   const mapTools = dashboard || legacyTitle || space === 'monitor'
   const { loading, error, updated, load } = useWorkspace()
   const [full, setFull] = useState(false)
@@ -86,11 +94,11 @@ export function DispatchHeader({
         <h1 title={title}>收运调度</h1>
       </div>
       <nav className="dw-spaces" aria-label="收运工作区">
-        {spaces.map(([id, label, verb]) => (
+        {views.map(([id, label, verb]) => (
           <button
             key={id}
-            aria-current={space === id ? 'page' : undefined}
-            onClick={() => switchSpace(id)}
+            aria-current={(personal ? state.view : space) === id ? 'page' : undefined}
+            onClick={() => personal ? pickView(id) : switchSpace(id)}
             disabled={pending}
           >
             {label}
@@ -132,7 +140,7 @@ export function DispatchHeader({
             <Icon name="UserRound" size={16} />
           </button>
         )}
-        {!dashboard && (
+        {!dashboard && !personal && (
           <button
             className="dw-back"
             onClick={space === 'campus' ? back : finish}
@@ -178,7 +186,7 @@ export function DispatchHeader({
           <Icon name="Maximize" size={15} />
           <span>{full ? '退出全屏' : '全屏'}</span>
         </button>
-        <a href="#cockpit" aria-label="返回综合驾驶舱" title="返回综合驾驶舱">
+        <a href={exit[0]} aria-label={exit[1]} title={exit[1]}>
           <Icon name="X" size={16} />
         </a>
       </div>

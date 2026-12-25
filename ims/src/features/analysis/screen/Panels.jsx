@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
+import { businessEnd } from '../../../router/audience'
 import { cityPoint } from '../../logistics/domain/roadNetwork.js'
 import { Icon } from '../../../components/icons/Icon'
 import { compact, amount, total, colors } from './screenData'
 import { waterDetail } from '../../shared/water/desk'
+import { isManifest } from '../../shared/water/records'
 
 function Head({ icon, title, count, href, onHide, children }) {
   return (
@@ -154,7 +156,7 @@ export function FleetPanel({
   active,
 }) {
   const { queue, trucks } = model
-  const shortcut = c.role === '驾驶员' ? '司机任务反馈' : c.role === '处置员' ? '现场计量与交接' : '收运预约'
+  const shortcut = businessEnd(c.current ?? c.role) === '处置企业端' ? '司机任务反馈' : '收运预约'
   function pick(next) {
     if (next === '待派车' && mode !== 'dispatch') changeMode('dispatch')
     if (next !== '待派车' && mode === 'dispatch') changeMode('overview')
@@ -296,7 +298,7 @@ export function FleetPanel({
 }
 
 export function WaterPanel({ hideModule, model, month, setMonth, totals, focus, mode, changeMode }) {
-  const tickets = [...totals.waiting, ...totals.gaps]
+  const tickets = [...totals.waiting, ...totals.gaps, ...totals.matched]
   const estimated = model.waterOutlook.filter((row) => row.pickupWeekT != null)
   return (
     <section className="ds-panel ds-water">
@@ -356,7 +358,7 @@ export function WaterPanel({ hideModule, model, month, setMonth, totals, focus, 
               <div>
                 <strong>{compact(t.company)}</strong>
                 <b>
-                  {t.received != null ? '差 ' + amount(t.collected - t.received) : amount(t.collected)} 吨
+                  {t.received == null ? '收运 '+amount(t.collected) : t.received===t.collected ? '接收 '+amount(t.received) : '差 ' + amount(t.collected - t.received)} 吨
                 </b>
               </div>
               <p>
@@ -365,7 +367,7 @@ export function WaterPanel({ hideModule, model, month, setMonth, totals, focus, 
             </button>
           ))
         ) : (
-          <Empty>本月无待接收或量差单</Empty>
+          <Empty>本月暂无收运或接收记录</Empty>
         )}
       </div>
     </section>
@@ -604,6 +606,7 @@ export function Details({
   c,
   openBatch,
   openSite,
+  openWater,
   selection,
   company: r,
   task,
@@ -778,6 +781,7 @@ export function Details({
                     {d.amount != null && <p>登记 {amount(d.amount)} 吨</p>}
                     {d.kind === 'pickup' && (
                       <>
+                        {d.manifestNo && <p>联单号 {d.manifestNo}</p>}
                         <p>
                           收运 {amount(d.collected)} 吨 · 接收 {amount(d.received)} 吨
                         </p>
@@ -803,11 +807,19 @@ export function Details({
                     )}
                     {d.kind === 'quality' && (
                       <p>
-                        {d.indicator} {d.reading} {d.unit} · 对照值 {d.limit}
+                          {d.indicators?.length ? d.year+' 年 · '+d.indicators.length+' 项指标' : d.indicator+' '+d.reading+' '+d.unit+' · 对照值 '+d.limit}
                       </p>
                     )}
                     {['project', 'weekly'].includes(d.kind) ? (
                       <button onClick={() => openSite(d.source, true)}>查看周计划 →</button>
+                    ) : d.kind === 'pickup' ? (
+                      <>
+                        <button onClick={() => openWater('pickup', d.id)}>
+                          {d.mine ? d.taskLabel : '查看申请'} →
+                        </button>
+                        {isManifest(d) && <button onClick={() => openWater('manifest', d.id)}>查看联单 →</button>}
+                        <button onClick={() => openWater('evidence', d.id)}>核对凭证与回执 →</button>
+                      </>
                     ) : (
                       <button onClick={() => waterDetail(c, d)}>查看记录 →</button>
                     )}

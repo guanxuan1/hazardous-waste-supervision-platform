@@ -1,6 +1,8 @@
+import { businessEnd } from '../../../router/audience'
 import { useState, useMemo, useEffect, useLayoutEffect } from 'react'
 import { Accounts } from '../../../layouts/dialogs/Accounts'
 import { Icon } from '../../../components/icons/Icon'
+import { openWaterHub } from '../../shared/water/hub'
 import {
   buildModel,
   batchRoutes,
@@ -32,7 +34,7 @@ import './screen-work.css'
 import './command.css'
 
 import { DispatchHeader } from './DispatchHeader'
-import { DispatchKpis } from './DispatchKpis'
+import { DispatchKpis, CockpitSummary } from './DispatchKpis'
 import { CockpitLeft, CockpitRight, StageStrip, MapDrawers, MonitoringSummary } from './CockpitPanels'
 import { TaskCenter } from './TaskCenter'
 import { PlanningCenter } from './PlanningCenter'
@@ -122,6 +124,11 @@ export function DispatchScreen({ snapshot, current, entry, renderNavigation, ine
   }
   function openTasks(taskCenter = {}, nextZone = zone) {
     scene.enter('center', { taskCenter, zone: nextZone })
+  }
+  function openWater(kind, id) {
+    setTour(false)
+    setDrawer('')
+    openWaterHub(kind, id)
   }
   function openRisk(issue) {
     scene.enter(
@@ -234,7 +241,7 @@ export function DispatchScreen({ snapshot, current, entry, renderNavigation, ine
     const q = query.trim().toLowerCase()
     const exact = (...xs) => xs.some((x) => x && x.toLowerCase() === q)
     const issue = r.alarms.find((a) => exact(a.id))
-    const ticket = r.docs.find((t) => exact(t.id, t.reference)) || r.transferring.find((t) => exact(t.plate))
+    const ticket = r.docs.find((t) => exact(t.id, t.manifestNo, t.reference)) || r.transferring.find((t) => exact(t.plate))
     const device = r.hardware.find((d) => exact(d.id, d.name))
     const b = r.batch.find((b) => exact(b.id, b.receipt, b.manifest))
     if (b && (!scoped || mapJobs.some((item) => item.id === b.id))) return openBatch(b)
@@ -371,7 +378,7 @@ export function DispatchScreen({ snapshot, current, entry, renderNavigation, ine
     : [
         [
           'Building2',
-          ['企业经办人', '驾驶员', '处置员'].includes(current.role) ? '关联单位' : '监管单位',
+          ['产废企业端', '处置企业端'].includes(businessEnd(current)) ? '关联单位' : '监管单位',
           model.rows.length,
           '家',
           'overview',
@@ -466,6 +473,7 @@ export function DispatchScreen({ snapshot, current, entry, renderNavigation, ine
     },
     preview,
     hideModule: () => setDrawer(''),
+    openWater,
     model,
     mode,
     review,
@@ -550,7 +558,7 @@ export function DispatchScreen({ snapshot, current, entry, renderNavigation, ine
           </div>
         )}
         <DispatchHeader
-          {...{ scene, current, showNavigation, space, switchSpace, layout, model, setZone }}
+          {...{ scene, current, showNavigation, space, switchSpace, pickView, layout, model, setZone }}
           title={model.city ? '东莞市危废与废水调度大屏' : '危废与废水调度大屏'}
           pending={actions.pending}
           missing={initial.missing}
@@ -566,7 +574,9 @@ export function DispatchScreen({ snapshot, current, entry, renderNavigation, ine
           <PlanningCenter {...common} />
         ) : (
           <>
-            {!pure && !forecasting && !selection?.work && <DispatchKpis items={kpis} />}
+            {!pure && !forecasting && !selection?.work && (
+              dashboard ? <CockpitSummary items={kpis} model={model} openWater={openWater} /> : <DispatchKpis items={kpis} />
+            )}
             <div className="ds-main">
               {showLeft && (
                 <aside

@@ -52,7 +52,8 @@ export function screenEntry(snapshot, current, params) {
   const transit = id === 'in-transit' || (view === 'tracking' && !id)
   const defaults = { 企业经办人: bookings, 驾驶员: feedback, 处置员: scales }
   const targets = { ...taskAreas, tracking: gallery }
-  const area =
+  // The main navigation opens the shared cockpit. Preserve role queues for focused deep links.
+  const area = !view && !id && !metric ? board :
     (Object.hasOwn(targets, view) && targets[view]) ||
     (transit || (batch && !forecast && !plan) ? gallery : defaults[current.role] || board)
   const stage = transit
