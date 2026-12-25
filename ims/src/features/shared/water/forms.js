@@ -246,10 +246,12 @@ export function processSheet(c, r, action, title) {
   if (['approve', 'reject', 'retain', 'closeContract'].includes(action)) fields.push(reviewer(c))
   if (assignment) {
     const carriers = c.data.dossiers.map((p) => p.carrier).filter(Boolean)
+    const dispatcher = c.role === '调度员'
     fields.push(
-      carriers.length ? choose('carrier', '承运单位', carriers, '', { allowOther: true }) : text('carrier', '承运单位'),
-      choose('plate', '车牌', vehicles.map((v) => v.plate), '', { allowOther: true }),
-      choose('driver', '驾驶员', driverNames(c.data), '', { allowOther: true }),
+      dispatcher ? choose('carrier', '承运单位', [r.destination], r.destination)
+        : carriers.length ? choose('carrier', '承运单位', carriers, '', { allowOther: true }) : text('carrier', '承运单位'),
+      choose('plate', '车牌', vehicles.map((v) => v.plate), '', { allowOther: !dispatcher }),
+      choose('driver', '驾驶员', driverNames(c.data), '', { allowOther: !dispatcher }),
       text('licence', '道路运输证号'),
     )
   }
@@ -257,11 +259,25 @@ export function processSheet(c, r, action, title) {
     date('workDay', '作业日期', r.workDay || r.day, { min: r.day }),
     choose('workSlot', '作业时段', slots, r.workSlot || r.slot),
   )
-  if (['collect', 'receive'].includes(action)) fields.push(
-    date('actualDay', '实际日期', c.today, { min: action === 'collect' ? r.day : r.collectDay, max: c.today }),
-    tonnes('actual', action === 'collect' ? '实际收运量' : '实际接收量', 0.001),
-    text('sourceLabel', '计量依据及凭证号'),
+  if (['acceptPickup', 'arrivePickup'].includes(action)) fields.push(
+    text('company', '上门企业', r.company, { displayOnly: true }),
+    text('plate', '车牌及驾驶员', r.plate + ' · ' + r.driver, { displayOnly: true }),
+    text('workDay', '作业时间', (r.workDay || r.day) + ' · ' + (r.workSlot || r.slot), { displayOnly: true }),
+    text('waterType', '预约废水及水量', r.waterType + ' · ' + r.amount + ' 吨', { displayOnly: true }),
   )
+  if (['collect', 'receive'].includes(action)) {
+    const collect = action === 'collect'
+    const expected = collect ? r.amount : r.collected
+    const types = [...new Set([r.waterType, ...(r.items || []).map(item => item.waterType)].filter(Boolean))]
+    fields.push(
+      text('expectedType', collect ? '预约废水类别' : '收运废水类别', r.collectType || r.waterType, { displayOnly: true }),
+      text('expectedAmount', collect ? '预约水量（吨）' : '收运水量（吨）', expected, { displayOnly: true }),
+      choose('actualType', collect ? '现场核实废水类别' : '接收核实废水类别', types, '', { allowOther: true }),
+      date('actualDay', '实际日期', c.today, { min: collect ? r.workDay || r.day : r.collectDay, max: c.today }),
+      tonnes('actual', collect ? '实际收运量' : '实际接收量', 0.001),
+      text('sourceLabel', '计量依据及凭证号'),
+    )
+  }
   if (action === 'approve' && r.kind === 'quality') fields.push(
     choose('cmaChecked', '核对检测报告原件', ['已核对 CMA 章']),
   )
@@ -269,6 +285,10 @@ export function processSheet(c, r, action, title) {
     required: false, full: true, placeholder: '可列出多个字段或缺失材料',
   }))
   const tips = {
+    acceptPickup: '请核对派车信息和注意事项。' + (r.precautions || ''),
+    arrivePickup: '到达上门企业后确认，随后上传现场影像。',
+    collect: '核实废水类别并按现场计量填写。类别不符时请暂停收水，联系处理中心核查。',
+    receive: '核对废水类别，按实际接收量登记。与收运量不符时会生成量差核查工单。',
     requestCheck: '仅提交属地核查，核验通过后需另行提交处理中心。',
     submit: '本次提交给' + (['agreement', 'pickup'].includes(r.kind) ? r.destination : '属地分局') + '。',
     remind: '提醒本单当前承办人，不会重复创建申请。',
@@ -285,6 +305,7 @@ export function processSheet(c, r, action, title) {
     plate.addEventListener('change', () => {
       const vehicle = vehicles.find((v) => v.plate === plate.value)
       if (!vehicle) return
+      if (c.role === '调度员') driver.replaceChildren(new Option(vehicle.driver, vehicle.driver))
       if ([...driver.options].some((o) => o.value === vehicle.driver)) {
         driver.value = vehicle.driver
         driver.dispatchEvent(new Event('change'))

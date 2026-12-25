@@ -61,8 +61,9 @@ function filters(kind) {
 
 function instruction(c, kind) {
   if (kind === 'pickup') {
-    if (c.role === '驾驶员') return '核对派车信息，上传现场影像后登记实际收运日期、水量和计量依据。'
-    if (c.role === '处置员') return '回复作业时间并派车，接收后登记处理回执、上传凭证并发起对账。'
+    if (c.role === '调度员' && c.current?.companyId) return '回复本中心拉水作业时间，核对本单位车辆及驾驶员后派车。'
+    if (c.role === '驾驶员') return '接单后到达企业并确认，上传现场影像，核实废水类别并登记实测水量和计量依据。'
+    if (c.role === '处置员') return '回复作业时间并派车，接收时核对类别和水量，随后登记处理回执、上传凭证并发起对账。'
     if (c.role === '审批员') return '核查监管对象属性及接收资质。核验通过后由企业向处理中心提交申请。'
   }
   return categories[kind][2]
