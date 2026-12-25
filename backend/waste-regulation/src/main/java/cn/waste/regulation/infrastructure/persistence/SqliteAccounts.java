@@ -100,7 +100,7 @@ final class SqliteAccounts {
                 UPDATE auth_accounts SET revision=revision+1 WHERE type='platform' AND source_id IN (
                     SELECT u.id FROM records u JOIN records c
                     ON json_extract(u.body,'$.company')=json_extract(c.body,'$.name')
-                    WHERE c.id=? AND u.kind='users' AND json_extract(u.body,'$.role') IN ('企业经办人','处置员','驾驶员'))
+                    WHERE c.id=? AND u.kind='users' AND json_extract(u.body,'$.role') IN ('企业经办人','处置员','驾驶员','调度员'))
                 """)) {
             update.setString(1, companyId);
             update.executeUpdate();
@@ -141,16 +141,22 @@ final class SqliteAccounts {
             }
         }
         if (entry == null || !"platform".equals(entry.actor().type())) return entry;
-        String type = companyType(entry.actor().role());
-        if (type.isEmpty()) return entry;
+        var a=entry.actor();
+        String type = companyType(a.role());
+        if (type.isEmpty() || cityDispatch(a.role(),a.company())) return entry;
         try (var query = db.prepareStatement("""
-                SELECT 1 FROM records WHERE kind='companies' AND json_extract(body,'$.status')='正常'
-                    AND json_extract(body,'$.name')=? AND json_extract(body,'$.type')=? LIMIT 1
+                SELECT id, json_extract(body,'$.zone') FROM records
+                WHERE kind='companies' AND json_extract(body,'$.status')='正常'
+                    AND json_extract(body,'$.name')=? AND json_extract(body,'$.type')=?
                 """)) {
-            query.setString(1, entry.actor().company());
+            query.setString(1, a.company());
             query.setString(2, type);
             try (var row = query.executeQuery()) {
-                return row.next() ? entry : null;
+                if (!row.next()) return null;
+                // Resolve legacy platform positions against the live company, not the old user row's default zone.
+                var resolved=new Actor(a.id(),a.type(),a.account(),a.name(),a.phone(),a.role(),
+                        row.getString(1),a.company(),row.getString(2),a.revision(),a.initial());
+                return row.next() ? null : new LoginAccount(resolved,entry.passwordHash());
             }
         }
     }

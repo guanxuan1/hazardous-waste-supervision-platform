@@ -27,16 +27,21 @@ public record LoginAccount(Actor actor, String passwordHash) {
     public static String companyType(String role) {
         return switch (text(role)) {
             case "企业经办人" -> "产废企业";
-            case "处置员", "驾驶员" -> "处置单位";
+            case "处置员", "驾驶员", "调度员" -> "处置单位";
             default -> "";
         };
+    }
+
+    // Only the original city dispatch position is outside an enterprise. A missing mapping is not a city grant.
+    public static boolean cityDispatch(String role, String company) {
+        return "调度员".equals(role) && "园区监管中心".equals(company);
     }
 
     public static List<String> roles(Actor owner) {
         if (!"company".equals(owner.type())) return List.of();
         return switch (owner.role()) {
             case "企业经办人" -> List.of("企业经办人");
-            case "处置员" -> List.of("处置员", "驾驶员");
+            case "处置员" -> List.of("处置员", "驾驶员", "调度员");
             default -> List.of();
         };
     }
