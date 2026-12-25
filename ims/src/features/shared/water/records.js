@@ -83,6 +83,11 @@ export function nextStep(r) {
     if (r.kind === 'agreement') return '处理中心核对并确认合同'
     return r.workDay ? '处理中心受理派车' : '处理中心回复作业时间并安排车辆'
   }
+  if (r.status === '待转移') {
+    if (r.pickupStage === '待接单') return '等待驾驶员接单'
+    if (r.pickupStage === '已接单') return '驾驶员已接单，待确认到达'
+    return r.evidence?.photo ? '驾驶员核对废水类别和实收量' : '驾驶员上传现场影像'
+  }
   if (r.status === '已接收') {
     if (!r.receipt) return '处理中心登记处理回执'
     if (!r.evidence?.proofAt) return '处理中心上传处置凭证'
@@ -95,8 +100,7 @@ export function nextStep(r) {
     return r.effective === false ? '已保留为历史版本' : '可签订转移合同或申请信息变更'
   }
   return ({
-    待转移: r.evidence?.photo ? '驾驶员确认实际收水量' : '驾驶员上传现场影像并确认收水',
-    转移中: '处理中心核对实收量并确认接收',
+    转移中: '处理中心核对废水类别和实收量',
     合同有效: '可填报年度转移计划',
     注销待确认: '处理中心确认注销或保留合同',
     已备案: '可查看年度备案回执',

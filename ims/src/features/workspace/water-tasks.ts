@@ -51,14 +51,13 @@ export function deadline(r:Application) {
   return dates.join(' · ')
 }
 export function original(r:Application,role:string) {
-  const center = role==='处置员'||role==='驾驶员'
+  const center = role==='处置员'||role==='驾驶员'||(role==='调度员'&&r.mine)
   const path= r.kind==='quality'||(r.kind==='pickup'&&center)?'outfall/':'water/'
   return path+encodeURIComponent(r.id)
 }
 export function actionPath(r:Application,role:string) {
-  if(r.kind==='pickup'&&(
-    (r.status==='已接收' && (role==='处置员' || r.billing==='待企业确认')) ||
-    (r.status==='待转移' && role==='驾驶员'&&!r.evidence?.photo)
-  )) return 'governance/'+encodeURIComponent(r.id)
+  // The original pickup keeps the next driver action available after each refresh.
+  if(r.kind==='pickup' && r.status==='已接收' && (role==='处置员' || r.billing==='待企业确认'))
+    return 'governance/'+encodeURIComponent(r.id)
   return original(r,role)
 }

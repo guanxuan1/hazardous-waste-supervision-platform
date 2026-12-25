@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest'
 import { approvedProfiles, availableParents, isManifest, missingFiles, nextStep, procedures, requiredFiles } from './records.js'
 import { waterKinds, waterPath, waterTitle } from './sections'
+import { pickupAction } from '../../workspace/ledger'
+import { actionPath } from '../../workspace/water-tasks'
 
 test('四端废水标签与岗位及旧链接保持一致', () => {
   const all = ['filing', 'change', 'agreement', 'annual', 'pickup', 'manifest', 'quality', 'monthly', 'outlet']
@@ -62,4 +64,33 @@ test('草稿、核查及已提交申请不进入联单，兼容已接收的旧�
   expect(nextStep({ ...row, evidence: { determined: true } })).toContain('核验接收资质')
   expect(nextStep({ ...row, evidence: { determined: true, permitted: true } })).toContain('正式提交')
   for (const status of ['待转移', '转移中', '已接收']) expect(isManifest({ ...row, status })).toBe(true)
+})
+
+test('拉水联单按接单、到达、照片和两次实测推进，旧单沿用原来的进度', () => {
+  const row = { kind: 'pickup', status: '待转移' }
+  expect(nextStep({ ...row, pickupStage: '待接单' })).toContain('接单')
+  expect(nextStep({ ...row, pickupStage: '已接单' })).toContain('到达')
+  for (const pickupStage of ['已到达', undefined]) {
+    expect(nextStep({ ...row, pickupStage })).toContain('现场影像')
+    expect(nextStep({ ...row, pickupStage, evidence: { photo: true } })).toContain('核对废水类别')
+  }
+  expect(nextStep({ ...row, status: '转移中' })).toContain('处理中心核对废水类别和实收量')
+})
+
+test('调度和司机待办打开原单，核对证据时只显示当前可办的下一步', () => {
+  const row = { kind: 'pickup', id: 'YW-1', mine: true, status: '处理中心确认', taskRole: '处置员' }
+  expect(actionPath(row, '调度员')).toBe('outfall/YW-1')
+  expect(pickupAction(row)).toBe('reply')
+  expect(pickupAction({ ...row, repliedAt: '2026-12-17' })).toBe('approve')
+  expect(pickupAction({ ...row, mine: false })).toBeUndefined()
+  const assigned = { ...row, status: '待转移', taskRole: '驾驶员', evidence: { photo: false } }
+  for (const [pickupStage, step] of [['待接单', 'acceptPickup'], ['已接单', 'arrivePickup'], ['已到达', 'upload']]) {
+    const task = { ...assigned, pickupStage }
+    expect(actionPath(task, '驾驶员')).toBe('outfall/YW-1')
+    expect(pickupAction(task)).toBe(step)
+    expect(pickupAction({ ...task, mine: false })).toBeUndefined()
+  }
+  expect(pickupAction({ ...assigned, pickupStage: '已到达', evidence: { photo: true } })).toBe('collect')
+  expect(pickupAction({ ...row, status: '转移中' })).toBe('receive')
+  expect(actionPath({ ...row, status: '已接收' }, '处置员')).toBe('governance/YW-1')
 })

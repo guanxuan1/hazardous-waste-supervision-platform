@@ -57,6 +57,13 @@ export interface Entry extends Row {
   received?:number
   collected?:number
   driverNode?:string
+  pickupStage?:string
+  taskRole?:string
+  taskLabel?:string
+  mine?:boolean
+  repliedAt?:string
+  collectType?:string
+  receiveType?:string
   billing?:string
   readyAt?:string
   assignedAt?:string
@@ -68,6 +75,15 @@ export interface Entry extends Row {
 }
 export const entries=(data:Dataset)=>[...data.batches,...data.dossiers].filter(r=>
   'evidence' in r && r.evidence && (!('kind' in r)||r.kind==='pickup')) as Entry[]
+export function pickupAction(r:Entry) {
+  if(r.kind!=='pickup' || !r.mine) return
+  if(r.status==='处理中心确认' && r.taskRole==='处置员') return r.repliedAt?'approve':'reply'
+  if(r.status==='转移中' && r.taskRole==='处置员') return 'receive'
+  if(r.status!=='待转移' || r.taskRole!=='驾驶员') return
+  if(r.pickupStage==='待接单') return 'acceptPickup'
+  if(r.pickupStage==='已接单') return 'arrivePickup'
+  return r.evidence.photo?'collect':'upload'
+}
 export const billable=(r:Entry)=>r.evidence.closed===true && r.disposed!=null
 export const amount=(rows:Entry[])=>rows.reduce((sum,r)=>sum+Math.round((r.disposed??0)*1000),0)/1000
 export const pending=(r:Entry)=>['处理中心确认','待派车'].includes(r.status)
