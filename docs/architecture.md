@@ -5,7 +5,7 @@
 ```mermaid
 flowchart TD
   U[同源浏览器] --> P["/ 互动门户"]
-  P --> I["/ims/#workbench 统一工作区"]
+  P --> I["/ims/#registry 档案画廊"]
   I --> Z[Zustand 工作区]
   Z --> A[功能 API 与 Axios]
   A -->|/api/v1| S[Spring Security 和 MVC]
@@ -37,19 +37,25 @@ flowchart TD
 
 ## 模块画廊与构建资源
 
-`/` 从平台标志开场，`/#about` 介绍从产废申报到处置回执的业务流程。两段均可直接进入画廊，`/#modules/dispatch` 和旧地址 `/#modules/booking` 都能定位收运卡片，点击进入 `/ims/#cockpit/screen`。画廊使用用户提供的 Active-Theory 源码改编，保留材质、粒子、相机与指针效果。模型、纹理和字体位于 `frontend/public/assets/active`。本地预览在门户目录仅允许读取 `spine.raw`、`chainlink.raw`、`flower.raw` 三个几何资源。`scripts/smoke.mjs` 会检查模型数据长度和字体可用性。工作区无需加载 WebGL 场景。
+`/` 从平台标志开场，`/#about` 介绍从产废申报到处置回执的业务流程。两段均可直接进入画廊，`/#modules/dispatch` 和旧地址 `/#modules/booking` 都能定位收运卡片，登录且有权限时点击进入 `/ims/#cockpit/screen`。画廊使用用户提供的 Active-Theory 源码改编，保留材质、粒子、相机与指针效果。模型、纹理和字体位于 `frontend/public/assets/active`。本地预览在门户目录仅允许读取 `spine.raw`、`chainlink.raw`、`flower.raw` 三个几何资源。`scripts/smoke.mjs` 会检查模型数据长度和字体可用性。工作区无需加载 WebGL 场景。
 
 门户开场与画廊共用一个 WebGL 上下文和动画循环。切换时才合成两个场景。对话框打开时降低背景帧率，循环按当前打开状态恢复，避免组件卸载后丢失关闭通知。
 
 ## 页面和业务边界
 
-[工作台页面索引](../CONTRIBUTING.md)列出了每个模块的入口和共用逻辑。路径通过各模块 `menu.json` 匹配，由 `FeaturePage.tsx` 注册全部页面。空地址或未知地址进入 `#workbench`，旧 `#home` 进入 `#registry`。工作台首页、七个模块和公告共用 `WorkspaceLayout` 的顶栏、导航及弹窗。`WorkspaceFlow` 在首次访问时挂载对应的常规页面，只显示当前路由命中的页面。收运调度在同一布局的内容区挂载 `DispatchPage`。`router/navigation.ts` 按模块菜单的 `order`、`landing` 与 `pages` 生成顶部导航、默认入口和左侧二级菜单。返回门户时仍使用各模块的画廊地址。
+[工作台页面索引](../CONTRIBUTING.md)按源码模块登记路由。各模块 `menu.json` 提供页面信息，`FeaturePage.tsx` 负责注册。门户与工作区共用 `frontend/src/components/account/audience.ts`，依据登录会话中的岗位与机构确定业务端和首页。工作台通过 `ims/src/router/audience.ts` 过滤一级模块、当前模块页签与直达链接。顶栏只展示岗位模块与常用工具。全局搜索收到有效关键词后才查询授权范围内的匹配项。空地址、未知地址、旧 `#home` 及未授权地址进入当前身份首页。切换账号时重建工作区，防止沿用原有缓存。数据和办理授权仍由服务端执行，见[四端岗位与数据范围](backend/api-contracts.md#四端岗位与数据范围)。
+
+`#workbench` 显示当前岗位的待办、业务快捷入口与批次核对。常规页面通过 `SectionBar` 提供横向导航，废水办理沿用页面内的业务页签。`WorkspaceFlow` 仅显示当前页。收运调度在同一布局内挂载 `DispatchPage`，按岗位显示可用的地图工具。返回门户时沿用模块画廊地址。
+
+`features/shared/water/WaterHubHost.tsx` 挂在工作区布局中。业务页通过 `openWaterHub(kind, id)` 传递事项及可选编号。面板在当前授权快照中查找记录，复用单据表格、入驻审核、证据和收件箱。联单视图沿用拉水申请编号。切换主要页面或账号时卸载面板，业务写入仍携带原版本并经服务端鉴权。
 
 基础档案和溯源总览分别使用全宽环形画廊和交互图谱代替侧栏，进入后只显示目标页。溯源总览用现有批次、事件和档案快照构建十个环节，图谱与流程共用选中批次和环节。`trace-layout.ts` 按废物类别布局全部筛选结果并选取同企业或同接收单位的邻近连线。`useTraceCamera` 管理指针锚定缩放、双指手势、平移和复位。`TraceGraph` 以按钮呈现订单、类别和环节，`TraceField` 在 Canvas 中对同一批粒子执行球面投影和平面插值，并同步移动订单按钮。视角静止时复用粒子和连线底图，悬停高亮及流动光点在独立图层更新，切换悬停对象不重启动画。`TraceRecord` 提供流程记录弹窗，`declaration.ts` 的表格数据用于预览和按需加载的 Word 导出。动效可暂停，并遵循系统的减弱动态效果偏好。原批次列表保留在总览内。`usePageFlow` 缓存同一账号和岗位已访问的常规页面，按地址记住滚动位置。导航选中项、标题和可见内容由当前路由决定。滚动不会改写地址，切换页面时隐藏已访问的其他页面，保留表单事件和表格状态。统计图在接近视口时绘制。业务页可在哈希路径后用 `metric` 和 `group` 指定已登记的指标和分组。页面从当前数据快照计算明细，表格和图形视图共享该结果。切换指标时清空旧的表格筛选，刷新链接后可重新定位。表单从当前账号读取办理人姓名，办理命令由服务端核对会话、角色、所属企业及记录版本。
 
 收运入口 `DispatchPage.tsx` 复用 `features/analysis/screen/DispatchScreen.jsx`。`dispatchTarget` 将旧路径转成 `view`、`id` 和筛选参数，`screenEntry` 在当前会话可见的快照中定位。身份变化时重新挂载，清空勾选、表单和回放。`ScreenOperations` 在右栏挂载原有办理表单，保留版本检查和服务端授权。其余操作页继续通过 `OperationPage.tsx` 挂载。
 
-门户和工作区共用个人中心。会话 Cookie 只携带随机令牌，服务端根据账号编号和凭据版本解析当前身份。企业凭据绑定企业编号，员工继承企业，平台岗位关联原有用户档案。`SqliteAccounts` 在启动时增量创建凭据和审计表。`AccountService` 校验密码并约束可分配岗位，`AccessPolicy` 限制工作快照、附件和写操作。访客固定浏览脱敏的内置样本。外部统一身份和运营商号码核验尚未接入。
+门户和工作区共用个人中心。会话 Cookie 只携带随机令牌，服务端根据账号编号和凭据版本解析当前身份。企业凭据绑定企业编号，员工继承企业，平台岗位关联原有用户档案。`SqliteAccounts` 在启动时增量创建凭据和审计表。`AccountService` 校验密码并约束可分配岗位，`AccessPolicy` 限制工作快照、附件和写操作。门户公开介绍和登录注册。预览服务验证工作台 HTML 及旧入口的会话，失效时重定向到 `/#login`。数据接口单独验证会话，禁止缓存匿名拒绝响应。工作台仅接受带有效账号的快照，收到 401 返回门户。离开页面时隐藏工作区，从浏览器历史缓存恢复时重新加载，跨标签身份变更后重新验证。外部统一身份和运营商号码核验尚未接入。
+
+东莞默认预览通过 `scripts/preview.ps1` 启用 `waste.demo-logins`。仅东莞场景、回环监听且未启用容器模式时生效。`LocalInitialPasswords` 比对内置岗位样本，仅向四个入口对应的未改密样本分配各自的 6 位数字临时密码。登录框通过 `demoLogins` 显示四个业务端，用户选择后按需请求该样本岗位的临时密码。服务端按登录规则解析原编号，优先匹配已存在的登录账号，再核对编号与样本别名。其他岗位的临时口令仅通过本机管理员文件分发。业务授权、凭证版本与审计仍使用原身份。
 
 监管总览由 `verification-model.js` 汇总五类规则并按选中批次计算节点状态，`batch-picker.js` 在弹窗内筛选当前用户的可见批次，仅在确认选中时把批次编号交给 `verification-flow.js`。当前批次、环节选择和最近查看记录仅在已挂载的流程组件内维护。点位数据使用 `siteRows`，近邻结果使用 `anomalyRows`，风险线索复用 `risk-signals.js`。批次筛选不改变全量统计或工单过滤条件。规则明细沿用工作台弹窗、操作表格和导出。
 
@@ -82,7 +88,7 @@ flowchart TD
 
 ## 东莞离线场景
 
-`scripts/preview.ps1 -Landing dongguan` 通过 `WASTE_SCENARIO=dongguan` 切换空库种子与访客样本，默认使用单独的 `data/dongguan.sqlite3`。已有数据库不重写。原版演示仍使用 `state.json`。东莞测试数据来自 `demo/dongguan.json`。企业、产废点通过可选字段 `scenario`、`town`、`longitude` 和 `latitude` 提供 WGS84 模拟位置，沿用现有读取权限。未修改接口版本和写入契约。
+`scripts/preview.ps1 -Landing dongguan` 通过 `WASTE_SCENARIO=dongguan` 切换空库种子，默认使用单独的 `data/dongguan.sqlite3`。已有数据库不重写。原版演示仍使用 `state.json`。东莞测试数据来自 `demo/dongguan.json`。企业、产废点通过可选字段 `scenario`、`town`、`longitude` 和 `latitude` 提供 WGS84 模拟位置，沿用现有读取权限。未修改接口版本和写入契约。
 
 `demo/dongguan-routes.json` 由服务端 DongguanRoads 与工作台 roadNetwork 共同读取。0 至 22 号节点留给原版园区。东莞企业节点从 23 起，路径几何按同一编号查找。离线图的简化和速度假设见[测试指南](东莞场景测试指南.md)。
 
@@ -108,7 +114,7 @@ flowchart TD
 
 `DispatchCharts.jsx` 复用 `taskRows`，排除已批准待预约的批次，按申报日统计近 7 或 14 日的计划申报量、实际交接量、签收率与完成率。环比使用前一等长期间。四个地图抽屉互斥，独立于趋势和区域分布。地图总览的弧线按起终点去重，仅表达当日任务流向。道路定位、轨迹回放与预演仍使用原路径。
 
-`analysis/screen/ModuleMenu.jsx` 管理四个模块开关，按当前账号和角色将布尔值写入浏览器 localStorage，访客使用独立的访客偏好。存储不可用时仍能在当前页面操作。纯图与业务详情是临时视图，不写入偏好。布局切换保留同一个地图实例，按画布比例缩放平移偏移量。地图下方五阶段条独立于侧栏开关。开关不改变图层、专题筛选、权限或业务状态。
+`analysis/screen/ModuleMenu.jsx` 管理四个模块开关，按当前账号和角色将布尔值写入浏览器 localStorage。存储不可用时仍能在当前页面操作。纯图与业务详情是临时视图，不写入偏好。布局切换保留同一个地图实例，按画布比例缩放平移偏移量。地图下方五阶段条独立于侧栏开关。开关不改变图层、专题筛选、权限或业务状态。
 
 ## 模型快照
 

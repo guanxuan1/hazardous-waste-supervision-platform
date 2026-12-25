@@ -5,7 +5,7 @@
 | 方法和路径 | 调用场景 | 成功结果 |
 | --- | --- | --- |
 | GET `/api/v1/health` | 启动检查 | data 包含应用名和本机实例标识 |
-| GET `/api/v1/state` | 读取工作区、刷新 | data 包含 version、today、current、data、forecast。current 为当前账号或 null，内层 data 为按范围过滤的 19 类集合 |
+| GET `/api/v1/state` | 读取工作区、刷新 | data 包含 version、today、current、data、forecast。current 为已登录账号，内层 data 为按范围过滤的 19 类集合 |
 | GET `/api/v1/models/forecast` | 周预测 | 与同一版本工作区的 forecast 一致，含可见点位、参考样本及回测 |
 | GET `/api/v1/models/dispatch?ids=…` | 智能调度预演 | 版本、候选、排除原因、运力和 A/B/C 三套配载结果 |
 | GET `/api/v1/trace?ref=…` | 反查批次 | 12 个节点、核对结果、工单和可见的决定记录。参见[模型接口](lab-api.md) |
@@ -14,19 +14,52 @@
 
 ## 账户与会话
 
-所有写请求只接收同源 JSON。账号接口请求体上限 8192 字节。成功响应的 data 包含 `user`、`employees` 和 `roles`。用户字段为 id、type、account、name、phone、role、companyId、company、zone、initial。type 取 company、employee 或 platform，initial 表示仍使用初始密码。访客 user 为 null。服务端不返回口令或摘要。
+企业开户、受限补正、认领、找回与审批见[入驻接口说明](registration.md)。短信为演示，核准前不开放历史业务。
+
+## 零散工业废水
+
+授权会话通过 `GET /api/v1/state` 获取 `data.data.dossiers`。工作台按 `mine` 取本人待办，按 `recipient`、`taskRole`、`taskLabel` 显示去向，按 `dueDay`、`transferDueDay` 和对应超时字段展示时限。只读权限与办理权限分开。操作后刷新其他岗位页面，读取同号状态和 `events` 的机构、时间、意见。
+
+使用 `POST /api/v1/action`，传当前 version、key 为 dossiers、原单 id、action 与 fields。新增时 id 为空，kind 为 filing、change、agreement、annual、pickup 或 quality。修改关联单据用 parent。按材料用途 upload，草稿移除用 deleteFile。submit、withdraw、approve、reject 对应提交、撤回、批准、退回。回执及版本保存在 submissionReceipt 与 submissions。
+
+拉水依次使用 requestCheck、classify、verifyPermit、submit，支持 remind 与 reply。中心 approve 派车后上传现场影像，collect 和 receive 记录两次实际吨数，waterReceipt 登记等量处理量与回执，上传处置凭证后 reconcile、settle 对账。检测报告使用 indicators 数组，核对 cmaChecked 后返回 filingReceipt。演示日历默认周一至周五，JVM 属性 waste.water.holidays 和 waste.water.workdays 可指定假日和补班日期。
+
+## 已建档账号
+
+所有写请求只接收同源 JSON。账号接口请求体上限 8192 字节。账号资料响应的 data 包含 `user`、`employees` 和 `roles`。用户字段为 id、type、account、name、phone、role、companyId、company、zone、initial。type 取 company、employee 或 platform，initial 表示仍使用初始密码。访客 user 为 null。账号资料不包含口令或摘要。
+
+`demoLogins` 为原编号到中文登录账号的映射。默认空对象。仅本机东莞演示模式提供通过样本校验的四端入口，固定对应 demo01、demo05、demo02、demo08。其他岗位不列出。登录请求的 `account` 接受原编号、对应端名或有效的原中文岗位名，同一岗位共用登录次数限制。返回的 `user.account` 保留原编号。新密码、企业和员工账号沿用原有校验。
 
 | 路径 | 作用和字段 |
 | --- | --- |
 | GET `/api/v1/account` | 获取个人资料。企业主可查看可分配岗位，改初始密码后还可读取所属员工列表 |
+| POST `/api/v1/account/demo-pin` | 仅本机东莞演示启用，要求同源 Origin。传入选中的演示端中文名 `account`。仅对匹配且未改密的四个入口样本返回当前 6 位数字临时密码字符串，已改密、原编号、旧岗位名或未匹配的名称返回 null。未开放演示登录时返回 403。响应禁止缓存，不创建会话 |
 | POST `/api/v1/account/login` | account、password。企业首次凭档案名称和档案联系电话登录。原平台岗位由本机管理员分发独立临时口令 |
 | POST `/api/v1/account/logout` | 提交空对象，注销会话并清除 Cookie |
 | POST `/api/v1/account/update` | currentPassword 必填。password 为新密码，account 仅企业主可改，至少修改一项。初次更名必须同时修改初始密码 |
-| POST `/api/v1/account/employees` | 仅已改密的企业主。name、phone、password、role，account 默认取电话数字。所属企业取会话，禁止跨单位或授予其他岗位。产废企业可添加企业经办人，处置单位可添加处置员和驾驶员 |
+| POST `/api/v1/account/employees` | 仅已改密的企业主。name、phone、password、role，account 默认取电话数字。所属企业取会话，禁止跨单位或授予其他岗位。产废企业可添加企业经办人，处置单位可添加处置员、驾驶员和调度员 |
 
-新密码为 8–72 个字符，不能与联系电话相同。联系电话支持 7–16 位数字及常用分隔符。登录后使用 HttpOnly、SameSite=Strict 的 `WASTE_SESSION` Cookie，有效期最长 8 小时。账号变更重新签发会话，其他会话失效。服务重启清空会话。
+新密码为 8–72 个字符，不能与联系电话相同。联系电话支持 7–16 位数字及常用分隔符。登录后使用 HttpOnly、SameSite=Strict 的 `WASTE_SESSION` Cookie，作用路径为 `/`，有效期最长 8 小时。账号变更重新签发会话，其他会话失效。服务重启清空会话。
 
-访客读取固定脱敏演示样本，禁止写入和下载凭证。登录后的企业、员工及对应平台岗位按单位和任务范围读取记录与附件。企业和人员档案的电话掩码仅可在编辑原记录时保留原值。新增企业需提供有效档案号码。外部权威认证未接入。
+业务接口在解析业务参数前验证会话，缺失或失效返回 HTTP 401、`UNAUTHENTICATED`、`data: null` 和 `Cache-Control: no-store`。健康检查、会话查询、登录退出、企业入驻及核验进度查询保留各自的公开入口。登录后的企业、员工及对应平台岗位按单位和任务范围读取记录与附件。企业和人员档案的电话掩码仅可在编辑原记录时保留原值。新增企业需提供有效档案号码。外部权威认证未接入。
+
+### 四端岗位与数据范围
+
+四端沿用原有账号类型和岗位。登录后以服务端返回的 `role`、`companyId`、`company` 和 `zone` 确定入口。原平台账号中的企业岗位仍为 `platform`，服务端按对应的正常企业档案解析单位编号和辖区。单位不匹配或无法唯一确定时，该账号无法登录。
+
+首页、模块、二级页签与快捷入口由业务端统一组织。访问某页不授予查询其他企业或办理动作的权限。产业中心的企业记录中 `archiveMissing` 是服务端脱敏前算出的未登记字段名数组，空数组表示六个档案字段齐全。此字段不含原始联系方式。
+
+| 工作端 | 岗位 | 业务范围 |
+| --- | --- | --- |
+| 产废企业 | 企业经办人 | 本企业档案、申报、预约、批次及相关凭证。办理时可选正常处置单位 |
+| 处置企业 | 处置员 | 本单位承接的业务、本单位人员及车辆，按原岗位办理受理、收运安排和接收 |
+| 处置企业 | 驾驶员 | 任务中的驾驶员须与本单位驾驶员档案唯一匹配，仅查看本人车辆和获派任务 |
+| 处置企业 | 已绑定处置单位的调度员 | 本单位承接的批次和拉水任务。批次预演、派车、改派及车辆维护限定本单位车辆和驾驶员 |
+| 分局 | 审批员、核查员、复核员 | 仅本辖区企业、业务记录和工单，按岗位分别办理。辖区取在用岗位的 `zone`，写入时复核原记录和关联对象 |
+| 产业中心 | 运维员 | 按现有授权查看全市运行情况并维护平台，不返回账号清单和企业留言 |
+| 产业中心 | 原平台调度员 | 仅 `type=platform`、所属机构为园区监管中心且无 `companyId` 的调度员保留原跨单位调度范围 |
+
+演示管理员仍可跨岗位联调。构建后可运行 `node scripts/verify-lab.mjs --ports` 和 `node scripts/verify-lab.mjs --ports --dongguan`，分别在两套独立临时库中验证新旧账号、分局隔离和处置单位派车。
 
 ## 一次审批
 
@@ -86,7 +119,7 @@
 
 ### 预演、确认与审计
 
-`GET /api/v1/models/dispatch` 只读。访客读取固定样本，登录后仅使用当前会话可见的数据。预演选择变化时须重新请求。确认派车须携带预演版本、当前账号与岗位，服务端重新计算，忽略客户端的可行性、分数、载重和路径。
+`GET /api/v1/models/dispatch` 只读。仅使用当前会话可见的数据。预演选择变化时须重新请求。确认派车须携带预演版本、当前账号与岗位，服务端重新计算，忽略客户端的可行性、分数、载重和路径。
 
 | 参数 | 查询与确认约定 |
 | --- | --- |
@@ -123,4 +156,4 @@
 
 ### 模型依据与人工调整
 
-`/models/dispatch` 的 candidates[].serviceEstimate 与 groups[].serviceBreakdown 按批返回时长 minutes、同类分组 scene、样本数 samples、来源 source 和依据 basis。方案和车组的 service、drivingMinutes 分别表示现场和行驶分钟。新确认请求传 previewModel，版本变化返回 409。指定车辆、顺序、调整权重以及新入口改选非推荐策略时，服务端要求 note。仅含 ids 和 metric 的历史入口保留兼容。手动派车与改派需说明理由。dispatchDecision.review 保存推荐与实际选择、差异和原因，reviews 保存历史，访客与受限岗位继续脱敏。
+`/models/dispatch` 的 candidates[].serviceEstimate 与 groups[].serviceBreakdown 按批返回时长 minutes、同类分组 scene、样本数 samples、来源 source 和依据 basis。方案和车组的 service、drivingMinutes 分别表示现场和行驶分钟。新确认请求传 previewModel，版本变化返回 409。指定车辆、顺序、调整权重以及新入口改选非推荐策略时，服务端要求 note。仅含 ids 和 metric 的历史入口保留兼容。手动派车与改派需说明理由。dispatchDecision.review 保存推荐与实际选择、差异和原因，reviews 保存历史，受限岗位继续脱敏。
