@@ -92,14 +92,14 @@ final class DispatchPlan {
         var ids = List.of(text(batch.get("id")));
         boolean existing = "已派车".equals(batch.get("status"));
         var criteria = DispatchCriteria.parse(map("plate", plate));
-        var result = LoadOptimizer.compare(c.snapshot(), ids, criteria, existing);
+        var result = LoadOptimizer.compare(c.planning(), ids, criteria, existing);
         var selected = history(result, "plans").get("mins".equals(batch.get("routeMetric")) ? 1 : 0);
         if (!Boolean.TRUE.equals(selected.get("feasible"))) {
             throw new RuleViolation(409, "调度不可执行：" + String.join("、",
                     ((List<?>)selected.get("reasons")).stream().map(Values::text).toList()));
         }
         reason = mandatory(reason, "人工调整原因");
-        var best = recommend(LoadOptimizer.compare(c.snapshot(), ids, DispatchCriteria.DEFAULT, existing));
+        var best = recommend(LoadOptimizer.compare(c.planning(), ids, DispatchCriteria.DEFAULT, existing));
         var group = history(selected, "groups").getFirst();
         route(c, group);
         return record(c, batch, result, selected, group, best, criteria, reason);
@@ -112,19 +112,18 @@ final class DispatchPlan {
         require(Set.of("km", "mins", "balanced").contains(metric), "未知路线策略");
         var requested = ids.stream().map(Values::text).toList();
         var criteria = DispatchCriteria.parse(c.fields);
-        var result = LoadOptimizer.compare(c.snapshot(), requested, criteria, false);
+        var result = LoadOptimizer.compare(c.planning(), requested, criteria, false);
         var plan = history(result, "plans").stream().filter(p -> metric.equals(p.get("metric"))).findFirst().orElseThrow();
         if (!Boolean.TRUE.equals(plan.get("feasible"))) {
             throw new RuleViolation(409, "调度不可执行：" + String.join("、",
                     ((List<?>)plan.get("reasons")).stream().map(Values::text).toList()));
         }
         boolean custom = !criteria.equals(DispatchCriteria.DEFAULT);
-        var best = recommend(custom ? LoadOptimizer.run(c.snapshot(), requested) : result);
-        // Older clients submit only ids and metric. Current clients always include the preview model.
-        boolean legacy = Set.of("ids", "metric", "note").containsAll(c.fields.keySet());
+        var best = recommend(custom ? LoadOptimizer.run(c.planning(), requested) : result);
+        // Apply the same review rule to legacy and current callers.
         if (c.fields.containsKey("previewModel")) require(LoadOptimizer.MODEL.equals(c.fields.get("previewModel")),
                 "调度模型已更新，请重新计算", 409);
-        if (custom || (!legacy && (best == null || !metric.equals(best.get("metric")))))
+        if (custom || best == null || !metric.equals(best.get("metric")))
             mandatory(c.note, "人工调整原因");
         for (var group : history(plan, "groups")) {
             route(c, group);

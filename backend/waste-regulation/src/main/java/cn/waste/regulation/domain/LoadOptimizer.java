@@ -122,6 +122,7 @@ public final class LoadOptimizer {
             var b = data.get("batches").stream().filter(x -> id.equals(x.get("id"))).findFirst()
                     .orElseThrow(() -> new RuleViolation(404, "未找到任务 " + id));
             require((existing ? "已派车" : "待派车").equals(b.get("status")), id + " 当前状态不可调度", 409);
+            Clearance.requireReady(state,b);
             if (existing && criteria.plate().isEmpty()) excludedPlate = text(b.get("plate"));
             excluded.put(id, new TreeMap<>());
             candidates.put(id, map("id", id, "code", b.get("code"), "slot", b.get("slot"),
