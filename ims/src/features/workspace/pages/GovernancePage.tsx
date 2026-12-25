@@ -106,6 +106,7 @@ export function Task({r,c,focus}:{r:Entry;c:Operations;focus:boolean}){
       <p>下一步　{!e.determined?'审批员核对定性依据':r.destination&&!e.permitted?'审批员核验接收资质':
        pending(r)&&e.preflight.length?'按缺项补充监测记录或复核工单':r.disposed!=null?billable(r)?r.billing==='已确认'?'对账已完成':r.billing==='待企业确认'?'产废企业核对数量':'处置企业发起对账':'按全程待核清单补证或复核':
        water?r.taskLabel||'进入收水联单办理':'进入办理记录核对下一环节'}</p>
+      {water&&r.verifiedAmount!=null&&<p>现场核验　{r.verifiedType} · {r.verifiedAmount} 吨</p>}
       {water&&<p>收运　{r.collected==null?r.pickupStage||'待收水':(r.collectType||r.waterType)+' · '+r.collected+' 吨'}　
         接收　{r.received==null?'待接收':(r.receiveType||r.waterType)+' · '+r.received+' 吨'}</p>}
       <p>申报　{r.declarationBasis||r.certainty||'历史资料待核'}　判定　{r.determinationBasis||'待核查'}</p>

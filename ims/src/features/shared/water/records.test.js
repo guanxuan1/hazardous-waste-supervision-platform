@@ -1,8 +1,12 @@
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { approvedProfiles, availableParents, isManifest, missingFiles, nextStep, procedures, requiredFiles } from './records.js'
 import { waterKinds, waterPath, waterTitle } from './sections'
 import { pickupAction } from '../../workspace/ledger'
 import { actionPath } from '../../workspace/water-tasks'
+import { processSheet } from './forms.js'
+
+// Only inspect the form schema. The DOM adapter registers browser handlers at import time.
+vi.mock('../../../components/operations/ui.js', () => ({}))
 
 test('四端废水标签与岗位及旧链接保持一致', () => {
   const all = ['filing', 'change', 'agreement', 'annual', 'pickup', 'manifest', 'quality', 'monthly', 'outlet']
@@ -66,8 +70,12 @@ test('草稿、核查及已提交申请不进入联单，兼容已接收的旧�
   for (const status of ['待转移', '转移中', '已接收']) expect(isManifest({ ...row, status })).toBe(true)
 })
 
-test('拉水联单按接单、到达、照片和两次实测推进，旧单沿用原来的进度', () => {
+test('拉水联单到达后先核验类别与水量，再拍照确认收水，旧单沿用原来的进度', () => {
   const row = { kind: 'pickup', status: '待转移' }
+  const current = { ...row, pickupFlowVersion: 2, pickupStage: '已到达' }
+  expect(nextStep(current)).toContain('核验类别与水量')
+  expect(nextStep({ ...current, pickupStage: '已核验' })).toContain('现场影像')
+  expect(nextStep({ ...current, pickupStage: '已核验', evidence: { photo: true } })).toContain('确认收水')
   expect(nextStep({ ...row, pickupStage: '待接单' })).toContain('接单')
   expect(nextStep({ ...row, pickupStage: '已接单' })).toContain('到达')
   for (const pickupStage of ['已到达', undefined]) {
@@ -84,6 +92,11 @@ test('调度和司机待办打开原单，核对证据时只显示当前可办�
   expect(pickupAction({ ...row, repliedAt: '2026-12-17' })).toBe('approve')
   expect(pickupAction({ ...row, mine: false })).toBeUndefined()
   const assigned = { ...row, status: '待转移', taskRole: '驾驶员', evidence: { photo: false } }
+  const current = { ...assigned, pickupFlowVersion: 2, pickupStage: '已到达' }
+  expect(pickupAction(current)).toBe('verifyPickup')
+  expect(pickupAction({ ...current, mine: false })).toBeUndefined()
+  expect(pickupAction({ ...current, pickupStage: '已核验' })).toBe('upload')
+  expect(pickupAction({ ...current, pickupStage: '已核验', evidence: { photo: true } })).toBe('collect')
   for (const [pickupStage, step] of [['待接单', 'acceptPickup'], ['已接单', 'arrivePickup'], ['已到达', 'upload']]) {
     const task = { ...assigned, pickupStage }
     expect(actionPath(task, '驾驶员')).toBe('outfall/YW-1')
@@ -93,4 +106,23 @@ test('调度和司机待办打开原单，核对证据时只显示当前可办�
   expect(pickupAction({ ...assigned, pickupStage: '已到达', evidence: { photo: true } })).toBe('collect')
   expect(pickupAction({ ...row, status: '转移中' })).toBe('receive')
   expect(actionPath({ ...row, status: '已接收' }, '处置员')).toBe('governance/YW-1')
+})
+
+test('核验表单独立采集实测值，确认收水只读，接收时仍需独立计量', () => {
+  const row = { id: 'YW-1', kind: 'pickup', waterType: '清洗废水', amount: 5, pickupFlowVersion: 2,
+    verifiedType: '清洗废水', verifiedAmount: 4.8, verifiedDay: '2026-12-17', verifiedSource: '磅单 01' }
+  function formFields(action, record) {
+    let fields
+    const c = { data: { vehicles: [] }, today: row.verifiedDay, form: (_, inputs) => { fields = inputs } }
+    processSheet(c, record, action, action)
+    return fields
+  }
+  const inputs = (fields) => fields.filter(f => !f.displayOnly && f.required).map(f => f.key)
+  const measured = ['actualType', 'actualDay', 'actual', 'sourceLabel']
+  expect(inputs(formFields('verifyPickup', row))).toEqual(measured)
+  const confirmation = formFields('collect', row)
+  expect(inputs(confirmation)).toEqual([])
+  expect(confirmation.find(f => f.key === 'verifiedAmount')).toMatchObject({ value: 4.8, displayOnly: true })
+  expect(inputs(formFields('receive', { ...row, collected: 4.8 }))).toEqual(measured)
+  expect(inputs(formFields('collect', { ...row, pickupFlowVersion: undefined }))).toEqual(measured)
 })
