@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { mkdir, writeFile, mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
 import { createRequire } from 'node:module'
+import { get } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
@@ -50,21 +51,31 @@ try {
   const profile = (await (await fetch(api)).json()).data
   assert.equal(profile.user, null)
   assert.deepEqual(profile.employees, [])
+  for (const n of [1,2,3,4,5,6]) {
+    const status = await new Promise((resolve,reject) => {
+      get(api, {headers:{Host:'desk' + n + '.localhost:' + port}}, response => {
+        response.resume()
+        resolve(response.statusCode)
+      }).on('error',reject)
+    })
+    assert.equal(status, n <= 4 ? 200 : 403, '协作窗口 ' + n)
+  }
   const pinRequest = (account, origin = new URL(home).origin) => fetch(api + '/demo-pin', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Origin: origin },
     body: JSON.stringify({ account }),
   })
   assert.equal((await pinRequest(aliases.demo01, 'https://example.invalid')).status, 403)
+  assert.equal((await pinRequest(aliases.demo01, 'http://desk1.localhost:' + port)).status, 403)
   if (localDemo) {
     assert.equal((await (await pinRequest('demo01')).json()).data, null)
     assert.equal((await (await pinRequest('企业自建账号')).json()).data, null)
     assert.deepEqual(profile.demoLogins, aliases)
-    for (const name of ['产业中心-管理员','环境分局-复核','处置企业-司机','产业中心-运维','demo00'])
+    for (const name of ['产业中心-管理员','环境分局-复核','处置企业-司机','司机','产业中心-运维','demo00'])
       assert.equal((await (await pinRequest(name)).json()).data, null)
     assert.equal(new Set(users.values()).size, users.size)
     for (const [id, value] of users) {
-      assert.ok(id in aliases ? /^\d{6}$/.test(value) : value.length >= 16, id + ' credential type')
+      assert.ok(id in aliases ? value === '123456' + id.slice(-2) : value.length >= 16, id + ' credential type')
       assert.ok(!JSON.stringify(profile).includes(value))
       if (id in aliases) assert.equal(profile.demoLogins[id], aliases[id])
     }
@@ -144,7 +155,8 @@ try {
     await page.getByText('已自动填写演示密码，点击“登录”即可。', {exact:true}).waitFor()
     const password = page.locator('form input[name=password]')
     assert.equal(await password.getAttribute('type'), 'password')
-    assert.ok((await password.inputValue()) === users.get(account), '应填入所选岗位当前的临时密码')
+    assert.equal(await page.locator('form input[name=account]').inputValue(), account)
+    assert.ok((await password.inputValue()) === users.get(account), '应填入所选端的固定演示密码')
   }
   p.on('pageerror',e => errors.push(e.message))
   p.setDefaultTimeout(6500)
@@ -166,6 +178,14 @@ try {
     await checkFilled(p, 'demo01')
     await wait(280)
     assert.ok((await password.inputValue()) === users.get('demo01'), '迟到的响应不能覆盖新岗位')
+    await p.route(route, async request => {
+      await wait(240)
+      await request.fulfill({json:{code:'0',data:users.get('demo05')}})
+    }, {times:1})
+    await Promise.all([p.waitForRequest(route), choose(p,'demo05').click()])
+    await password.fill('manual')
+    await wait(280)
+    assert.equal(await password.inputValue(), 'manual', '迟到的响应不能替换手动输入')
     await p.route(route, request => request.abort(), {times:1})
     await choose(p,'demo02').press('Space')
     await p.getByText('自动填写失败，请重试或手动输入密码。', {exact:true}).waitFor()
@@ -196,12 +216,12 @@ try {
         await checkFilled(p, 'demo02')
       }
       await checkFilled(p, account)
-      assert.equal(await field.inputValue(), aliases[account])
+      assert.equal(await field.inputValue(), account)
       assert.equal(await choose(p,account).getAttribute('aria-pressed'), 'true')
       await capture(p, aliases[account]+'-登录')
     } else {
       assert.equal(await selector.count(), Number(localDemo))
-      await field.fill(localDemo && account==='demo04' ? '处置企业-司机' : account)
+      await field.fill(localDemo && account==='demo04' ? '司机' : account)
       await p.locator('form input[name=password]').fill(users.get(account))
     }
     await p.locator('button.account-primary[type=submit]').click()
@@ -277,7 +297,7 @@ try {
       await visit(other, 'supervision')
     }
     await p.locator('.top .actor').click()
-    if (localDemo && account in aliases) await p.locator('.account-dialog dd').filter({hasText:aliases[account]}).waitFor()
+    if (localDemo && account in aliases) await p.locator('.account-dialog dd').filter({hasText:account}).waitFor()
     await p.locator('.account-dialog').getByRole('button', {name:'退出登录',exact:true}).click()
     await signedOut(p)
     await denied(p.request, 'state')
@@ -333,10 +353,22 @@ try {
     assert.ok(!(await form.locator('input[name=password]').inputValue()))
     await form.close()
     assert.equal((await submit('login',{account:aliases[id],password:old})).status(),401)
-    assert.equal((await submit('login',{account:aliases[id],password:updated})).status(),200)
+    assert.equal((await submit('login',{account:'中心',password:updated})).status(),200)
     assert.ok(!(await readFile(join(dir,file),'utf8')).includes(id+'\t'))
+    // A previous preview may already have saved the same public default through the password form.
+    const restored = await submit('update',{currentPassword:updated,password:old})
+    assert.equal(restored.status(),200)
+    assert.equal((await restored.json()).data.user.initial,false)
+    assert.equal((await submit('logout',{})).status(),200)
+    assert.ok((await (await pinRequest(aliases[id])).json()).data === old)
+    const returning = await local.newPage()
+    await returning.goto(home + '#login')
+    await checkFilled(returning,id)
+    await returning.locator('button.account-primary[type=submit]').click()
+    await returning.waitForURL(at('analysis'))
+    await returning.locator('.top[data-end="产业中心端"]').waitFor()
     await local.close()
-    report.push('四端入口与同端菜单比对、演示密码自动填写、切换演示端、失败回退、手机手动输入、原编号登录、改密后停止自动填写及初始密码失效通过')
+    report.push('四端固定账号自动填写、同端菜单、切换、失败回退、手机输入、改密失效及恢复固定密码后登录通过')
     console.log(report.at(-1))
   }
   assert.deepEqual(errors,[])

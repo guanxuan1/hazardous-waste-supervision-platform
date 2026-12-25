@@ -37,7 +37,8 @@ try {
 
   // Each client keeps its own cookie. Never reuse a privileged session to simulate a different user.
   function client(role) {
-    if (windows) return windows.client(role)
+    // Simulate driver feedback via the service and check out-of-zone access in an isolated session.
+    if (windows && role !== '司机' && role !== '西部分局') return windows.client(role)
     let cookie
     return async (path, body, expected = 200) => {
       const headers = { Origin: origin }

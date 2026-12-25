@@ -24,7 +24,8 @@ const server = spawn(
     '--waste.initial-dir=' + dir,
     '--waste.db=' + join(dir, 'demo.sqlite3'),
   ],
-  { windowsHide: true, env: { ...process.env, WASTE_SCENARIO: '' } },
+  // The existing company claimed below belongs to the original park dataset.
+  { windowsHide: true, env: { ...process.env, WASTE_SCENARIO: 'park' } },
 )
 let logs = ''
 server.stdout.on('data', (chunk) => {
