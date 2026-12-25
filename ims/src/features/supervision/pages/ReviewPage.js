@@ -12,5 +12,5 @@ export default function ReviewPage(context) {
     rows,
     actions: registerAlertButton(context),
   })
-  return `<div class="stack lg-work">${head}${list}</div>`
+  return `<div class="stack lg-work">${head}<div class="hint">AI提示，仅供复核。退回、办结及移送登记均须记录复核依据和结论。企业可在工单内补充说明，办结或登记移送后可申诉。</div>${list}</div>`
 }

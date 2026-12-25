@@ -1,4 +1,4 @@
-import { fmt, kpis, sum } from '../../../components/operations/ui.js'
+import { fmt, kpis, sum, link } from '../../../components/operations/ui.js'
 import { theoryCards } from '../check-cards.js'
 import { siteRows } from '../../monitoring/site-metrics.js'
 import { siteTable } from '../../monitoring/site-table.js'
@@ -21,7 +21,8 @@ export default function TheoryPage(context) {
     ],
   )
   const hint =
-    '<div class="hint">以试剂台账记录的消耗量（kg）乘对应产废系数，按点位汇总并折算为吨。示例台账按当日消耗登记，需核实统计周期。</div>'
+    '<div class="bar hint"><span>下表按点位汇总试剂台账估算量。逐批核算请打开批次的“全过程校验”，分摊试剂并选择生效系数。</span>' +
+    '<div class="flex">' + link('系数参数表', 'rules') + link('批次追溯', 'trace') + '</div></div>'
   const list = siteTable(context, {
     title: context.titles.theory,
     rows,
