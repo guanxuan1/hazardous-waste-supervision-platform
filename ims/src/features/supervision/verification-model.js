@@ -1,6 +1,6 @@
 import { delta, fmt, pct, sum } from '../../components/operations/ui.js'
 import { siteRows } from '../monitoring/site-metrics.js'
-import { anomalyRows, anomalyThreshold } from './measurement-checks.js'
+import { anomalyRows, anomalyThreshold, lastInventory } from './measurement-checks.js'
 import { riskOrder } from './risk-overview.js'
 import { riskSignals } from './risk-signals.js'
 
@@ -258,6 +258,8 @@ export function batchSteps(model, b) {
   const site = model.sites.find((s) => s.company === b.company && s.name === b.site)
   const matchesDay = b.date === model.today
   const theory = matchesDay && site?.count
+  const range = b.evidence?.intensity
+  const inventory = lastInventory(b)
   const weights = [b.amount, b.handover, b.received, b.disposed]
   const measured = weights.filter((n) => n != null).length
   const diff = delta(b)
@@ -267,9 +269,19 @@ export function batchSteps(model, b) {
   const ticket = tickets[0]
   const signals = model.signals.filter((s) => s.batch === b.id)
   const node = (color, label, detail, facts) => ({ color, label, detail, facts })
+  const siteFacts = [
+    matchesDay && site ? site.count + ' 条' : '—',
+    theory ? tons(site.theory) : '—',
+    theory ? tons(site.real) : '—',
+  ]
   return {
     ticket,
-    theory: node(
+    theory: range?.lowerT != null ? node(
+      b.amount < range.lowerT || b.amount > range.upperT ? 'warn' : 'ok',
+      range.conclusion,
+      '按已分摊试剂核算 ' + tons(range.lowerT) + ' 至 ' + tons(range.upperT) + '，请在批次证据中核对适用条件。',
+      siteFacts,
+    ) : node(
       theory ? 'ok' : 'wait',
       theory ? '点位 ' + tons(site.theory) : !matchesDay ? '非当日批次' : '缺少试剂记录',
       theory
@@ -282,21 +294,17 @@ export function batchSteps(model, b) {
         : !matchesDay
           ? '仅有业务日 ' + model.today + ' 的点位统计，无法还原历史理论量。'
           : '当前点位缺少可用的试剂记录，无法核算理论量。',
-      [
-        matchesDay && site ? site.count + ' 条' : '—',
-        theory ? tons(site.theory) : '—',
-        theory ? tons(site.real) : '—',
-      ],
+      siteFacts,
     ),
     cross: node(
-      measured === 4 ? 'ok' : 'wait',
-      measured + ' / 4 项已登记',
-      ['申报', '交接', '签收', '处置'].map((k, i) => k + ' ' + tons(weights[i])).join(' · '),
+      b.evidence?.conflict ? 'warn' : b.evidence?.validSources === 5 && b.evidence?.calibrated ? 'ok' : 'wait',
+      b.evidence?.conflict ? '三源冲突待核' : '五源有效 ' + (b.evidence?.validSources || 0) + ' / 5',
+      measured + ' / 4 项已登记 · ' + ['申报', '交接', '签收', '处置'].map((k, i) => k + ' ' + tons(weights[i])).join(' · '),
       [fmt(b.amount) + ' / ' + fmt(b.handover) + ' 吨', tons(b.received), tons(b.disposed)],
     ),
     variance: node(
-      diff == null ? 'wait' : diff ? 'warn' : 'ok',
-      diff == null
+      inventory?.conflict || diff ? 'warn' : diff == null ? 'wait' : 'ok',
+      inventory?.grade ? '库存 · ' + inventory.grade : diff == null
         ? b.handover == null
           ? '待交接'
           : '待签收'
@@ -305,7 +313,8 @@ export function batchSteps(model, b) {
             ? '偏差 ' + pct(b)
             : '差额 ' + signed(diff)
           : '数量一致',
-      '交接 ' + tons(b.handover) + ' · 签收 ' + tons(b.received) + ' · 差额 ' + signed(diff),
+      (inventory?.conclusion ? inventory.conclusion + ' · ' : '') +
+        '交接 ' + tons(b.handover) + ' · 签收 ' + tons(b.received) + ' · 差额 ' + signed(diff),
       [fmt(b.handover) + ' / ' + fmt(b.received) + ' 吨', signed(diff), pct(b)],
     ),
     anomalies: node(

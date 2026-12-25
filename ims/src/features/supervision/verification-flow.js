@@ -97,7 +97,7 @@ function flowMarkup(model, id) {
     <section class="vf-flow" aria-label="批次校验流程">
       <div class="vf-head">
         <h2>${icon('Route', 20)}批次校验流程</h2>
-        <small>业务日 ${esc(today)}</small>
+        <small>业务日 ${esc(today)} · AI提示，仅供复核</small>
         <div class="vf-recent" role="group" aria-label="最近查看的批次"></div>
         <button type="button" class="vf-choose" aria-haspopup="dialog" ${model.ordered.length ? '' : 'disabled'}>
           ${icon('Layers', 17)}切换批次<span>${model.ordered.length} 批</span>
