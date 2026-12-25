@@ -1,6 +1,7 @@
 import { btn, esc, fmt, kv, saveBlob, tag } from '../../../components/operations/ui.js'
 import { approvedProfiles, editable, missingFiles, nextStep } from './records.js'
 import { documents, uploadFile } from './files.js'
+import { batchIndex } from '../../traceability/batch-index.js'
 import { addEvidence } from '../../traceability/batch-evidence.js'
 
 export const fields = {
@@ -87,6 +88,9 @@ export const fields = {
   monthAmount: '月申报量（吨）',
   agreementId: '合同单号',
   manifestNo: '联单号',
+  batchNo: '全链批次号',
+  inboundNo: '外部入库单号',
+  settlementNo: '外部结算单号',
   declarationBasis: '申报依据',
   requestedAt: '核查申请时间',
   workDay: '作业日期',
@@ -172,9 +176,16 @@ export function waterDetail(c, r) {
   const profile = approvedProfiles(c.data.dossiers).get(r.company)
   if (r.policy) data.push(['适用规则',r.policy.route + ' · ' + r.policy.version],['模板',r.policy.template],['留存',r.policy.retention])
   if (r.evidence) data.push(['证据状态', r.evidence.closed ? '已闭环' : '待闭环'])
+  const batchRefs = Object.entries(r.batchLinks || {}).filter(([, refs]) => refs.length)
+    .map(([name, refs]) => [name, refs.join(' · ')])
+  if (r.batchHash) batchRefs.push(['批次号摘要', r.batchHash])
+  const trace = r.batchNo ? btn('查看溯源图谱', () => {
+    c.close()
+    c.go('traceability/' + r.batchNo)
+  }) : ''
   const events = (r.events || []).map((e) => [e.action, [e.time, e.organization, e.role, e.account, e.note].filter(Boolean).join(' · ')])
   const download = () => saveBlob(r.name + '-' + r.id + '.txt',
-    '\ufeff本地演示 · ' + r.id + '\n' + [...data, ['下一步', nextStep(r)], ...events].map((pair) => pair.join('　')).join('\n'))
+    '\ufeff本地演示 · ' + r.id + '\n' + [...data, ...batchRefs, ['下一步', nextStep(r)], ...events].map((pair) => pair.join('　')).join('\n'))
   const upload = editable(r) && c.can('企业经办人')
     ? btn('添加佐证', () => uploadFile(c, r, profile))
     : ['monthly', 'outlet', 'pickup'].includes(r.kind) && c.can('处置员', r.kind === 'outlet' ? '处置员' : '企业经办人')
@@ -184,8 +195,8 @@ export function waterDetail(c, r) {
     '<details class="ww-version"><summary>' + esc(v.submissionReceipt) + ' · ' + esc(v.submittedAt) + '</summary>' +
     kv(pairs(v)) + documents(c, v, back, false) + '</details>').join('')
   c.modal(r.name + ' · ' + r.id,
-    '<div class="flex">' + tag(r.status) + '<strong>' + esc(nextStep(r)) + '</strong>' + btn('下载单据', download) + '</div>' +
-    compare(r, parent) + kv(data) + relationships(c, r, parent) +
+    '<div class="flex">' + tag(r.status) + '<strong>' + esc(nextStep(r)) + '</strong>' + btn('下载单据', download) + trace + '</div>' +
+    batchIndex(c, r, true) + compare(r, parent) + kv(data) + relationships(c, r, parent) +
     '<div class="bar"><h3>附件 · ' + (r.files || []).length + '</h3>' + upload + '</div>' +
     (missing.length ? '<small class="ww-warn">待上传 ' + esc(missing.join('、')) + '</small>' : '') +
     documents(c, r, back) + (history ? '<h3>历次提交</h3>' + history : '') +

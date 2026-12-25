@@ -16,6 +16,9 @@ final class FieldWork {
         if (kind.equals("project")) {
             copy(c,r,"experiment","实验类型","pipeline","收集管路","packaging","包装方式","commissioned","投用情况",
                     "rhythm","初始收集节奏","manager","项目负责人");
+            for (String key : List.of("beforeState", "afterState", "acceptanceDate", "acceptanceResult"))
+                r.put(key, text(c.fields.get(key)));
+            ArchiveProfile.validateProject(r);
             r.put("revision",projects.size()+1);
             r.put("status","已建档");
             return;

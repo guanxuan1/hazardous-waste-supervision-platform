@@ -1,0 +1,15 @@
+.water-catalog {
+  [data-tone='teal'] { --folio: #79e9b7; }
+  [data-tone='blue'] { --folio: #80ceff; }
+  [data-tone='violet'] { --folio: #bda0ff; }
+  [data-tone='amber'] { --folio: #ffc37e; }
+  [data-tone='slate'] { --folio: #b4c4e6; }
+}
+.workspace-flow .fleet-shell[data-feature=registry] .lg-work.water-catalog .record-deck .record-card {
+  .record-feature .dossier-art {
+    height: clamp(80px, 18vh, 180px);
+    width: 52%;
+  }
+  .record-feature > div { min-width: 0; }
+  .record-feature strong { white-space: normal; }
+}

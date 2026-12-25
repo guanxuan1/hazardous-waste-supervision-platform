@@ -27,7 +27,7 @@ export function mapPanel(c, scope) {
     const locations = Array.from(
       plotted,
       ([p, arr]) =>
-        `<button title="${esc(arr.map((r) => r.name).join('、'))}" aria-label="${esc(arr[0].name)}" class="pin ${arr[0].type ? 'dest' : ''}" style="${place(points[p])}" ${event(() => modal('点位档案', arr.map((r) => link(esc(r.name) + '　' + esc(r.company || r.zone) + icon('ArrowUpRight', 16), 'trace/' + r.id, 'hit')).join('')))}></button>`,
+        `<button title="${esc(arr.map((r) => r.name).join('、'))}" aria-label="${esc(arr[0].name)}" class="pin ${arr[0].type ? 'dest' : ''}" style="${place(points[p])}" ${event(() => modal('点位档案', arr.map((r) => link(esc(r.name) + '　' + esc(r.company || r.zone) + icon('ArrowUpRight', 16), 'traceability/' + r.id, 'hit')).join('')))}></button>`,
     ).join('')
     const routes = trips.map((r) => routePlan(r, c).nodes.map((i) => points[i]))
     const tracks = routes

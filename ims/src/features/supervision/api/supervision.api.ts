@@ -25,6 +25,8 @@ export const collections = [
 export type Collection = (typeof collections)[number]
 export interface Row {
   id: string
+  batchNo?: string
+  batchLinks?: Record<string, string[]>
   name: string
   zone: string
   date: string

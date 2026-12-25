@@ -1,6 +1,8 @@
 import { http } from '../../api/http/client'
 import { btn, esc, fmt, form, kv, tag } from '../../components/operations/ui.js'
 import { field } from '../shared/record-controls.js'
+import { waterDetail } from '../shared/water/desk.js'
+import { batchIndex } from './batch-index.js'
 import { fiveSourcePanel, forecastInputs } from './trace-sources.js'
 import { confirmManifest, assignReagent } from '../workspace/regulation.js'
 import { reviewView } from './trace-review.js'
@@ -11,7 +13,7 @@ const mass = (n) => (n == null ? '待补证' : fmt(n) + ' 吨')
 export function findTrace(c) {
   form(
     '反查全过程',
-    [field('ref', '输入批次、任务、联单、回执或工单号')],
+    [field('ref', '输入全链批次号、企业、单据号、计量记录号、附件编号或摘要')],
     async ({ ref }) => {
       await traceModel(c, ref)
       return false
@@ -22,13 +24,35 @@ export function findTrace(c) {
 
 export async function traceModel(c, ref) {
   const revision = c.viewRevision?.()
-  const result = await http.get('/trace', (x) => x?.batch?.id && x?.checks && Array.isArray(x?.stages) && x.stages.length > 0, {
-    params: { ref },
-  })
+  const result = await http.get(
+    '/trace',
+    (x) =>
+      Array.isArray(x?.choices) ||
+      (x?.batch?.id && (x.batch.kind === 'pickup' || (x.checks && Array.isArray(x.stages) && x.stages.length > 0))),
+    {
+      params: { ref },
+    },
+  )
   // A delayed lookup must not replace a different record or an open editor.
   if (revision !== c.viewRevision?.()) return
   if (c.version !== result.version) throw Error('数据已更新，请刷新工作区')
+  if (result.choices) {
+    return c.modal(
+      '匹配到 ' + result.choices.length + ' 个批次，请选择',
+      result.choices
+        .map(
+          (row) =>
+            `<div class="bar hint"><div>${esc([row.company, row.date, row.id, row.status].join(' · '))}
+      <small class="bi-card">${esc(row.batchNo)}</small></div>${btn('查看批次', () => {
+        c.close()
+        c.go('traceability/' + row.batchNo)
+      })}</div>`,
+        )
+        .join(''),
+    )
+  }
   const { batch: b, stages, checks, issues, weeklyPlan, observations } = result
+  if (b.kind === 'pickup') return waterDetail(c, b)
   const saved = b.dispatchDecision
   const decision = saved
     ? kv([
@@ -61,6 +85,7 @@ export async function traceModel(c, ref) {
       tag(result.closed ? '已闭环' : '待核对') +
       '</div>' +
       (result.invalidReference ? '<p class="hint warning">查询的回执已作废，以下为当前版本。</p>' : '') +
+      batchIndex(c, b, true) +
       '<div class="trace-grid">' +
       stages
         .map(

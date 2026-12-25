@@ -29,14 +29,14 @@ const producer = [
   group('企业档案', 'FolderOpen', ...archives.filter(id => id !== 'vehicles'), ...records),
   group('产废申报', 'ClipboardList', ['approval', '危废申报'], ...documents, 'reagents', 'profiles', 'monitor', ['outfall/outlet', '排放记录']),
   group('收运预约', 'Truck', ['water/pickup', '拉水申请'], ['batches', '危废预约与交接']),
-  group('联单追溯', 'ScanLine', 'traceability', 'manifests', ['water/manifest', '收水联单'], 'trace', 'receipts', 'destinations'),
+  group('联单追溯', 'ScanLine', 'traceability', 'manifests', ['water/manifest', '收水联单'], 'receipts', 'destinations'),
   group('台账报表', 'ChartNoAxesCombined', 'generation', 'balance', ['water/monthly', '储水能耗'], ['governance/bills', '对账确认'], 'summary'),
   messages,
 ]
 const processor = [
   group('基础档案', 'FolderOpen', ...archives.filter(id => !['sites', 'storage', 'labs'].includes(id))),
   group('业务受理', 'ClipboardCheck', ['outfall/pickup', '收水受理'], ['water/agreement', '转移合同'], ['water/annual', '关联计划'], 'batches'),
-  group('收运调度', 'Truck', dispatch, ['cockpit/screen?view=driver', '司机任务'], ['cockpit/screen?view=handover', '现场交接'], 'manifests', ['water/manifest', '收水联单'], 'traceability', 'trace'),
+  group('收运调度', 'Truck', dispatch, ['cockpit/screen?view=driver', '司机任务'], ['cockpit/screen?view=handover', '现场交接'], 'manifests', ['water/manifest', '收水联单'], 'traceability'),
   group('处置管理', 'Recycle', ...disposal, ['outfall/outlet', '处理排放'], ['governance/bills', '发起对账']),
   group('运营分析', 'ChartNoAxesCombined', ...analysis),
   messages,

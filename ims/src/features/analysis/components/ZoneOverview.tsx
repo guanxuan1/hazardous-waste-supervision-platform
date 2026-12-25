@@ -16,7 +16,7 @@ export function ZoneOverview({ history }: { history: ReportItem[] }) {
               zone,
               batches
                 .filter((b) => b.zone === zone)
-                .map((b) => link(esc(b.id) + '　' + esc(b.company), 'trace/' + b.id, 'hit'))
+                .map((b) => link(esc(b.id) + '　' + esc(b.company), 'traceability/' + b.id, 'hit'))
                 .join(''),
             )
           }

@@ -57,9 +57,16 @@ export function attachments(b) {
 }
 
 export function exportEvidence(b) {
-  csv(b.id, [
-    ['批次', '操作', '时间', '岗位', '记录'],
-    ...(b.events || []).map((r) => [b.id, r.action, r.time, r.role, r.note]),
-    ...(b.files || []).map((r) => [b.id, '附件', r.time, r.role, r.name + ' ' + r.sha256]),
+  const identity = [b.batchNo, b.id]
+  csv(b.batchNo || b.id, [
+    ['全链批次号', '申报单号', '操作', '时间', '岗位', '记录'],
+    [...identity, '批次号 SHA-256', '', '', b.batchHash],
+    ...(b.trust?.layers || []).flatMap((l) => [
+      [...identity, l.name, '', '', l.status + ' · 已核验 ' + l.passed + '/' + l.total + ' 项'],
+      ...l.items.map((i) => [...identity, l.name + ' · ' + i.name, '', '', i.status + ' · ' + i.detail]),
+    ]),
+    ...Object.entries(b.batchLinks || {}).map(([key, refs]) => [...identity, key, '', '', refs.join(' · ')]),
+    ...(b.events || []).map((r) => [...identity, r.action, r.time, r.role, r.note]),
+    ...(b.files || []).map((r) => [...identity, '附件', r.time, r.role, r.name + ' ' + r.sha256]),
   ])
 }

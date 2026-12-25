@@ -80,11 +80,7 @@ export const stages = [
   },
 ] as const
 
-export type ImsRoute =
-  | 'trace'
-  | 'handover'
-  | (typeof modules)[number]['route']
-  | (typeof stages)[number]['route']
+export type ImsRoute = 'handover' | (typeof modules)[number]['route'] | (typeof stages)[number]['route']
 export const imsHref = (route: ImsRoute) =>
   '/ims/#' +
   (route === 'dispatch' ? 'cockpit/screen' : route === 'handover' ? 'cockpit/screen?view=handover' : route)

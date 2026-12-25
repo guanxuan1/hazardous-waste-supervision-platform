@@ -1,6 +1,8 @@
 import { esc, fmt, icon, link } from '../../components/operations/ui.js'
 import { liquidLevelRule } from '../monitoring/site-metrics.js'
 import { card, facts, feature } from '../shared/record-cards.js'
+import { profileLine } from './profile-view.js'
+import { categoryLabel } from './water-categories.js'
 import { archiveDeck as deck } from './archive-deck.js'
 import {
   companyPanel, contractPanel, instrumentPanel, peoplePanel, qualification, storagePanel, vehiclePanel, wastePanel,
@@ -37,7 +39,7 @@ function contents(c, r) {
   const d = c.data
   switch (c.page) {
     case 'companies':
-      return companyPanel(r, d)
+      return companyPanel(r)
     case 'sites':
       return siteLevel(r, d.rules)
     case 'storage':
@@ -88,12 +90,12 @@ export function recordCards(c, actions) {
       people: r.zone,
       contracts: r.zone,
       devices: r.company,
-      wastes: r.category,
+      wastes: categoryLabel(r.category),
       reagents: r.company,
     }[c.page]
     let foot = icon('MapPin', 15) + esc(r.zone)
     if (['companies', 'sites', 'storage'].includes(c.page)) {
-      foot = link('关联批次' + icon('ArrowUpRight', 14), 'trace/' + r.id, 'compact ghost')
+      foot = link('关联批次' + icon('ArrowUpRight', 14), 'traceability/' + r.id, 'compact ghost')
     } else if (['people', 'vehicles'].includes(c.page)) {
       foot = qualification(r, c.today)
     } else if (c.page === 'contracts') {
@@ -106,7 +108,7 @@ export function recordCards(c, actions) {
         ? subtitle
         : [r.zone, subtitle].filter(Boolean).join(' · '),
       tone: tone(c, r),
-      body: contents(c, r),
+      body: contents(c, r) + (r.checkCount ? profileLine(r) : ''),
       foot,
       actions: actions(r),
     })

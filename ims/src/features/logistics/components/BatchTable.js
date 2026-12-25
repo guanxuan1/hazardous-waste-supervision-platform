@@ -1,6 +1,7 @@
 import { esc, event, tag, btn } from '../../../components/operations/ui.js'
 import { workflow, canProcess } from '../domain/stages.js'
 import { openLogisticsAction } from '../actions/batchActions.js'
+import { batchNumber } from '../../traceability/batch-index.js'
 
 export const actionFor = (r, c, style = 'primary compact') => {
   const step = workflow[r.status]
@@ -16,8 +17,8 @@ export const companyColumn = [
 export const wasteColumn = ['废物类别', (r) => `${esc(r.waste)}<small class="lg-sub">${esc(r.code)}</small>`]
 export const statusColumn = ['状态', (r) => tag(r.status)]
 export const batchColumn = (c) => [
-  '批次编号',
-  (r) => `<button class="lg-id" ${event(() => c.detail(r.id))}>${esc(r.id)}</button>`,
+  '全链批次号 / 申报单号',
+  (r) => batchNumber(r) + ` <button class="lg-id" ${event(() => c.detail(r.id))}>${esc(r.id)}</button>`,
 ]
 
 export const list = (

@@ -36,5 +36,5 @@ export function readings(rows, c, limit) {
   return `<section class="panel stack"><div class="bar"><h2>点位监测</h2><div class="flex"><select id="monitorSite" aria-label="选择监测点位">${rows.map((s) => `<option value="${esc(s.id)}" ${s.id === r.id ? 'selected' : ''}>${esc(s.company)}　${esc(s.name)}</option>`).join('')}</select>${c.can('企业经办人', '审批员') ? btn(icon('PencilLine') + '更新读数', () => editSite(r, c), 'primary') : ''}</div></div>
  <div class="bar"><span>${esc(r.storage)}　${tag(!Number.isFinite(limit) ? '未启用' : r.level >= limit ? '液位超限' : '正常')}　当前液位 ${fmt(r.level, 0)}%</span><small>最近采样　${esc(series.at(-1).time)}</small></div>
  <div class="tiles">${chart(series, 'level', '液位变化（%）', '%', limit)}${chart(series, 'water', '当日累计用水（m³）', 'm³', Infinity)}</div>
- <div class="bar"><small>最近 ${series.length} 个采样点，悬停圆点查看读数。</small>${link('查看相关批次' + icon('ArrowRight'), 'trace/' + r.id)}</div></section>`
+ <div class="bar"><small>最近 ${series.length} 个采样点，悬停圆点查看读数。</small>${link('查看相关批次' + icon('ArrowRight'), 'traceability/' + r.id)}</div></section>`
 }

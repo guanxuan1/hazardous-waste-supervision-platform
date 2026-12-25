@@ -14,7 +14,7 @@ docker compose up -d --build --wait
 docker compose ps
 ```
 
-默认打开 [公众门户](http://127.0.0.1:8791/) 或 [监管工作台](http://127.0.0.1:8791/ims/#registry)。[健康检查](http://127.0.0.1:8791/api/v1/health) 返回的 `code` 应为字符串 `"0"`，`data.app` 应为 `waste-supervision`。还可依次访问 `/ims/#trace`、`/ims/#dispatch` 和 `/ims/#alerts`，从工作台返回门户，核对地图与图标能否加载。
+默认打开 [公众门户](http://127.0.0.1:8791/) 或 [监管工作台](http://127.0.0.1:8791/ims/#registry)。[健康检查](http://127.0.0.1:8791/api/v1/health) 返回的 `code` 应为字符串 `"0"`，`data.app` 应为 `waste-supervision`。还可依次访问 `/ims/#traceability`、`/ims/#dispatch` 和 `/ims/#alerts`，从工作台返回门户，核对地图与图标能否加载。
 
 本机其他预览若已使用 8791，可在同一 PowerShell 窗口为 Compose 更换宿主端口，再访问 `http://127.0.0.1:8792/`。容器内端口和监听参数无需变更。
 

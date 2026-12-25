@@ -1,5 +1,6 @@
 package cn.waste.regulation.infrastructure.persistence;
 
+import cn.waste.regulation.domain.BatchIndex;
 import cn.waste.regulation.domain.Change;
 import cn.waste.regulation.domain.RuleViolation;
 import cn.waste.regulation.domain.Values;
@@ -43,6 +44,7 @@ public final class SqliteRegistry implements RegistryRepository, AccountReposito
             }
             transaction(true, c -> {
                 initialize(c);
+                initializeBatchIndex(c);
                 new SqliteAccounts(c, json).initialize();
                 new SqliteRegistrations(c, json).initialize();
                 return null;
@@ -128,9 +130,25 @@ public final class SqliteRegistry implements RegistryRepository, AccountReposito
         return demo().get("users");
     }
 
+    private void initializeBatchIndex(Connection c) throws SQLException {
+        try (var update = c.prepareStatement("UPDATE records SET body=? WHERE id=?")) {
+            for (var row : BatchIndex.backfill(read(c))) {
+                update.setString(1, json.writeValueAsString(row));
+                update.setString(2, (String) row.get("id"));
+                update.addBatch();
+            }
+            update.executeBatch();
+        }
+        try (var s = c.createStatement()) {
+            s.execute("CREATE UNIQUE INDEX IF NOT EXISTS batch_no ON records(json_extract(body,'$.batchNo'))"
+                    + " WHERE kind IN ('batches','dossiers')");
+        }
+    }
+
     private Map<String,List<Map<String,Object>>> demo() {
-        try (var in = Objects.requireNonNull(getClass().getResourceAsStream(
-                "dongguan".equals(System.getenv("WASTE_SCENARIO")) ? "/demo/dongguan.json" : "/demo/state.json"))) {
+        // Direct JAR restarts must use the same sample as the Dongguan preview launchers.
+        String sample = "park".equals(System.getenv("WASTE_SCENARIO")) ? "/demo/state.json" : "/demo/dongguan.json";
+        try (var in = Objects.requireNonNull(getClass().getResourceAsStream(sample))) {
             return json.readValue(in, SNAPSHOT);
         } catch (IOException e) {
             throw new IllegalStateException("无法读取演示样本", e);

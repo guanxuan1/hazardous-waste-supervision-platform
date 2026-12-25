@@ -1,13 +1,14 @@
 import { btn, esc, icon, kv, tag } from '../../components/operations/ui.js'
 import { field, ghost, listHistory, note } from '../shared/record-controls.js'
 import { traceModel } from './trace-model.js'
+import { batchIndex } from './batch-index.js'
 import { batchOps, canLinkManifest, linkManifest } from './batch-actions.js'
 import { addEvidence, attachments, exportEvidence, quantities } from './batch-evidence.js'
 
 export function batchDetail(id, c) {
   const b = c.data.batches.find((x) => x.id === id)
   if (!b) return c.toast('未找到批次')
-  const contract = c.data.contracts.find(
+  const contracts = c.data.contracts.filter(
     (x) => x.company === b.company && (!b.destination || b.destination === x.destination),
   )
   const issues = c.data.alerts.filter((r) => r.batch === id)
@@ -28,6 +29,7 @@ export function batchDetail(id, c) {
   c.modal(
     '批次溯源　' + b.id,
     `<div class="bar"><h3>${esc(b.company)}</h3>${tag(b.status)}</div>
+ ${batchIndex(c, b, c.page === 'traceability')}
  ${kv([
    ['监管对象分类',b.objectClass||'待补判'],
    ['判定依据',b.determinationBasis||b.declarationBasis],
@@ -37,7 +39,7 @@ export function batchDetail(id, c) {
    ['暂存点', b.storage],
    ['废物类别', b.waste],
    ['废物代码', b.code],
-   ['合同', contract?.id],
+   ['同企业合同参考', contracts.map((r) => r.id).join(' · ')],
    ['电子联单', b.manifest],
    ['运送车辆', b.plate],
    ['驾驶员', b.driver],

@@ -50,6 +50,8 @@ final class WaterRecords {
         c.allow(ENTERPRISE);
         String name=input(c,"company","申报单位");
         var org=company(c,name,"产废企业");
+        boolean created = row == null;
+        Object previousType = created ? null : row.get("waterType");
         if (row!=null) {
             require(EDITABLE.contains(row.get("status")),"请先撤回或等待退回再编辑",409);
             require(!("草稿".equals(row.get("status")) && row.containsKey("requestedAt")),"请先撤回核查再编辑",409);
@@ -76,6 +78,10 @@ final class WaterRecords {
             require(base!=null && base.get("id").equals(row.get("parent")),"请选择当前生效的企业资料",409);
         }
         if (kind.equals("quality") && !text(row.get("year")).isEmpty()) unique(c,row,"company","year");
+        if ("pickup".equals(kind)) {
+            if (created || text(row.get("batchNo")).isEmpty()) BatchIndex.issue(c.snapshot(), row);
+            else BatchIndex.reviseDraft(c, row, name, previousType);
+        }
         c.event(row,"保存"+title,c.note);
     }
 

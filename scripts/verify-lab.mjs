@@ -1,5 +1,6 @@
 // Run after building the backend. Start a private server and exercise only a new temporary database.
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
@@ -10,6 +11,10 @@ import { once } from 'node:events'
 
 const city = process.argv.includes('--dongguan')
 const ports = process.argv.includes('--ports')
+const env = { ...process.env }
+// Exercise a plain restart without launcher configuration as well as the legacy fixture.
+if (city) delete env.WASTE_SCENARIO
+else env.WASTE_SCENARIO = 'park'
 const dir = await mkdtemp(join(tmpdir(), 'waste-lab-'))
 const server = spawn(
   'java',
@@ -20,7 +25,7 @@ const server = spawn(
     '--waste.initial-dir=' + dir,
     '--waste.db=' + join(dir, 'demo.sqlite3'),
   ],
-  { windowsHide: true, env: { ...process.env, WASTE_SCENARIO: city ? 'dongguan' : '' } },
+  { windowsHide: true, env },
 )
 let logs = ''
 server.stdout.on('data', (chunk) => {
@@ -147,6 +152,30 @@ try {
   }
   const forecast = () => request('models/forecast')
   const trace = (ref) => request('trace?ref=' + encodeURIComponent(ref))
+  const indexed = [...state.data.batches, ...state.data.dossiers.filter((r) => r.kind === 'pickup')]
+  assert.equal(new Set(indexed.map((r) => r.batchNo)).size, indexed.length)
+  for (const r of indexed) {
+    assert.ok(r.batchNo.includes('-' + r.date.replaceAll('-', '') + '-' + r.id.replaceAll('-', '') + '-'))
+    assert.equal(r.batchHash, createHash('sha256').update(r.batchNo).digest('hex'))
+  }
+  assert.equal((await trace(indexed[0].batchNo)).batch.id, indexed[0].id)
+  const sampleTrust = (await trace('GD-2612-038')).batch.trust
+  assert.deepEqual(sampleTrust, indexed.find((r) => r.id === 'PC-2612-086').trust)
+  assert.equal(sampleTrust.status, '待复核')
+  assert.deepEqual(sampleTrust.layers.map((l) => l.name), ['源头可信', '过程可信', '内容可信'])
+  assert.deepEqual(sampleTrust.layers.map((l) => l.total), [7, 5, 5])
+  const check = (trust, name) => trust.layers.flatMap((l) => l.items).find((i) => i.name === name)
+  assert.equal(check(sampleTrust, '哈希链').status, '待接入')
+  assert.equal(check(sampleTrust, '人工复核').status, '待复核')
+  assert.match(check(sampleTrust, '两端量差').detail, /差 0\.2 吨/)
+  if (city) {
+    assert.ok(indexed.every((r) => r.batchNo.startsWith('441900-')))
+    assert.ok(indexed.every((r) => r.kind === 'pickup' ? r.batchPending === '品类' : !r.batchPending))
+    const old = 'TMPF0C935-QY2612002-20261217-PC2612086-900-047-49'
+    assert.equal((await trace(old)).batch.id, 'PC-2612-086')
+    assert.equal((await trace(createHash('sha256').update(old).digest('hex'))).batch.id, 'PC-2612-086')
+  }
+  assert.ok((await trace(indexed[0].company)).choices.length > 1)
   const optimize = (ids) => request('models/dispatch?ids=' + ids.join(','))
   const initial = await forecast()
   assert.equal(initial.rows.length, city ? 47 : 12)
@@ -437,10 +466,22 @@ try {
   await collect('reagent', 'LIMS', 'R2', r, company, 409)
   await act('save', 'reagents', r.reagentId, { usage: 999 }, company, 409)
   await collect('monitor', 'LEVEL', 'M1', { ...quality, levelPct: 88 })
+  await collect('scale', 'SCALE', 'S0', { ...quality, task, value: 2000, unit: 'kg', calibratedUntil: '2020-01-01' })
+  assert.equal(check((await trace(id)).batch.trust, '校准有效期').status, '待复核')
   await collect('scale', 'SCALE', 'S1', { ...quality, task, value: 2000, unit: 'kg' })
+  assert.equal(check((await trace(id)).batch.trust, '设备身份').status, '待补证')
+  await act('save', 'devices', '', {
+    name: '隔离测试秤', serialNumber: 'SCALE', type: '称重', company: site.company, site: site.name,
+    calibration: '2026-01-01', calibrationExpiry: '2029-01-01', calibrationNo: 'TEST-CERT',
+    sourceType: '称重', meterReview: '通过', measurementError: '0.05', uncertainty: '0.01', stableSeconds: 10,
+  }, admin)
+  const scaleTrust = (await trace(id)).batch.trust
+  assert.equal(check(scaleTrust, '设备身份').status, '已核验')
+  assert.equal(check(scaleTrust, '校准有效期').status, '已核验')
   await collect('flow', 'FLOW', 'F0', { ...quality, task, value: 2, unit: 'm3' }, '运维员', 400)
   const flow = { ...quality, task, value: 2, unit: 'm3', densityKgM3: 1000, basis: '本批演示标定' }
   await collect('flow', 'FLOW', 'F1', { ...flow, online: false, value: 8 })
+  assert.equal(check((await trace(id)).batch.trust, '读数稳定性').status, '待复核')
   await collect('gps', 'GPS', 'G0', { task: 'wrong', lat: 30, lon: 110 }, driver, 409)
   await collect('gps', 'GPS', 'G1', { ...quality, task, lat: 30, lon: 110, drift: false }, driver)
   assert.equal((await trace(id)).checks.meterCount, 1)
@@ -459,6 +500,18 @@ try {
   await batch('receive', id, { received: 1.8 }, receiver)
   await batch('dispose', id, { disposed: 1.8, receipt: 'HZ-LAB', method: '示例处置' }, receiver)
   chain = await trace('HZ-LAB')
+  const number = chain.batch.batchNo
+  assert.ok(number.endsWith('-' + chain.batch.code))
+  assert.equal((await trace('V1')).batch.batchNo, number)
+  assert.equal((await trace(chain.batch.batchLinks['预约单'][0])).batch.id, id)
+  assert.equal((await trace(chain.batch.batchLinks['入库台账'][0])).batch.id, id)
+  await request('trace?ref=' + number, undefined, 401, null)
+  await request('trace?ref=' + number, undefined, 404, company)
+  const refs = { inboundNo: 'RK-LAB', settlementNo: 'JS-LAB', note: '核实原单' }
+  await batch('linkRecords', id, refs, '审批员', 403)
+  await batch('linkRecords', id, refs, receiver)
+  assert.equal((await trace('RK-LAB')).batch.batchNo, number)
+  assert.equal((await trace('JS-LAB')).batch.receipt, 'HZ-LAB')
   assert.equal(chain.checks.gapT, 0.2)
   assert.equal(chain.checks.theoryT, 0.92)
   assert.equal(chain.checks.spreadT, 0)
@@ -470,6 +523,8 @@ try {
   await batch('correct', id, { received: 2, note: '核准签收' }, receiver)
   await batch('dispose', id, { disposed: 2, receipt: 'HZ-LAB', method: '示例处置' }, receiver, 400)
   assert.equal((await trace('HZ-LAB')).invalidReference, true)
+  assert.equal((await trace(number)).batch.settlementNo, undefined)
+  assert.equal((await trace(number)).batch.inboundNo, undefined)
   await batch('dispose', id, { disposed: 2, receipt: 'HZ-NEW', method: '示例处置' }, receiver)
   await batch('link',id,{manifest:'LD-LAB',manifestStatus:'已确认',manifestWeight:2},company)
   for (const party of [company, driver, receiver])
@@ -495,6 +550,13 @@ try {
   assert.match(chain.issues[0].reviews.at(-1).receipt, /HZ-NEW/)
   assert.equal(chain.closed, true)
   assert.equal(chain.evidence.validSources, 5)
+  for (const label of ['五源比对', '地理位置', '电子联单', '交接记录', '人工复核', '两端量差', '账实分级'])
+    assert.equal(check(chain.batch.trust, label).status, '已核验', label)
+  assert.equal(chain.batch.trust.layers[1].status, '待接入')
+  assert.equal(check(chain.batch.trust, '现场视频').status, '待接入')
+  assert.equal((await trace(chain.batch.files[0].id)).batch.batchNo, number)
+  assert.equal((await trace(chain.batch.files[0].sha256)).batch.batchNo, number)
+  assert.equal((await trace(chain.batch.batchHash)).batch.batchNo, number)
   assert.equal(chain.evidence.calibrated, true)
   assert.deepEqual(state.data.batches.find((b) => b.id === id).evidence, chain.evidence)
   assert.notEqual((await forecast()).rows.find((x) => x.siteId === site.id).week, prediction.week)
@@ -507,9 +569,11 @@ try {
   const changed = await trace(id)
   assert.equal(changed.batch.manifestWeight, 2)
   assert.deepEqual(changed.confirmed, [])
+  assert.equal(check(changed.batch.trust, '电子联单').status, '待补证')
   assert.equal(changed.closed, false)
   await collect('flow', 'FLOW', 'F3', { ...flow, value: 1.7 })
   assert.equal((await trace(id)).evidence.conflict, true)
+  assert.equal(check((await trace(id)).batch.trust, '五源比对').status, '待复核')
   assert.equal(state.data.batches.find((b) => b.id === id).evidence.closed, false)
   assert.equal((await trace(id)).openCases, 1)
   await batch('adoptPlan', '', { ids, metric: 'km', note:'合并里程方案' }, dispatch)
@@ -642,6 +706,21 @@ try {
   const unknown = (await forecast()).rows.find((r) => r.site === '无同类样本')
   assert.equal(unknown.week, null)
   assert.equal(unknown.frequency, null)
+  const otherWaste = state.data.wastes.find((w) => w.status === '启用' && w.code !== site.code)
+  await act('save', 'sites', '', {
+    name: '品类核准点', company: site.company, storage: 'ZC-Y', code: otherWaste.code, level: 10, capacity: 5, water: 0,
+  }, company)
+  await batch('save', '', {
+    company: site.company, site: site.name, code: site.code, manifest: 'LD-DRAFT', amount: 1,
+  }, company)
+  const draft = state.data.batches.find((r) => r.manifest === 'LD-DRAFT')
+  await classify(draft.id)
+  await batch('reject', draft.id, { note: '品类有误' }, '审批员')
+  await batch('resubmit', draft.id, { site: '品类核准点', code: otherWaste.code, note: '核准品类' }, company)
+  const corrected = (await trace(draft.batchNo)).batch
+  assert.equal(corrected.id, draft.id)
+  assert.notEqual(corrected.batchNo, draft.batchNo)
+  assert.ok(corrected.batchNo.endsWith('-' + otherWaste.code))
   if (city) {
     const pickup = state.data.dossiers.find((d) => d.kind === 'pickup' && d.status === '草稿')
     const fields = { actualDay: state.today, actualType: pickup.waterType, actual: 2, sourceLabel: '东莞测试计量' }
@@ -663,9 +742,60 @@ try {
     await photo(pickup.id,'dossiers')
     await act('collect', 'dossiers', pickup.id, fields, driver)
     await act('receive', 'dossiers', pickup.id, { ...fields, actual: 1.85 }, receiver)
+    const links = { note: '核对废水联单', settlementNo: 'JS-WATER' }
+    await act('linkRecords', 'dossiers', pickup.id, links, receiver, 409)
+    await act('linkRecords', 'dossiers', pickup.id, { ...links, receipt: 'HZ-NEW' }, receiver, 409)
+    await act('linkRecords', 'dossiers', pickup.id, { note: links.note, inboundNo: 'RK-WATER' }, receiver)
+    const receiptFields = { disposed: 1.85, note: '核实接收量及处理记录' }
+    await act('waterReceipt', 'dossiers', pickup.id, { ...receiptFields, receipt: 'HZ-NEW' }, receiver, 409)
+    await act('waterReceipt', 'dossiers', pickup.id, { ...receiptFields, receipt: 'HZ-WATER' }, receiver)
+    await act('linkRecords', 'dossiers', pickup.id, links, receiver, 409)
+    const water = await trace('HZ-WATER')
+    assert.equal(water.batch.id, pickup.id)
+    assert.equal(water.batch.batchNo, pickup.batchNo)
+    assert.ok(water.batch.batchLinks['申报计划'].includes(pickup.parent))
+    assert.ok(water.batch.batchLinks['合同'].length)
+    for (const ref of ['RK-WATER', water.batch.manifestNo, water.issues[0].id, water.batch.batchLinks['计量记录'][0]]) {
+      assert.equal((await trace(ref)).batch.batchNo, pickup.batchNo)
+    }
     assert.equal(state.data.dossiers.find((d) => d.id === pickup.id).status, '已接收')
     assert.ok(state.data.alerts.some((a) => a.source === pickup.id && a.type === '收水联单量差'))
     await act('receive', 'dossiers', pickup.id, fields, receiver, 400)
+    const existing = new Set(state.data.dossiers.map((d) => d.id))
+    const { parent, day, slot, precautions } = pickup
+    const input = {
+      kind: 'pickup', company: pickup.company, parent, day, slot, precautions, amount: 1, batchNo: 'CLIENT-INPUT',
+    }
+    await act('save', 'dossiers', '', input, company)
+    const newPickup = state.data.dossiers.find((d) => !existing.has(d.id))
+    assert.notEqual(newPickup.batchNo, pickup.batchNo)
+    assert.ok(newPickup.batchNo.includes(newPickup.id.replaceAll('-', '')))
+    await act('linkRecords', 'dossiers', newPickup.id, links, receiver, 409)
+    await act('save', 'dossiers', newPickup.id, { ...input, amount: 1.2 }, company)
+    const edited = (await trace(newPickup.batchNo)).batch
+    assert.equal(edited.amount, 1.2)
+    assert.equal(edited.batchNo, newPickup.batchNo)
+    const choices = (await trace(parent)).choices.map((row) => row.id)
+    assert.ok(choices.includes(pickup.id) && choices.includes(newPickup.id))
+  }
+  if (city) {
+    const water = indexed.find((r) => r.id === 'YW-2612-004')
+    assert.equal(check(water.trust, '两端量差').status, '待复核')
+    const archive = { name: water.waterType, code: 'TEST-ONLY-01', category: '其他废水', package: '测试',
+      objectClass: '零散工业废水', classBasis: '隔离测试', status: '启用' }
+    await act('save', 'wastes', '', { ...archive, status: '停用' }, admin)
+    assert.equal((await trace(water.id)).batch.batchNo, water.batchNo)
+    const archiveId = state.data.wastes.find((r) => r.code === archive.code).id
+    await act('save', 'wastes', archiveId, archive, admin)
+    const updated = (await trace(water.batchNo)).batch
+    assert.equal(updated.batchPending, undefined)
+    assert.ok(updated.batchNo.endsWith('-TEST-ONLY-01'))
+    assert.equal((await trace(water.previousBatchNos[0])).batch.batchNo, updated.batchNo)
+    assert.equal((await trace(water.batchHash)).batch.batchNo, updated.batchNo)
+    assert.ok(state.data.dossiers.filter((r) => r.kind === 'pickup' && r.waterType !== water.waterType)
+      .every((r) => r.batchPending === '品类'))
+    await act('save', 'wastes', archiveId, { ...archive, status: '停用' }, admin)
+    assert.equal((await trace(water.id)).batch.batchNo, updated.batchNo)
   }
   if (ports) {
     const extra = await create('LD-LOCAL', 1, '2026-12-21 09:00–15:00')

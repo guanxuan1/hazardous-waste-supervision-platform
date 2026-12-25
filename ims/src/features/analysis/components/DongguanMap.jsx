@@ -261,7 +261,7 @@ export function DongguanMap({ context }) {
                   >
                     查看档案 ↗
                   </button>
-                  {active.records.length > 0 && <a href={'#trace/' + active.records[0].id}>追溯批次 ↗</a>}
+                  {active.records.length > 0 && <a href={'#traceability/' + active.records[0].id}>追溯批次 ↗</a>}
                   {active.affected.length > 0 && (
                     <button type="button" onClick={() => context.alert(active.affected[0])}>
                       预警详情 ↗

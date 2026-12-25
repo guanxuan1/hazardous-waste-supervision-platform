@@ -1,4 +1,4 @@
-import { tag } from '../../../components/operations/ui.js'
+import { esc, tag } from '../../../components/operations/ui.js'
 import { batchColumn, companyColumn, wasteColumn } from '../../logistics/components/BatchTable.js'
 import { jump, tons, workArea } from '../../logistics/components/shared.js'
 import { disposalLedger } from '../domain/ledger.js'
@@ -14,6 +14,8 @@ export default function StockPage(context) {
     companyColumn,
     wasteColumn,
     ['接收单位', 'destination'],
+    ['入库台账编号', (r) => esc(r.batchLinks?.['入库台账']?.[0] || '—')],
+    ['外部入库单', 'inboundNo'],
     ['入库量', (r) => tons(r.received)],
     ['出库量', (r) => tons(r.disposed)],
     ['结存量', (r) => tons(inventory(r))],

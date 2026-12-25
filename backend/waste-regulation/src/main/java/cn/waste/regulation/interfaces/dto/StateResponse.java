@@ -10,6 +10,7 @@ import cn.waste.regulation.domain.LoadOptimizer;
 import cn.waste.regulation.domain.model.Registry;
 import cn.waste.regulation.domain.model.Actor;
 import cn.waste.regulation.domain.AccessPolicy;
+import cn.waste.regulation.domain.BatchTrace;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,6 +21,7 @@ public record StateResponse(long version, String today, Map<String,List<Map<Stri
     public static StateResponse from(Registry registry, Actor actor) {
         var visible = AccessPolicy.view(registry, actor);
         // Derive from the same authorised view as /trace. No derived fields enter the write model.
+        BatchTrace.describe(visible);
         var data = new LinkedHashMap<>(visible.data());
         data.put("dossiers",data.get("dossiers").stream().map(r -> {
             if (!"pickup".equals(r.get("kind"))) return WaterInbox.describe(r,actor);

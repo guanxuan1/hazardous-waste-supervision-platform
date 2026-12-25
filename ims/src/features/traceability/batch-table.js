@@ -2,6 +2,7 @@ import { btn, esc, fmt, icon, kpis, link, table, tag } from '../../components/op
 import { ghost } from '../shared/record-controls.js'
 import { declare } from './batch-actions.js'
 import { batchCards } from './batch-cards.js'
+import { batchNumber, matchesBatch } from './batch-index.js'
 
 // 点位和企业链接缩小表格范围。批次链接保留完整列表，将目标批次排在最前。
 export function batchScope(c, compare) {
@@ -13,7 +14,8 @@ export function batchScope(c, compare) {
     return b.company === focus.name || b.destination === focus.name
   })
   if (compare) rows.sort(compare)
-  if (pageId && !focus) rows.sort((a, b) => Number(b.id === pageId) - Number(a.id === pageId))
+  const selected = (r) => Number(matchesBatch(r, pageId))
+  if (pageId && !focus) rows.sort((a, b) => selected(b) - selected(a))
   return { rows, focus }
 }
 
@@ -70,7 +72,8 @@ export function batchTable(c, { rows, focus }, { title, reference, actions, deta
         ? btn(icon('Plus', 16) + '新增申报', () => declare(c), 'primary')
         : '',
     columns: [
-      ['批次编号', (r) => ghost(esc(r.id), () => c.detail(r.id))],
+      ['全链批次号', batchNumber],
+      ['申报单号', (r) => ghost(esc(r.id), () => c.detail(r.id))],
       ['产废企业', 'company'],
       ['产废点', 'site'],
       ['废物名称', 'waste'],

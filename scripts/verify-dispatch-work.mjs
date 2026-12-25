@@ -282,8 +282,9 @@ try {
   )
   assert.equal(await ui('.dw-ticket').filter({ hasText: first.id }).count(), 0)
   // A site reading is a percentage trend. It cannot supply missing transport weights.
-  await page.goto(url.split('#')[0] + '#trace/' + first.id)
+  await page.goto(url.split('#')[0] + '#traceability/' + first.id)
   const openEvidence = async (name) => {
+    await ui('.tg-ident button').click()
     await page.getByRole('button', { name: '全过程校验', exact: true }).first().click()
     await ui('#dialog').getByRole('button', { name, exact: true }).click()
   }

@@ -1,5 +1,7 @@
 import { btn, esc, icon, kpis, link, table, tag } from '../../components/operations/ui.js'
 import { canEdit, editRecord, removeRecord, showRecord } from './record-actions.js'
+import { assess, profiles } from './archive-profile.js'
+import { bindProfile, profileBand, profileFilter } from './profile-view.js'
 import { recordCards } from './record-cards.js'
 import { priority } from '../shared/record-cards.js'
 
@@ -18,7 +20,7 @@ const searchHints = {
   vehicles: '搜索车牌、驾驶员或废物代码',
   people: '搜索姓名、岗位或单位',
   devices: '搜索设备、安装位置或单位',
-  wastes: '搜索废水名称、类别、代码或包装',
+  wastes: '搜索品类、属性、代码或包装',
   contracts: '搜索合同名称、编号或签约单位',
 }
 
@@ -44,15 +46,18 @@ export function recordTable(context, record, view = {}) {
     gallery && ['sites', 'storage', 'devices', 'people', 'contracts', 'reagents'].includes(context.page)
       ? context.data.companies.find((r) => r.id === context.pageId)
       : undefined
-  const source = context.data[record.key]
-  const rows = selectedCompany
+  const source = view.rows ?? context.data[record.key]
+  const scoped = selectedCompany
     ? source.filter((r) => r.company === selectedCompany.name || r.destination === selectedCompany.name)
     : priority(source, gallery ? context.pageId : '')
+  const check = context.feature === 'registry' && profiles[record.key]
+  const rows = check ? scoped.map(row => assess(context, row)) : scoped
   const scope = selectedCompany
-    ? `<div class="record-scope"><strong>${esc(selectedCompany.name)}</strong>${link('返回企业卡', 'registry/' + selectedCompany.id)}${link('显示全部', context.page, 'compact')}</div>`
+    ? `<div class="record-scope"><strong>${esc(selectedCompany.name)}</strong>${link('返回企业卡', 'companies/' + selectedCompany.id)}${link('显示全部', context.page, 'compact')}</div>`
     : ''
   const editable = canEdit(record, context)
   const columns = view.columns ? [...view.columns] : textColumns(record.fields)
+  if (view.extraColumns) columns.push(...view.extraColumns)
   const filters = [
     [
       'status',
@@ -65,6 +70,11 @@ export function recordTable(context, record, view = {}) {
   if (view.byZone) {
     columns.splice(1, 0, ['辖区', 'zone'])
     filters.unshift(['zone', '全部辖区'])
+  }
+  if (check) {
+    filters.push(profileFilter)
+    if (record.key !== 'companies') columns.unshift(['编号', 'id'])
+    columns.splice(2, 0, ['核对提示', 'focus'], ['资料', 'coverage'], ['待补录项', row => `<span class="cellText" title="${esc(row.missing.join('、'))}">${esc(row.missing.join('、') || '—')}</span>`])
   }
   function rowActions(row) {
     const detail = btn('详情', () => showRecord(record, row, context), 'ghost')
@@ -109,8 +119,9 @@ export function recordTable(context, record, view = {}) {
         : undefined,
     search: gallery ? searchHints[context.page] || '搜索名称、编号或关联信息' : undefined,
     actions,
+    bindFilters: check ? bindProfile(context.page, row => showRecord(record, row, context)) : undefined,
     columns: [...columns, ['状态', (row) => tag(row.status)], ['操作', rowActions]],
     filters,
   })
-  return `<div class="stack${gallery ? ' lg-work' : ''}">${scope}${cards}${hint}${list}</div>`
+  return `<div class="stack${gallery ? ' lg-work' : ''}">${scope}${cards}${check ? profileBand(context.page) : ''}${hint}${list}</div>`
 }

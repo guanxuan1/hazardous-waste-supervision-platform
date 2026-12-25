@@ -1,3 +1,5 @@
+import { labFields } from './archive-profile.js'
+
 export function editProject(c, r) {
   const prev = r.project ?? {}
   const field = (key, label, options) => ({
@@ -28,6 +30,9 @@ export function editProject(c, r) {
         ...c.data.people.filter((p) => p.status === '正常' && p.company === r.company).map((p) => p.name),
         ...c.data.users.filter((u) => u.status === '启用' && u.company === r.company).map((u) => u.name),
       ]),
+      ...(c.feature === 'registry'
+        ? labFields.map(f => ({ ...f, value: f.key === 'beforeState' ? prev.afterState || '' : '' }))
+        : []),
       { key: 'note', label: '改造内容与变更依据', type: 'textarea', required: true },
     ],
     (values) => c.act('save', 'dossiers', '', { kind: 'project', source: r.id, ...values }),

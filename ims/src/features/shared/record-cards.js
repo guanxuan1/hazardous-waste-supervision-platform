@@ -35,6 +35,7 @@ export function card(
     <div class="batch-top">${id}${tag(status)}</div>
     <h3>${esc(title)}</h3>
     <div class="batch-sub">${esc(sub)}</div>
+    ${row.batchNo ? '<small class="bi-card">' + esc(row.batchNo) + '</small>' : ''}
     ${body}
     <footer class="batch-foot">${foot ? `<span>${foot}</span>` : ''}<div>${actions}</div></footer>
   </article>`

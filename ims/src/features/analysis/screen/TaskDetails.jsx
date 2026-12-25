@@ -382,7 +382,7 @@ function EvidenceStatus({ row, expanded }) {
         {proof.model} · {proof.closed ? '可计入闭环统计' : '暂不计入闭环统计'}。
         {!row.files.length && '附件按当前权限显示。'}
       </p>
-      <a href={'#trace/' + encodeURIComponent(row.id)}>核对全过程证据 →</a>
+      <a href={'#traceability/' + encodeURIComponent(row.id)}>核对全过程证据 →</a>
     </details>
   )
 }

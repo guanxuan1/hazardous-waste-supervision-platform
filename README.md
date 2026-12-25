@@ -18,7 +18,7 @@
 
 ## 团队开发
 
-从[模块分工和 58 个页面入口](CONTRIBUTING.md)定位代码。每个模块独立维护菜单、页面和索引。已有页面的改动通常只需进入对应的 `pages/` 目录。参阅[三份方案功能核对与演示路径](prd/建设方案功能对照.md)。
+从[模块分工和 57 个页面入口](CONTRIBUTING.md)定位代码。每个模块独立维护菜单、页面和索引。已有页面的改动通常只需进入对应的 `pages/` 目录。参阅[三份方案功能核对与演示路径](prd/建设方案功能对照.md)。
 
 [工作台与公告](ims/src/features/workspace/README.md) · [基础档案](ims/src/features/registry/README.md) · [源头溯源](ims/src/features/traceability/README.md) · [收运调度](ims/src/features/logistics/README.md) · [处置监管](ims/src/features/disposal/README.md) · [智能校验与监管](ims/src/features/supervision/README.md) · [运营分析](ims/src/features/analysis/README.md) · [平台管理](ims/src/features/platform/README.md)
 
@@ -41,7 +41,9 @@
 .\Start-preview.cmd -Port 8792 -Database .\data\practice.sqlite3 -NoBrowser
 ```
 
-开发脚本也可通过 `WASTE_DB` 指定库文件。默认数据库为 `data/supervision.sqlite3`，首次空库初始化，业务日固定为 2026-12-17。停止服务后备份完整 `data` 目录，恢复前确认不会覆盖后续记录。本机旧版归档和数据备份均不纳入 Git。
+本机预览和开发环境默认使用东莞样本。[8791 收运调度](http://127.0.0.1:8791/ims/#cockpit/screen) 与 18850 都显示东莞全市地图。8791 使用 `data/preview-dongguan.sqlite3`，18850 的东莞启动脚本使用 `data/dongguan.sqlite3`，两套账号和操作记录各自独立。登录后按岗位读取所在库的数据。启动窗口会显示本实例的临时口令文件路径。
+
+原园区库 `data/supervision.sqlite3` 保留在原处。需要核对旧记录时可显式指定 `-Database` 或开发脚本的 `WASTE_DB`。仅空库初始化，业务日固定为 2026-12-17。停止服务后备份完整 `data` 目录，恢复前确认不会覆盖后续记录。本机旧版归档和数据备份均不纳入 Git。
 
 ## 工程目录
 
@@ -56,7 +58,7 @@
 
 ## 推荐演示
 
-1. 进入[源头溯源](http://127.0.0.1:8791/ims/#trace/PC-2612-086)，用批次编号、联单或回执反查来源与数量差异。
+1. 进入[源头溯源](http://127.0.0.1:8791/ims/#traceability/PC-2612-086)，用批次编号、联单或回执反查来源与数量差异。
 2. 在[产废申报与审批](http://127.0.0.1:8791/ims/#approval)新增申报。使用演示管理员依次完成审批、预约、派车、交接、签收和处置登记。
 3. 进入[工单复核](http://127.0.0.1:8791/ims/#review)，查看核查记录、补充证据和复核结果。进入[综合驾驶舱](http://127.0.0.1:8791/ims/#cockpit)按园区和日期核对报表。
 

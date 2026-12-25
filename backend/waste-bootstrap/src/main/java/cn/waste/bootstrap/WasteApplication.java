@@ -44,7 +44,7 @@ public class WasteApplication {
         else if (cwd.getFileName() != null && cwd.getFileName().toString().equals("waste-bootstrap")) {
             root = cwd.getParent().getParent();
         }
-        Path file = Path.of(env.getProperty("waste.db", root.resolve("data/supervision.sqlite3").toString()));
+        Path file = Path.of(env.getProperty("waste.db", root.resolve("data/preview-dongguan.sqlite3").toString()));
         return new Settings(root, file.toAbsolutePath().normalize());
     }
 

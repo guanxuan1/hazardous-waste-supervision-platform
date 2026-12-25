@@ -6,6 +6,7 @@ import { dispatchTarget, identify } from './router/navigation'
 import { canVisit, landingFor } from './router/audience'
 import { Workspace } from './layouts/Workspace'
 import { stopReading, useWorkspace, workspaceRefreshMs } from './features/supervision/stores/workspace'
+import { isGallery } from './features/registry/archives'
 
 export function App() {
   const { pathname, search } = useLocation()
@@ -73,6 +74,15 @@ export function App() {
   const home = '/' + landingFor(current)
   if (route.fallback || !canVisit(current, pathname + search) || (changed && pathname + search !== home))
     return <Navigate replace to={home} />
+  if (pathname === '/trace' || pathname.startsWith('/trace/')) {
+    return <Navigate replace to={'/' + route.hash.slice(1)} />
+  }
+  if (route.page === 'registry' && !isGallery(route)) {
+    const params = new URLSearchParams(search)
+    params.delete('view')
+    const path = route.pageId ? '/companies/' + route.pageId : '/companies'
+    return <Navigate replace to={path + (params.size ? '?' + params.toString() : '')} />
+  }
   if (route.feature === 'logistics' && !screen)
     return <Navigate replace to={dispatchTarget(pathname, search)} />
   return (

@@ -53,7 +53,7 @@ export function disposalTable(c, title, rows, columns, shortcut, { filterStatus 
     (r) =>
       links(
         r.receipt ? btn('查看凭证', () => receipt(r, c), 'ghost compact') : actionFor(r, c),
-        jump('溯源', 'trace', r.id),
+        jump('溯源', 'traceability', r.batchNo || r.id),
       ),
   ]
   const facility = facilityFor(c)

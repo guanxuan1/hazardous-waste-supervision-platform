@@ -25,6 +25,23 @@ const data = {
 }
 
 describe('订单溯源', () => {
+  it('收水联单使用合同和计划，缺少的接收与处置凭证保持待记录', () => {
+    const pickup = {
+      ...batch,
+      kind: 'pickup',
+      id: 'YW-001',
+      handover: 2,
+      batchLinks: { 合同: ['HT-1'], 申报计划: ['JH-1'], 计量记录: ['JL-YW-001-01'] },
+    }
+    const journey = stages(pickup, data)
+    expect(journey).toHaveLength(10)
+    expect(journey[1]).toMatchObject({ summary: 'HT-1', state: 'record' })
+    expect(journey[2]).toMatchObject({ summary: 'JH-1', state: 'record' })
+    expect(journey[4]).toMatchObject({ title: '收水联单', summary: 'YW-001' })
+    expect(journey[6].info).toContain('JL-YW-001-01')
+    expect(journey.slice(7).every((step) => step.state === 'pending')).toBe(true)
+  })
+
   it('未办理时保留全部环节，缺失量不计为零', () => {
     const journey = stages({ ...batch, status: '已退回' }, data)
     expect(journey.map((step) => step.short)).toEqual([

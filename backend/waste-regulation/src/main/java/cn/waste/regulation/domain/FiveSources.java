@@ -94,6 +94,8 @@ final class FiveSources {
 
     Map<String,Object> reading(String kind) { return selected.getOrDefault(kind, latest.get(kind)); }
 
+    Map<String,Object> latest(String kind) { return latest.get(kind); }
+
     int count() { return selected.size(); }
 
     List<Map<String,Object>> details() {

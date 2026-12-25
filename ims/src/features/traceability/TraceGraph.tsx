@@ -228,7 +228,7 @@ export default function TraceGraph({
                   } as CSSProperties
                 }
                 onClick={() => select(s)}
-                aria-label={b.id + ' ' + b.company + ' ' + b.status}
+                aria-label={[b.id, b.company, b.status, b.trust?.status].join(' ')}
                 aria-pressed={picked}
                 onPointerMove={(e) => {
                   if (e.pointerType === 'mouse' && !e.buttons) highlight(b.id)
@@ -247,6 +247,7 @@ export default function TraceGraph({
                 onBlur={() => highlight('')}
               >
                 <i className="tg-star" />
+                {b.trust?.status === '待复核' && <i className="tg-review" aria-hidden="true">!</i>}
                 {show && (
                   <span className="tg-no">
                     {detail ? b.id : shortId(b.id)}
@@ -282,7 +283,7 @@ export default function TraceGraph({
                 top: screen(hot).top + (screen(hot).top > 105 ? -99 : 32),
               }}
             >
-              <b>{peek.id}</b>　{peek.status}　{weight(peek.amount)}
+              <b>{peek.id}</b>　{peek.status}　{weight(peek.amount)}　<b data-trust={peek.trust?.status}>{peek.trust?.status}</b>
               <br />
               {peek.company} · {peek.site}
             </div>

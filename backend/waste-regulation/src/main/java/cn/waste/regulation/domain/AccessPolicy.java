@@ -247,7 +247,10 @@ public final class AccessPolicy {
         registry.data().forEach((kind, rows) -> data.put(kind, rows.stream()
                 .filter(row -> visible(kind, row))
                 .map(row -> project(kind, row)).toList()));
-        return new Registry(registry.version(), data);
+        var visible = new Registry(registry.version(), data);
+        var links = new BatchLinks(visible);
+        BatchIndex.records(visible).forEach(row -> row.put("batchLinks", links.of(row)));
+        return visible;
     }
 
     private Map<String,Object> project(String kind, Map<String,Object> original) {

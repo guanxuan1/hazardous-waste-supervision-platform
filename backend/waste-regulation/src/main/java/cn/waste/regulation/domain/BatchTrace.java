@@ -12,17 +12,21 @@ public final class BatchTrace {
     public static Map<String,Object> lookup(Registry state, String reference) {
         String ref = mandatory(reference, "批次、任务、联单、回执或工单号");
         var alerts = state.data().get("alerts");
-        var ids = new HashSet<>();
-        alerts.stream().filter(a -> ref.equals(a.get("id"))).forEach(a -> ids.add(a.get("batch")));
-        var matches = state.data().get("batches").stream().filter(b ->
-                ids.contains(b.get("id")) || ref.equals(b.get("id")) || ref.equals(b.get("manifest"))
-                || ref.equals(b.get("receipt")) || ref.equals(task(b))
-                || (b.get("invalidReceipts") instanceof List<?> old && old.contains(ref))).toList();
+        var matches = BatchIndex.records(state).filter(b -> BatchLinks.matches(b, ref)).toList();
         require(!matches.isEmpty(), "找不到对应批次", 404);
-        require(matches.size() == 1, "编号匹配多个批次，请按批次号核对", 409);
-        var b = matches.getFirst();
-        var issues = alerts.stream().filter(a -> b.get("id").equals(a.get("batch"))).toList();
+        if (matches.size() > 1) {
+            return map("version", state.version(), "choices", matches.stream().map(b -> map(
+                    "batchNo", b.get("batchNo"), "id", b.get("id"), "company", b.get("company"),
+                    "status", b.get("status"), "date", b.get("date"))).toList());
+        }
+        var b = new LinkedHashMap<>(matches.getFirst());
         var evidence = new FiveSources(b);
+        b.put("trust", BatchTrust.assess(state, b, evidence));
+        if (BatchIndex.water(b)) {
+            var issues = alerts.stream().filter(a -> b.get("id").equals(a.get("source"))).toList();
+            return map("version", state.version(), "batch", b, "issues", issues);
+        }
+        var issues = alerts.stream().filter(a -> b.get("id").equals(a.get("batch"))).toList();
         var stages = stages(b, evidence);
         var summary = Clearance.describe(state,b);
         var forecast = state.data().get("dossiers").stream()
@@ -35,7 +39,14 @@ public final class BatchTrace {
                 "invalidReference", b.get("invalidReceipts") instanceof List<?> old && old.contains(ref));
     }
 
-    /** Use the same projected records as lookup. No raw file metadata or coordinates leave this summary. */
+    /** Enrich only the already permission-filtered response rows. Do not mutate persisted records. */
+    public static void describe(Registry visible) {
+        BatchIndex.records(visible).forEach(b -> {
+            var evidence = new FiveSources(b);
+            b.put("trust", BatchTrust.assess(visible, b, evidence));
+        });
+    }
+
     public static Map<String,Object> summary(Map<String,Object> batch, List<Map<String,Object>> alerts) {
         var evidence = new FiveSources(batch);
         return summarize(batch, alerts, stages(batch, evidence), evidence);
@@ -51,7 +62,7 @@ public final class BatchTrace {
             stage("试剂消耗", !lab || obs.stream().anyMatch(o -> "reagent".equals(o.get("kind"))), lab ? "按本批分摊" : "不适用"),
             stage("产废监测", Clearance.monitor(b), "最近登记的点位读数"),
             stage("申报审批", !Set.of("已退回","待审批",RegulationPolicy.HOLD).contains(b.get("status")), b.get("amount") + " 吨"),
-            stage("批次建立", true, b.get("id")),
+            stage("批次建立", true, b.getOrDefault("batchNo", b.get("id"))),
             stage("收运预约", !text(b.get("slot")).isEmpty(), b.get("slot")),
             stage("接收资质", Clearance.permitted(b), b.get("destination")),
             stage("任务派车", !task(b).isEmpty(), b.get("plate")),

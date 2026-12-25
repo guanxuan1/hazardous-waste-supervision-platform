@@ -14,7 +14,7 @@ export async function withReviewSession(run) {
     '--waste.portal=' + join(process.cwd(), 'frontend', 'dist'),
     '--waste.ims=' + join(process.cwd(), 'ims', 'dist'),
     '--waste.initial-dir=' + dir, '--waste.db=' + join(dir, 'demo.sqlite3'),
-  ], { windowsHide: true, env: { ...process.env, WASTE_SCENARIO: '' } })
+  ], { windowsHide: true, env: { ...process.env, WASTE_SCENARIO: 'park' } })
   let logs = ''
   for (const stream of [server.stdout, server.stderr]) stream.on('data', (chunk) => { logs += chunk })
   try {

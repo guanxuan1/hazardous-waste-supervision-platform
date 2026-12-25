@@ -72,7 +72,7 @@ export function riskSignals(c) {
         r,
         '申报签收差异',
         '申报 ' + fmt(r.amount) + ' 吨 · 签收 ' + fmt(r.received) + ' 吨',
-        'trace/' + r.id,
+        'traceability/' + r.id,
         r.company,
         r.id,
       )

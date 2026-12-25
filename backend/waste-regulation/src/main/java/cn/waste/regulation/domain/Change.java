@@ -47,7 +47,9 @@ public final class Change {
         Map<String,Object> row = id.isEmpty() ? null : get(key, id);
         access.requireChange(this, row);
         if (row != null) touch(key, row);
-        if (!Clearance.command(this,row)) switch (key) {
+        if ("linkRecords".equals(action)) {
+            BatchIndex.link(this, row);
+        } else if (!Clearance.command(this,row)) switch (key) {
             case "batches" -> BatchWorkflow.apply(this, row);
             case "alerts" -> AlertWorkflow.apply(this, row);
             case "rules" -> RuleGovernance.apply(this, row);

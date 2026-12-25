@@ -12,7 +12,7 @@ export function facilityCards(c, rows, name, quantity, detailQuantity = quantity
         c.modal(
           g.name,
           info(`${name} ${tons(g.total)}。点击批次编号查看来源及经办记录。`) +
-            `<div class="lg-samples">${g.batches.map((r) => `<div class="bar">${jump(esc(r.id), 'trace', r.id)}${tag(r.status)}<b>${tons(detailQuantity(r))}</b></div>`).join('')}</div>`,
+            `<div class="lg-samples">${g.batches.map((r) => `<div class="bar">${jump(esc(r.id), 'traceability', r.id)}${tag(r.status)}<b>${tons(detailQuantity(r))}</b></div>`).join('')}</div>`,
         ),
       )}>
   <span class="bar"><b>${esc(g.name)}</b>${icon('ArrowUpRight', 18)}</span>

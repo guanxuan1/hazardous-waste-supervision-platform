@@ -3,6 +3,7 @@ import { Icon } from '../../components/icons/Icon'
 import type { Dataset } from '../supervision/api/supervision.api'
 import { wrap } from './archives'
 import { useArchives } from './useArchives'
+import { categories } from './water-categories.js'
 import { decodeTitle, flyToArchive } from './archive-flight'
 import { useArchiveMotion } from './useArchiveMotion'
 import { ArchiveBusiness } from './ArchiveBusiness'
@@ -72,7 +73,8 @@ export function ArchiveGallery({ data }: { data: Dataset }) {
               <span className="archive-data" aria-hidden>
                 <span>ARCHIVE <b> / {item.number}</b></span>
                 <span>{item.group}</span>
-                <span>记录 <b>{data[item.collection].length} {item.unit}</b></span>
+                {item.id === 'wastes' ? <span>分类 <b>{categories.length} 类</b></span>
+                  : <span>记录 <b>{data[item.collection].length} {item.unit}</b></span>}
               </span>
             </span>
             <span aria-hidden className="archive-mirror archive-photo" />

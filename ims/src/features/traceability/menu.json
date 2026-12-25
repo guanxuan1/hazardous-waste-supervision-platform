@@ -7,7 +7,7 @@
   "pages": [
     {
       "id": "traceability",
-      "title": "溯源总览"
+      "title": "溯源图谱"
     },
     {
       "id": "reagents",
@@ -32,10 +32,6 @@
     {
       "id": "manifests",
       "title": "电子联单关联"
-    },
-    {
-      "id": "trace",
-      "title": "全过程追溯"
     },
     {
       "id": "water",

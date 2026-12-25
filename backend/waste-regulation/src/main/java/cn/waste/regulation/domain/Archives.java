@@ -8,13 +8,20 @@ import static cn.waste.regulation.domain.Values.*;
 final class Archives {
     private record Resource(String fields, String defaultStatus, String... editors) {}
     private static final Map<String,Resource> TYPES = Map.ofEntries(
-        Map.entry("companies", new Resource("type contact phone address", "正常", "审批员")),
-        Map.entry("sites", new Resource("company storage code capacity level water", "正常", "企业经办人", "审批员")),
-        Map.entry("vehicles", new Resource("plate driver capacity codes expiry volume availableFrom availableTo tracker team licence", "在线", "调度员")),
-        Map.entry("people", new Resource("company role phone expiry", "正常", "审批员")),
-        Map.entry("devices", new Resource("company site type reading unit calibration note", "在线", "运维员")),
-        Map.entry("wastes", new Resource("code category package objectClass", "启用", "审批员")),
-        Map.entry("contracts", new Resource("company destination expiry", "生效中", "审批员")),
+        Map.entry("companies", new Resource("type contact phone address "
+                + "regionCode creditCode industry businessScope permit permitExpiry annualLimit permitScope", "正常", "审批员")),
+        Map.entry("sites", new Resource("company storage code capacity level water "
+                + "processType reagentGroup collectionMethod measurementMethod storageType storageProtection inspectionDate inspectionResult", "正常", "企业经办人", "审批员")),
+        Map.entry("vehicles", new Resource("plate driver capacity codes expiry volume availableFrom availableTo tracker team licence "
+                + "carrier meterId", "在线", "调度员")),
+        Map.entry("people", new Resource("company role phone expiry "
+                + "qualificationType qualificationScope qualificationNo duty", "正常", "审批员")),
+        Map.entry("devices", new Resource("company site type reading unit calibration note "
+                + "sourceType serialNumber calibrationNo calibrationExpiry measurementError uncertainty stableSeconds meterReview", "在线", "运维员")),
+        Map.entry("wastes", new Resource("code category package "
+                + "objectClass classBasis declarationTemplate transportRule manifestRule disposalRule retentionRule exceptionRule ruleVersion ruleBasis", "启用", "审批员")),
+        Map.entry("contracts", new Resource("company destination expiry "
+                + "effectiveDate coveredCodes qualificationNo qualificationExpiry qualificationType qualificationScope", "生效中", "审批员")),
         Map.entry("reagents", new Resource("company site usage factor", "正常", "企业经办人")),
         Map.entry("checks", new Resource("company owner note", "待检查", "核查员")),
         Map.entry("messages", new Resource("company content reply", "已发送", "企业经办人", "核查员")),
@@ -67,11 +74,17 @@ final class Archives {
         if ("wastes".equals(c.key)) require(RegulationPolicy.TYPES.contains(text(data.get("objectClass"))),
                 "请指定监管对象分类");
         validate(c, old, data);
+        ArchiveProfile.validate(c, old, data);
         if (row == null) row = c.add(c.key, data);
         else row.putAll(data);
+        if (c.key.equals("companies") || c.key.equals("wastes")) BatchIndex.completePending(c, row);
         String detail = text(row.get("name")) + (c.note.isEmpty() ? "" : " · " + c.note);
         if (c.key.equals("users")) {
             detail += " · " + (old.isEmpty() ? "" : describe(old) + " → ") + describe(data);
+        }
+        if (c.key.equals("wastes")) {
+            detail += " · " + text(data.get("code")) + " · " + text(data.get("objectClass"))
+                    + " · 规则版本 " + text(data.get("ruleVersion"));
         }
         c.event(row, old.isEmpty() ? "新增档案" : "更新档案", detail);
         Monitoring.sync(c, row, old);
@@ -94,7 +107,9 @@ final class Archives {
                     case "people" -> name.equals(other.get("owner")) || name.equals(other.get("driver"));
                     case "sites" -> name.equals(other.get("site")) && row.get("company").equals(other.get("company"));
                     case "vehicles" -> row.get("plate").equals(other.get("plate"));
-                    case "wastes" -> row.get("code").equals(other.get("code")) || splitCodes(text(other.get("codes"))).contains(row.get("code"));
+                    case "wastes" -> row.get("code").equals(other.get("code"))
+                            || splitCodes(text(other.get("codes"))).contains(row.get("code"))
+                            || splitCodes(text(other.get("coveredCodes"))).contains(row.get("code"));
                     default -> false;
                 };
                 if (match) return true;

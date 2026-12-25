@@ -63,19 +63,35 @@ export function dispatchTarget(pathname: string, search: string) {
 
 export function identify(pathname: string, search = '') {
   const [requested, rawId] = pathname.replace(/^\//, '').split('/')
-  // Keep bookmarks issued before route planning and tracking shared a workbench.
-  const key = dispatchEntries.includes(requested) ? 'dispatch' : requested
+  // Preserve printed batch QR codes and bookmarks issued before the graph became the only trace view.
+  const key =
+    requested === 'trace' ? 'traceability' : dispatchEntries.includes(requested) ? 'dispatch' : requested
   const transitOnly = key === 'dispatch' && (rawId === 'in-transit' || (requested === 'tracking' && !rawId))
   const fallback = !routes.has(key)
   const page = fallback ? (requested === 'home' ? 'registry' : defaultPage) : key
   const pageId = !fallback && !transitOnly && rawId && /^[a-zA-Z0-9_-]+$/.test(rawId) ? rawId : ''
   const { section, feature, banner } = routes.get(page)!
-  // A focused task only changes the map. Keep the list and its filters mounted.
   const params = new URLSearchParams(search)
   const metric = params.get('metric') ?? ''
   const group = params.get('group') ?? ''
-  const viewKey = page + '/' + (page === 'dispatch' ? String(transitOnly) : pageId) + search
+  // Keep the selected batch and graph filters when switching between the graph and its list.
+  const traceList = page === 'traceability' && params.get('view') === 'list'
+  const viewSearch = traceList && params.size === 1 ? '' : search
+  const viewKey = page + '/' + (page === 'dispatch' ? String(transitOnly) : pageId) + viewSearch
   const hash = '#' + page + (transitOnly ? '/in-transit' : pageId ? '/' + pageId : '') + search
-  return { page, pageId, section, feature, banner, transitOnly, viewKey, fallback, metric, group, hash }
+  return {
+    page,
+    pageId,
+    section,
+    feature,
+    banner,
+    transitOnly,
+    viewKey,
+    fallback,
+    metric,
+    group,
+    hash,
+    traceList,
+  }
 }
 export type RouteInfo = ReturnType<typeof identify>

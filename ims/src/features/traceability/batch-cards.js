@@ -1,5 +1,6 @@
 import { delta, esc, event, fmt, icon } from '../../components/operations/ui.js'
 import { card, deck, feature, facts } from '../shared/record-cards.js'
+import { trustCell } from './trust.js'
 
 function journey(b) {
   const steps = [
@@ -82,7 +83,7 @@ export function batchCards(c, operations) {
   const names = { approval: '审批卡', manifests: '联单卡', batches: '批次卡' }
   return deck(c, names[c.page] || '追溯链', 'Route', (b) => {
     const diff = delta(b)
-    const showDiff = c.page === 'traceability' || c.page === 'trace'
+    const showDiff = c.page === 'traceability'
     const foot =
       showDiff && diff != null
         ? icon('Scale', 15) + ' 交接 − 签收 ' + fmt(diff) + ' 吨'
@@ -90,7 +91,7 @@ export function batchCards(c, operations) {
     return card(c, b, {
       title: b.company,
       sub: b.site + ' · ' + b.waste + ' · ' + b.code,
-      body: content(c, b),
+      body: content(c, b) + (showDiff ? trustCell(b) : ''),
       tone: tone(b),
       foot,
       actions: operations(b),

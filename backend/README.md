@@ -11,7 +11,7 @@
 java -jar .\waste-bootstrap\target\waste-bootstrap.jar
 ```
 
-服务默认绑定 `127.0.0.1:18091`。可访问 [健康检查](http://127.0.0.1:18091/api/v1/health) 和 [工作台状态](http://127.0.0.1:18091/api/v1/state)。默认只开放 API。在本目录启动时，使用 `../data/supervision.sqlite3`。如果已有该库且希望保留原数据，建议先备份，或按下例指定个人演练库。不要存入真实敏感信息或凭证。
+服务默认绑定 `127.0.0.1:18091`。可访问 [健康检查](http://127.0.0.1:18091/api/v1/health) 和 [工作台状态](http://127.0.0.1:18091/api/v1/state)。默认只开放 API。在本目录启动时，使用 `../data/preview-dongguan.sqlite3`。空库默认使用东莞模拟样本，旧园区库 `../data/supervision.sqlite3` 保持原样。可按下例指定个人演练库。不要存入真实敏感信息或凭证。
 
 ```powershell
 $db = Join-Path (Get-Location).Path 'target\local-demo.sqlite3'
@@ -44,7 +44,7 @@ java -jar .\waste-bootstrap\target\waste-bootstrap.jar --server.port=8791 "--was
 | 方法和路径 | 内容 |
 | --- | --- |
 | `GET /api/v1/health` | 返回服务名称与本地实例标识 |
-| `GET /api/v1/state` | 返回 `version`、`today`、`current` 和权限范围内的 `data`。访客仅返回内置样本 |
+| `GET /api/v1/state` | 返回 `version`、`today`、`current` 和权限范围内的 `data`。业务状态要求有效登录 |
 | `GET /api/v1/account` | 当前个人资料、可分配岗位和有权管理的员工 |
 | `POST /api/v1/account/{login,logout,update,employees}` | 登录、退出、修改凭据和新建员工，见[接口契约](../docs/backend/api-contracts.md) |
 | `POST /api/v1/action` | 提交一项操作，成功后返回最新完整状态 |
@@ -69,9 +69,9 @@ java -jar .\waste-bootstrap\target\waste-bootstrap.jar --server.port=8791 "--was
 | 业务表 | 可提交动作 |
 | --- | --- |
 | 档案与管理类资源 | `save`、`delete`。新建时省略 id，已关联档案限制更名和删除 |
-| `batches` | `save`、`approve`、`reject`、`resubmit`、`book`、`assign`、`assignMany`、`setRoute`、`reassign`、`driverNode`、`handover`、`receive`、`dispose`、`correct`、`link`、`upload` |
+| `batches` | `save`、`approve`、`reject`、`resubmit`、`book`、`assign`、`assignMany`、`setRoute`、`reassign`、`driverNode`、`handover`、`receive`、`dispose`、`correct`、`link`、`upload`、`linkRecords` |
 | `alerts` | `save`、`inspect`、`return`、`close` |
-| `dossiers` | 改造档案、周计划及废水单据，见[业务动作与字段](../docs/backend/api-contracts.md#单据与节点) |
+| `dossiers` | 改造档案、周计划及废水单据，见[业务动作与字段](../docs/backend/api-contracts.md#单据与节点)。收水联单支持 [linkRecords](../docs/backend/api-contracts.md#全链批次号) |
 | `logs` | 自动记录操作，禁止手工覆盖 |
 
 操作身份由服务端根据会话和有效账号确定。客户端如携带账号或岗位，两者都须与登录身份相符。启用企业首次使用档案名称和认证联系电话。员工在企业个人中心创建。未改密的既有平台账号使用本机生成的临时口令，见[登录说明](../README.md)。服务端不向浏览器公开临时口令文件，外部身份认证与号码查验仍待接入。

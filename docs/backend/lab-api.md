@@ -10,7 +10,7 @@
 | --- | --- |
 | [GET /models/forecast](http://127.0.0.1:18793/api/v1/models/forecast) | version、asOf、model、rows、backtest。每点返回 history、days、week（吨）、peers、basis、support、qty、frequency、urgent、samples、reference 和 recommendation |
 | [GET /models/dispatch?ids=PC-2612-073,PC-2612-074,PC-2612-075,PC-2612-076,PC-2612-081,PC-2612-082](http://127.0.0.1:18793/api/v1/models/dispatch?ids=PC-2612-073,PC-2612-074,PC-2612-075,PC-2612-076,PC-2612-081,PC-2612-082) | version、model、candidates、excluded 和 plans。每个方案有 feasible、limited、newVehicles、incrementalCost、km、mins 和 groups |
-| [GET /trace?ref=GD-2612-038](http://127.0.0.1:18793/api/v1/trace?ref=GD-2612-038) | 批次、任务、联单、回执或工单号精确查询。返回 batch、task、weeklyPlan、stages、checks、observations、issues、closed。失效回执标出 invalidReference |
+| [GET /trace?ref=GD-2612-038](http://127.0.0.1:18793/api/v1/trace?ref=GD-2612-038) | 按全链批次号、原单号、关联编号、企业名称、批次号或附件摘要精确查询。单批返回 version、batch 和 issues。产废批次另含 task、weeklyPlan、stages、checks、observations、closed，失效回执标出 invalidReference。多批返回 version 和 choices，按所选 batchNo 再查。无可见匹配返回 404 |
 | [GET /state](http://127.0.0.1:18793/api/v1/state) | 写入前获取 version。forecast 与同版本同账号的预测接口一致，data 含可见的业务集合 |
 
 配载的 `groups[].added` 只列本次新增批次，`order` 包含同车既有任务，`eta` 与其逐项对应。时间均为本地业务时间。站序包含模拟路网节点 `nodes`，重量 `loadT` 和 `capacityT` 按吨展示。A、B 的增量 `incrementalCost` 分别使用公里和分钟。C 的该字段为 null，三方案均可查看 `score`、`checks` 和 `reasons`。求解成功仍需人工确认。`feasible=false` 时不能采纳。`limited=true` 时可减少勾选后重算。

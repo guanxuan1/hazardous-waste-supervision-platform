@@ -33,7 +33,10 @@ function search(c: DialogProps['context'], q: string) {
   }
   if (!routes.has('workbench')) hit(workbenchTitle(actor), '工作台', () => c.go('workbench'))
   if (!routes.has('notices')) hit(titles.notices, '工作台', () => c.go('notices'))
-  c.data.batches.forEach((b) => hit(b.id + '　' + b.company, b.status, () => c.detail(b.id), b))
+  c.data.batches.forEach((b) => hit(b.id + '　' + b.company, b.status, () => c.go('traceability/' + b.id), b))
+  c.data.dossiers.forEach((d) => {
+    if (d.batchNo) hit(d.id + '　' + d.name, d.status, () => c.go('traceability/' + d.batchNo), d)
+  })
   for (const key of ['companies', 'vehicles', 'sites', 'devices'] as const) {
     if (!canVisit(actor, key)) continue
     c.data[key].forEach((row) => hit(row.name, titles[key], () => resourceDetail(key, row, c), row))

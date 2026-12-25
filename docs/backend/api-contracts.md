@@ -8,9 +8,15 @@
 | GET `/api/v1/state` | 读取工作区、刷新 | data 包含 version、today、current、data、forecast。current 为已登录账号，内层 data 为按范围过滤的 19 类集合 |
 | GET `/api/v1/models/forecast` | 周预测 | 与同一版本工作区的 forecast 一致，含可见点位、参考样本及回测 |
 | GET `/api/v1/models/dispatch?ids=…` | 智能调度预演 | 版本、候选、排除原因、运力和 A/B/C 三套配载结果 |
-| GET `/api/v1/trace?ref=…` | 反查批次 | 15 个节点、核对结果、工单和可见的决定记录。参见[模型接口](lab-api.md) |
+| GET `/api/v1/trace?ref=…` | 反查批次 | 产废批次返回 15 个证据节点、核对结果和授权可见的复核记录，废水返回收水联单及工单，多批返回候选列表。参见[模型接口](lab-api.md) |
 | POST `/api/v1/action` | 保存、删除、审批或办理环节 | 新的授权范围内工作区快照。失败时原事务回滚 |
 | GET `/api/v1/file/{id}` | 读取凭证 | 成功返回二进制及下载文件名，失败返回 JSON |
+
+## 基础档案补录
+
+沿用 `POST /api/v1/action` 的 save 和原岗位权限。补录字段清单见 `Archives.TYPES` 和 `FieldWork.plan`，校验见 `ArchiveProfile`。更新按提交字段合并，旧数据可分步补录。信用代码、设备出厂编号在各自档案内非空时唯一。合同 coveredCodes 引用品类代码，生效日不得晚于到期日。档案读取要求有效登录，按工作端、岗位和单位范围授权。
+
+wastes 的 objectClass 正式分类需 classBasis，未判定用“待定性暂存/核查”。配置规则需 ruleVersion，已有版本的分类或规则变更需更新版本。设备 meterReview 登记“通过”需有效校准区间、证书编号及来源，液位、称重、流量另需误差、不确定度与正数稳定窗口。改造档案沿用 dossiers 的 project 新增版本，验收通过或需整改必须提交不晚于业务日的验收日期。
 
 ## 账户与会话
 
@@ -102,6 +108,20 @@
 
 请求中可省略 account 与 role。服务端从会话解析身份，提交的账号和岗位仅用于一致性校验。企业及员工无法通过更改请求字段取得额外权限。
 
+
+## 全链批次号
+
+`batches` 及 `dossiers` 中的 `pickup` 含 `batchNo`、`batchHash`（批次号 UTF-8 字节的 SHA-256）、可选 `batchPending` 和 `previousBatchNos`。发号时压缩企业编号和原单流水中的连字符。废水代码按启用的零散工业废水档案名称或类别唯一匹配。展示字段 `batchLinks` 为关联类型到可见编号数组的映射。内嵌步骤使用 YY、PCD、JL、RK 等前缀定位，计量后缀 01 表示收运，02 表示接收。写操作继续使用原业务 id。
+
+`POST /api/v1/action` 的 `linkRecords` 仅允许处置员或演示管理员对已接收的收水联单、已签收或已处置的产废批次办理。fields 包含必填的 `note` 和至少一个新编号。可登记 `inboundNo`、`settlementNo`。每个新编号最多 100 字，不可覆盖。结算须有处置凭证，收水联单还须确认对账。回执通过相应的处置流程登记。处置凭证跨两类业务查重，作废回执不得复用。登记和日志同事务提交，不改变业务状态。
+
+保存企业或废水代码档案时，符合条件的临时段与档案在同一事务更新，保留曾用号、重新计算摘要并记录操作。旧号和旧号摘要可用于 `GET /api/v1/trace?ref=...`。已确认字段不随以后的档案更改而变化。
+
+## 三层可信校验
+
+`GET /api/v1/state` 的产废批次和收水联单，以及单批 `GET /api/v1/trace` 的 `batch` 返回只读的 `trust`，包含总状态 `status` 和 `layers`。每层返回 `name`、`status`、`passed`、`total`、`items`。明细包含名称 `name`、关联流程节点简称 `stage`、状态 `status` 和依据 `detail`。
+
+状态按待复核、待补证、待接入、已核验的顺序汇总。不适用项不参与统计。仅使用当前账号可见的档案、读数、联单与工单。校验结果不改变业务状态、原有的 `evidence.closed` 和预警规则。设备或证件无法核对时提示补证。现场视频、逐环节哈希链、可信时间戳和多方存证尚未接入。没有新增外部调用。
 
 ## 收运调度命令
 

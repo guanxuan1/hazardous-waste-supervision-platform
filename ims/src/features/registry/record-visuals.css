@@ -1,5 +1,5 @@
 .workspace-flow .fleet-shell[data-feature='registry'] .lg-work .record-deck .record-card {
-  :is(.record-feature, .term-panel, .capacity-panel, .portfolio-map) {
+  :is(.record-feature, .term-panel, .capacity-panel) {
     isolation: isolate;
     position: relative;
     border-radius: 15px;
@@ -161,61 +161,28 @@
     }
   }
 }
-.portfolio-map {
+.company-links {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px 24%;
-  > span {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    translate: -50% -50%;
-    display: grid;
-    place-items: center;
-    width: 42px;
-    height: 42px;
-    background: linear-gradient(125deg,#6b5195,#252043);
-    color: white;
-    border: 1px solid #bc9aea;
-    border-radius: 50%;
-    box-shadow: 0 0 0 5px #c6adff1f,0 0 24px #a666ff70;
-  }
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: 6px;
+  margin-top: 10px;
   a {
-    position: relative;
-    border: 1px solid #ac8ce353;
-    border-radius: 10px;
     display: flex;
     align-items: center;
-    justify-content: space-evenly;
-    background: #a09cff10;
-    font-size: 14px;
-    b { font: 22px var(--at-mono); color: #d6c2ff; }
-    svg { opacity: .8; }
-    &:hover, &:focus-visible { background: #7557a170; }
-    &::after {
-      content: '';
-      position: absolute;
-      width: 33%;
-      height: 60%;
-      left: 100%;
-      top: 50%;
-      border-top: 1px solid #ae8ae4;
-      border-right: 1px solid #ae8ae4;
-      border-top-right-radius: 10px;
-      z-index: -1;
+    justify-content: center;
+    gap: 6px;
+    min-height: 36px;
+    border-radius: 9px;
+    border: 1px solid color-mix(in srgb,var(--folio) 24%,transparent);
+    background: color-mix(in srgb,var(--folio) 7%,transparent);
+    color: #dce3f9;
+    font-size: 13px;
+    b { color: var(--folio); font: 600 16px var(--at-mono); }
+    &:hover, &:focus-visible {
+      border-color: var(--folio);
+      background: color-mix(in srgb,var(--folio) 17%,transparent);
     }
-    &:nth-of-type(even)::after { left: auto; right: 100%; transform: scaleX(-1); }
-    &:nth-of-type(n+3)::after { top: auto; bottom: 50%; scale: 1 -1; }
   }
-}
-.portfolio-totals {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  color: #d1d6ef;
-  font-size: 14px;
-  margin: 10px 0;
-  span { color: var(--folio); }
 }
 @container desk (max-width: 610px) {
   .workspace-flow .fleet-shell[data-feature='registry'] .lg-work .record-deck .record-card {
@@ -228,8 +195,7 @@
     .dossier-art { width: 39%; }
     .fleet-art { width: 49%; }
     .term-panel small, .capacity-panel > div { font-size: 12px; }
-    .portfolio-map { padding-inline: 10px; }
-    .portfolio-map a { font-size: 12px; }
+    .company-links a { flex-direction: column; gap: 2px; font-size: 12px; padding-block: 5px; }
   }
 }
 

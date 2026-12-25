@@ -64,7 +64,7 @@ export function rowHTML(c, row, profile, manifest) {
   const [main, ...rest] = dataLines(row, manifest)
   return '<article role="listitem" class="ww-grid ww-row" data-water-row="' + esc(row.id) + '">' +
     '<div class="ww-object">' + btn(esc(number), () => waterDetail(c, row), 'ww-number') +
-    line(row.company, 'strong') + line(sub, 'small') + '</div>' +
+    line(row.company, 'strong') + line(row.batchNo, 'small') + line(sub, 'small') + '</div>' +
     '<div class="ww-data">' + line(main, 'strong') + rest.map((v) => line(v, 'small')).join('') + '</div>' +
     progress(row, profile) + actions(c, row, profile, manifest) + '</article>'
 }

@@ -1,0 +1,105 @@
+[data-trust="已核验"] { --trust: #5fe8c7; }
+[data-trust="待复核"] { --trust: #ff8b97; }
+[data-trust="待补证"] { --trust: #ffce80; }
+[data-trust="待接入"], [data-trust="不适用"] { --trust: #9fb8d1; }
+:is(.tg-root, .trust-panel, .trust-cell) [data-trust] { color: var(--trust); }
+.tg-root .tg-filters { flex-wrap: wrap; }
+.tg-root .tg-trust-filters select { max-width: 134px; }
+.tg-root .tg-trust-filters select:first-child:has(option:checked:not(:first-child)) { max-width: 195px; }
+.tg-root .tg-trust-filters select:has(option:checked:not([value=""])) {
+  border-color: #359b96;
+  background: #13383f;
+  color: #91fff2;
+}
+.tg-root .tg-trust {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 7px;
+  margin-top: 14px;
+}
+.tg-root .tg-trust button {
+  background: #13243b;
+  display: grid;
+  gap: 3px;
+  font-size: 12px;
+  padding: 7px 3px;
+  line-height: 1.45;
+  color: #cfdeef;
+  border: 1px solid #26415d;
+  border-radius: 7px;
+  font-variant-numeric: tabular-nums;
+}
+.tg-root .tg-trust button:hover { border-color: #4caeae; }
+.tg-root .tg-trust button span + span { color: #a5bad1; }
+.tg-root .tg-trust .tg-reason {
+  grid-column: 1 / -1;
+  grid-template-columns: auto minmax(0,1fr) auto;
+  text-align: left;
+  align-items: center;
+  gap: 6px;
+  background: #351f32;
+  border-color: #653346;
+  padding: 6px 8px;
+  color: #ffb3ba;
+}
+.tg-reason span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tg-check { border-top: 1px solid #34506a; padding-top: 5px; margin-top: 5px; }
+.tg-check div { font-size: 12px; color: #adc0d3; }
+.tg-root .tg-review {
+  width: 14px;
+  height: 14px;
+  display: grid;
+  place-items: center;
+  color: white;
+  font: bold 11px/1 Arial, sans-serif;
+  background: #dc425c;
+  box-shadow: 0 0 0 1px #ffc2c5, 0 0 8px #ec4a6e72;
+  border-radius: 50%;
+}
+.tg-root .tg-order .tg-review { position: absolute; left: 73%; bottom: 73%; }
+.tg-root .tg-legend .tg-warning { color: #ff9da7; font-size: 12px; }
+.tg-root .tg-legend .tg-warning[aria-pressed=true] { text-decoration: underline; }
+.trust-panel {
+  background: #0d1c2a;
+  color: #ddebfa;
+  border: 1px solid #284457;
+  border-radius: 12px;
+  padding: 14px 16px 5px;
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.trust-panel strong { font-size: 16px; }
+.trust-panel small { font-size: 12px; color: #a3b9cc; }
+.trust-panel > small { display: block; margin: 4px 0 10px; }
+.trust-panel summary { padding: 11px 0; cursor: pointer; border-top: 1px solid #294052; }
+.trust-panel summary:hover { color: #81efe0; }
+.trust-panel summary span { margin-inline: 4px 14px; font-weight: bold; }
+.trust-panel summary small { float: right; }
+.trust-panel details[open] { padding-bottom: 9px; }
+.trust-item, .trust-issue { display: grid; align-items: baseline; gap: 10px; padding: 6px 10px; }
+.trust-item { grid-template-columns: 6em 4em 1fr; }
+.trust-item:nth-child(even) { background: #132739; border-radius: 5px; }
+.trust-item span:last-child { color: #b6c9db; }
+.trust-issue { grid-template-columns: auto 1fr; background: #321f2c; color: #ffbac1; border-radius: 7px; margin-bottom: 10px; }
+.trust-issue button { color: inherit; font-size: 12px; border: 1px solid #984956; background: transparent; }
+.trust-issue.resolved { background: #183940; color: #8bded3; }
+.trust-issue.resolved button { border-color: #327d76; }
+.trust-cell { display: flex; gap: 4px 12px; flex-wrap: wrap; font-size: 12px; margin-block: 5px; }
+.trust-cell span { white-space: nowrap; }
+td .trust-cell { display: grid; }
+@media (max-width: 1140px) {
+  .tg-root .tg-tools { gap: 8px; }
+  .tg-root .tg-tools .tg-filters { gap: 6px; }
+  .tg-root .tg-tools select { padding-inline: 6px; }
+}
+@media (max-width: 620px) {
+  .trust-panel { padding-inline: 10px; }
+  .trust-item, .trust-issue { grid-template-columns: 1fr auto; gap: 2px; }
+  .trust-item span:last-child, .trust-issue span { grid-column: 1 / -1; }
+  .tg-root .tg-map .tg-legend { flex-wrap: wrap; }
+  .tg-root .tg-legend .tg-demo { padding-left: 6px; }
+  .tg-root .tg-legend .tg-shared { font-size: 11px; }
+  .tg-root .tg-trust-filters select:first-child { max-width: 165px; }
+}

@@ -18,6 +18,23 @@ function illustration(paths, kind = '') {
   </svg>`
 }
 
+const waterSymbols = {
+  有机废水: '<path d="M73 54l12-7 12 7v14l-12 7-12-7zM97 54l11-6M97 68l11 6"/><circle cx="109" cy="47" r="3"/><circle cx="109" cy="75" r="3"/>',
+  酸碱废水: '<text x="90" y="70" font-size="25" font-weight="600" text-anchor="middle" stroke="none" fill="currentColor">pH</text>',
+  重金属类废水: '<path d="M72 52l18-9 18 9v19l-18 9-18-9zM72 52l18 9 18-9M90 61v19M81 48l18 9v18"/>',
+  含油废水: '<path d="M90 42q-18 21 0 23 18-2 0-23zM70 71q5-4 10 0t10 0 10 0 10 0M76 78h28"/>',
+  其他: '<circle cx="76" cy="62" r="3"/><circle cx="90" cy="62" r="3"/><circle cx="104" cy="62" r="3"/>',
+}
+
+export function waterArt(category) {
+  return illustration(`
+    <ellipse cx="90" cy="94" rx="71" ry="15" stroke="currentColor" opacity=".25"/>
+    <ellipse cx="90" cy="94" rx="51" ry="9" stroke="@metal" opacity=".8"/>
+    <path d="M90 5C80 22 54 42 54 61a36 36 0 0 0 72 0C126 42 100 22 90 5Z" fill="@glass" stroke="@metal" stroke-width="2"/>
+    <path d="M61 58Q63 46 80 28" stroke="white" stroke-width="3" opacity=".6"/>
+    <g stroke="currentColor" stroke-width="2">${waterSymbols[category]}</g>`)
+}
+
 export function tanker() {
   const wheels = [38, 61, 143].map(x => `<g transform="translate(${x} 88)">
     <circle r="11" fill="#0a1024" stroke="#8893b0" stroke-width="1.6"/>

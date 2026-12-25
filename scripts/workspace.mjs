@@ -10,7 +10,7 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)))
 process.chdir(root)
 const windows = process.platform === 'win32'
 const mode = process.argv[2] || 'dev'
-const db = resolve(process.env.WASTE_DB || 'data/supervision.sqlite3')
+const db = resolve(process.env.WASTE_DB || 'data/preview-dongguan.sqlite3')
 const jar = 'backend/waste-bootstrap/target/waste-bootstrap.jar'
 const projects = ['frontend', 'ims']
 const running = new Set()
@@ -38,7 +38,7 @@ async function build() {
   for (const project of projects) {
     await run(project, 'npm', ['ci', '--no-audit', '--no-fund'])
     if (mode === 'check') {
-      if (existsSync(join(project, 'tests'))) await run(project, 'npm', ['test'])
+      if (project === 'ims' || existsSync(join(project, 'tests'))) await run(project, 'npm', ['test'])
       else console.warn(project + ': local Vitest sources unavailable; unit tests skipped')
     }
     if (mode !== 'dev') await run(project, 'npm', ['run', 'build'])

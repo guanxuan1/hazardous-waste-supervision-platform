@@ -49,7 +49,13 @@
   &[data-page='contracts'] { --folio: #ffc494; }
   &[data-page='wastes'] { --folio: #79e9b7; }
   &[data-page='labs'] { --folio: #a4b0ff; }
-  &[data-page='registry'] { --folio: #bca0ff; }
+  &[data-page='companies'] .fleet-desk .lg-work .kpis {
+    grid-template-columns: repeat(4,minmax(0,1fr));
+    @container desk (min-width: 1120px) {
+      grid-template-columns: repeat(8,minmax(0,1fr));
+      .kpi { padding-inline: clamp(10px,1cqw,20px); }
+    }
+  }
   &:is([data-page='storage'], [data-page='devices'], [data-page='sites']) { --folio: #68eade; }
   --archive-sheet: url('./archive-covers.png');
 
@@ -286,7 +292,19 @@
       .archive-deck .archive-paging:not([hidden]) { height: 48px; }
       .archive-deck:has(.archive-paging:not([hidden]))::before { bottom: 48px; }
       .archive-deck .record-card { padding-block: 9px; gap: 3px; }
-      .archive-deck .record-feature { padding-block: 6px; }
+      .lg-work { gap: 7px; }
+      .profile-band { padding-block: 4px; }
+      .archive-deck .record-deck { padding-block: 7px; }
+      .archive-deck .record-card {
+        :is(.record-feature, .term-panel, .capacity-panel) { min-height: 88px; margin-top: 0; padding-block: 5px; }
+        .record-feature strong { margin-block: 2px; }
+        .dossier-art { height: 77px; }
+        .company-links { margin: 0; }
+        .company-links a { padding-block: 4px; }
+        .profile-line { padding-block: 3px; }
+        .batch-foot { padding-top: 3px; margin-top: 0; }
+        .batch-foot .btn { height: 30px; min-height: 30px; }
+      }
     }
   }
 }

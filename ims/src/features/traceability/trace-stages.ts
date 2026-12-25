@@ -2,6 +2,22 @@ import type { Batch, Company, Dataset, Row, Site } from '../supervision/api/supe
 import { delta, fmt } from '../../components/operations/controls.js'
 
 export type Order = Batch & {
+  batchPending?: string
+  trust?: {
+    status: string
+    layers: {
+      name: string
+      status: string
+      passed: number
+      total: number
+      items: { name: string; stage: string; status: string; detail: string }[]
+    }[]
+  }
+  kind?: string
+  day?: string
+  collectSource?: string
+  collectDay?: string
+  receiveDay?: string
   events?: { action: string; time: string; role: string; note: string }[]
   driver?: string
   method?: string
@@ -28,10 +44,6 @@ export function companyFor(b: Order, data: Pick<Dataset, 'companies'>): CompanyF
 }
 
 export function stages(b: Order, data: Pick<Dataset, 'companies' | 'sites' | 'reagents'>) {
-  const company = companyFor(b, data)
-  const site: Point | undefined = data.sites.find((s) => s.company === b.company && s.name === b.site)
-  const reagents = relatedReagents(b, data)
-  const sample = site?.samples?.filter((s) => s.time.startsWith(b.date)).at(-1)
   const ev = (pattern: RegExp) => b.events?.filter((e) => pattern.test(e.action)).at(-1)
   const measured = b.handover != null
   const stage = (
@@ -43,8 +55,94 @@ export function stages(b: Order, data: Pick<Dataset, 'companies' | 'sites' | 're
     target: string,
     state: 'record' | 'pending' | 'related' | 'returned',
     event?: ReturnType<typeof ev>,
-    card?: 'company' | 'reagent' | 'declaration' | 'receive' | 'disposal' | 'receipt',
+    card?: 'company' | 'reagent' | 'declaration' | 'receive' | 'disposal' | 'receipt' | 'pickup',
   ) => ({ short, title, icon, summary, info, target, state, event, card })
+  if (b.kind === 'pickup') {
+    const refs = (key: string) => b.batchLinks?.[key]?.join(' · ') || ''
+    const linked = (key: string) => (refs(key) ? 'record' : 'pending')
+    return [
+      stage('企业', '产水企业', 'Building2', b.company, [refs('企业'), b.zone], '', linked('企业')),
+      stage('合同', '收水合同', 'FileCheck2', refs('合同') || '待关联', [b.company], '', linked('合同')),
+      stage(
+        '计划',
+        '申报计划',
+        'ClipboardList',
+        refs('申报计划') || '待关联',
+        [b.waste, refs('合同')],
+        '',
+        linked('申报计划'),
+      ),
+      stage(
+        '预约',
+        '收水预约',
+        'CalendarDays',
+        [b.day, b.slot].filter(Boolean).join(' · ') || '待预约',
+        [refs('预约单'), '预约量 · ' + weight(b.amount)],
+        '',
+        linked('预约单'),
+      ),
+      stage(
+        '联单',
+        '收水联单',
+        'Droplets',
+        b.id,
+        [b.batchNo || '', b.waste, refs('影像附件')],
+        '',
+        'record',
+        undefined,
+        'pickup',
+      ),
+      stage(
+        '派车',
+        '派车与承运',
+        'Truck',
+        b.plate || '待派车',
+        [refs('派车单'), b.driver || ''],
+        '',
+        linked('派车单'),
+      ),
+      stage(
+        '计量',
+        '收运计量',
+        'Activity',
+        weight(b.handover),
+        [b.collectDay || '', b.collectSource || '', b.batchLinks?.['计量记录']?.[0] || ''],
+        '',
+        measured ? 'record' : 'pending',
+      ),
+      stage(
+        '接收',
+        '处理中心接收',
+        'PackageCheck',
+        weight(b.received),
+        [b.destination, b.receiveDay || '', b.receiveSource || '', b.batchLinks?.['计量记录']?.[1] || ''],
+        '',
+        b.received != null ? 'record' : 'pending',
+      ),
+      stage(
+        '入库',
+        '外部入库单',
+        'Package',
+        refs('外部入库单') || '待关联',
+        [b.destination],
+        '',
+        linked('外部入库单'),
+      ),
+      stage(
+        '凭证',
+        '处置凭证与结算',
+        'FileCheck2',
+        b.receipt || '凭证待登记',
+        ['结算单 · ' + (refs('结算单') || '待关联'), '异常工单 · ' + (refs('异常工单') || '暂无')],
+        '',
+        linked('处置凭证'),
+      ),
+    ]
+  }
+  const company = companyFor(b, data)
+  const site: Point | undefined = data.sites.find((s) => s.company === b.company && s.name === b.site)
+  const reagents = relatedReagents(b, data)
+  const sample = site?.samples?.filter((s) => s.time.startsWith(b.date)).at(-1)
   return [
     stage(
       '企业',
@@ -98,7 +196,13 @@ export function stages(b: Order, data: Pick<Dataset, 'companies' | 'sites' | 're
       '产废批次',
       'Package',
       b.waste + ' · ' + b.id,
-      [b.code || '', b.storage || '', '电子联单 · ' + (b.manifest || '待关联'), b.manifestStatus || ''],
+      [
+        b.batchNo || b.id,
+        b.code || '',
+        b.storage || '',
+        '电子联单 · ' + (b.manifest || '待关联'),
+        b.manifestStatus || '',
+      ],
       '',
       'record',
       ev(/审批/),

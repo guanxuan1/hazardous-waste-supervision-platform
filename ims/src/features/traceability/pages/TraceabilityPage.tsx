@@ -2,19 +2,22 @@ import { lazy, Suspense, useMemo, useState } from 'react'
 import { Icon } from '../../../components/icons/Icon'
 import { OperationPage } from '../../../components/operations/OperationPage'
 import type { View } from '../../supervision/operations'
-import { batchScope } from '../batch-table.js'
-import renderList from '../trace-list.js'
+import { waterDetail } from '../../shared/water/detail.js'
+import renderList, { traceScope } from '../trace-list.js'
+import { TraceToolbar } from '../TraceToolbar'
 import { TraceJourney } from '../TraceJourney'
 import { TraceWater } from '../TraceWater'
 import { stages, type Order } from '../trace-stages'
-import '../trace-graph.css'
 
 const TraceGraph = lazy(() => import('../TraceGraph'))
 
 export default function TraceabilityPage({ context: c }: View) {
-  const [list, setList] = useState(Boolean(c.metric || c.group))
+  const list = Boolean(c.metric || c.group || c.traceList)
+  const graph = 'traceability' + (c.pageId ? '/' + c.pageId : '')
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('')
+  const [trust, setTrust] = useState('')
+  const [gap, setGap] = useState('')
   const [zone, setZone] = useState('')
   const [reverse, setReverse] = useState(false)
   const [selected, select] = useState('')
@@ -22,22 +25,54 @@ export default function TraceabilityPage({ context: c }: View) {
   const [connections, setConnections] = useState(false)
   const [globe, setGlobe] = useState(true)
   const [playing, setPlaying] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-  const { rows, focus }: { rows: Order[]; focus?: { name: string } } = useMemo(() => batchScope(c), [c])
+  const {
+    rows,
+    focus,
+    water,
+    missing,
+  }: {
+    rows: Order[]
+    focus?: { name: string }
+    water: boolean
+    missing: boolean
+  } = useMemo(() => traceScope(c), [c])
+  const missingItems = (r: Order) => [
+    ...(r.trust?.layers.flatMap((l) =>
+      l.items.filter((i) => i.status === '待补证' || i.status === '待接入').map((i) => i.name),
+    ) || []),
+    ...(r.batchPending ? ['批次编码'] : []),
+  ]
+  const byTrust = useMemo(() => rows.filter((r) =>
+    (!trust || r.trust?.status === trust || r.trust?.layers.some((l) => l.name + ' · ' + l.status === trust)) &&
+    (!gap || missingItems(r).includes(gap)),
+  ), [rows, trust, gap])
   const term = query.trim().toLowerCase()
   const branches = useMemo(
     () =>
-      rows
+      byTrust
         .filter(
           (b) =>
             (!zone || b.zone === zone) &&
             (!status || b.status === status) &&
-            [b.company, b.site, b.id, b.manifest, b.receipt, b.plate, b.driver, b.destination, b.waste]
+            [
+              b.company,
+              b.site,
+              b.id,
+              b.batchNo,
+              b.manifest,
+              b.receipt,
+              b.plate,
+              b.driver,
+              b.destination,
+              b.waste,
+              ...Object.values(b.batchLinks || {}).flat(),
+            ]
               .join(' ')
               .toLowerCase()
               .includes(term),
         )
         .map((order) => ({ order, steps: stages(order, c.data) })),
-    [rows, zone, status, term, c.data],
+    [byTrust, zone, status, term, c.data],
   )
   const branch = branches.find((b) => b.order.id === selected) ?? branches[0]
 
@@ -56,15 +91,18 @@ export default function TraceabilityPage({ context: c }: View) {
     search('')
     setZone('')
     setStatus('')
+    setTrust('')
+    setGap('')
   }
 
   return (
     <div className={'tg-root' + (list ? ' tg-list' : '')}>
-      <div className="tg-tools">
-        <div className="tg-title">
-          <Icon name="ScanLine" size={24} />
-          {list ? '批次列表' : '溯源图谱'}
-        </div>
+      <TraceToolbar
+        context={c}
+        water={water}
+        list={list}
+        toggle={() => c.go(graph + (list ? '' : '?view=list'))}
+      >
         {!list && (
           <>
             <label className="tg-search">
@@ -79,14 +117,14 @@ export default function TraceabilityPage({ context: c }: View) {
             </label>
             <div className="tg-filters">
               <select
-                aria-label="园区"
+                aria-label={water ? '辖区' : '园区'}
                 value={zone}
                 onChange={(e) => {
                   setZone(e.target.value)
                   choose()
                 }}
               >
-                <option value="">全部园区</option>
+                <option value="">{water ? '全部辖区' : '全部园区'}</option>
                 {[...new Set(rows.map((b) => b.zone))].map((z) => (
                   <option key={z}>{z}</option>
                 ))}
@@ -104,35 +142,37 @@ export default function TraceabilityPage({ context: c }: View) {
                   <option key={s}>{s}</option>
                 ))}
               </select>
-              {(query || zone || status) && <button onClick={reset}>重置</button>}
-              {focus && <a href="#traceability">全部订单</a>}
             </div>
           </>
         )}
         <TraceWater context={c} />
-        <div className="tg-actions">
-          <button title="刷新" onClick={() => void c.reload()}>
-            <Icon name="RefreshCw" size={16} />
-          </button>
-          <button onClick={() => setList(!list)}>
-            <Icon name={list ? 'ScanLine' : 'ClipboardList'} size={16} />
-            {list ? '溯源图谱' : '批次列表'}
-          </button>
+        <div className="tg-filters tg-trust-filters">
+          <select aria-label="可信状态" value={trust} onChange={(e) => { setTrust(e.target.value); choose() }}>
+            <option value="">全部可信状态</option>
+            {[...new Set(rows.map((b) => b.trust?.status).filter(Boolean))].map((s) => <option key={s}>{s}</option>)}
+            <optgroup label="分层筛选">
+              {[...new Set(rows.flatMap((b) => b.trust?.layers.map((l) => l.name + ' · ' + l.status) || []))]
+                .map((s) => <option key={s}>{s}</option>)}
+            </optgroup>
+          </select>
+          <select aria-label="缺失证据" value={gap} onChange={(e) => { setGap(e.target.value); choose() }}>
+            <option value="">缺失证据</option>
+            {[...new Set(rows.flatMap(missingItems))].map((s) => <option key={s}>{s}</option>)}
+          </select>
+          {(query || zone || status || trust || gap) && <button onClick={reset}>重置</button>}
+          {focus && <a href="#traceability">全部订单</a>}
         </div>
-      </div>
-      {list ? (
+      </TraceToolbar>
+      {missing || (water && !rows.length) ? (
+        <div className="tg-empty">
+          <Icon name="Search" size={36} />
+          {missing ? '当前账号未找到此批次，请核对编号或登录有权查看的账号。' : '当前账号暂无可见的废水批次'}
+          {water && <a href="#water/pickup">查看收水联单</a>}
+          <a href="#traceability">返回溯源图谱</a>
+        </div>
+      ) : list ? (
         <div className="tg-table">
-          <OperationPage
-            context={c}
-            render={(context) =>
-              renderList(context, (id: string) => {
-                reset()
-                choose(id)
-                setList(false)
-                window.scrollTo(0, 0)
-              })
-            }
-          />
+          <OperationPage context={c} render={(context) => renderList(context, byTrust, water)} />
         </div>
       ) : !branch ? (
         <div className="tg-empty">
@@ -147,8 +187,16 @@ export default function TraceabilityPage({ context: c }: View) {
               <span className="tg-counter">
                 <strong>{branches.length}</strong> 单
               </span>
-              <span>{focus?.name || '产废批次'}</span>
+              <span>{focus?.name || (water ? '废水批次' : '产废批次')}</span>
               {!c.current?.account && <span className="tg-demo">演示数据</span>}
+              {branches.some((b) => b.order.trust?.status === '待复核') && (
+                <button className="tg-warning" aria-pressed={trust === '待复核'} onClick={() => {
+                  setTrust(trust === '待复核' ? '' : '待复核')
+                  choose()
+                }}>
+                  <i className="tg-review">!</i> 待复核 {branches.filter((b) => b.order.trust?.status === '待复核').length}
+                </button>
+              )}
               {branches.length > 1 && (
                 <button
                   className="tg-shared"
@@ -184,7 +232,7 @@ export default function TraceabilityPage({ context: c }: View) {
               branch={branch}
               active={active}
               reverse={reverse}
-              detail={() => c.detail(branch.order.id)}
+              detail={() => (water ? waterDetail(c, branch.order) : c.detail(branch.order.id))}
               flip={() => {
                 setReverse(!reverse)
                 open(-1)

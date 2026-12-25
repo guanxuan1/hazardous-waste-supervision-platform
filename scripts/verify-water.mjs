@@ -17,7 +17,7 @@ const destination = center.name
 const dir = await mkdtemp(join(tmpdir(), 'water-requests-'))
 const server = spawn('java', ['-jar', jar, '--server.port=0', '--server.address=127.0.0.1',
   '--waste.initial-dir=' + dir, '--waste.db=' + join(dir, 'water.sqlite3')],
-  { windowsHide: true, env: { ...process.env, WASTE_SCENARIO: '' } })
+  { windowsHide: true, env: { ...process.env, WASTE_SCENARIO: 'park' } })
 let logs = ''
 server.stdout.on('data', (chunk) => { logs += chunk })
 server.stderr.on('data', (chunk) => { logs += chunk })

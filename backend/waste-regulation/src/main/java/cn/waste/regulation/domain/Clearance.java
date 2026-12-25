@@ -134,7 +134,7 @@ public final class Clearance {
                 c.allow("处置员");
                 require(water(r) && "已接收".equals(r.get("status")) && r.get("disposed")==null,"须为已接收未登记处置的收水联单",409);
                 var receipt = mandatory(c.fields.get("receipt"),"处置回执");
-                c.unique("receipt",receipt);
+                BatchIndex.checkReceipt(c, receipt);
                 var amount = mass(c.fields.get("disposed"),"处理量");
                 require(amount.compareTo(decimal(r.get("received")))==0,"请按本联单实际接收量登记处理量");
                 r.putAll(map("receipt",receipt,"disposed",amount,"disposedAt",c.now,"method",mandatory(c.note,"处理依据")));

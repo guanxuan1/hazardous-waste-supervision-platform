@@ -6,7 +6,7 @@ import { priority } from '../shared/record-cards.js'
 
 export function siteTable(c, { title, rows, columns, actions, cards }) {
   function siteActions(site) {
-    const trace = link('查看批次', 'trace/' + site.id)
+    const trace = link('查看批次', 'traceability/' + site.id)
     const update = actions ? actions(site) : ''
     const create = c.can('企业经办人') ? ghost('申报', () => declare(c, null, site.id)) : ''
     return `<div class="flex">${trace}${update}${create}</div>`

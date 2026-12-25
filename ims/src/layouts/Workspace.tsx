@@ -17,6 +17,7 @@ import { WorkspaceHeader } from './components/WorkspaceHeader'
 import { Refresh } from './components/ScopeControls'
 import { AnalysisHeader } from '../features/analysis/components/AnalysisHeader'
 import { WaterHubHost } from '../features/shared/water/WaterHubHost'
+import { TraceToolbar } from '../features/traceability/TraceToolbar'
 
 interface Props {
   route: RouteInfo
@@ -39,7 +40,7 @@ const BusinessSection = memo(function BusinessSection({
     <section className="fleet-desk" tabIndex={-1} aria-label={context.titles[page]}>
       {feature === 'analysis' ? (
         <AnalysisHeader context={context} />
-      ) : gallery || page === 'traceability' || page === 'platform' ? (
+      ) : gallery || feature === 'traceability' || page === 'platform' ? (
         <h1 className="archive-sr">{context.titles[page]}</h1>
       ) : archive ? (
         <div className="fleet-desk-heading">
@@ -50,7 +51,16 @@ const BusinessSection = memo(function BusinessSection({
         <SectionBar context={context} />
       )}
       <div className="workspace">
-        <FeaturePage context={context} />
+        {feature === 'traceability' && page !== 'traceability' ? (
+          <div className="tg-root tg-list">
+            <TraceToolbar context={context} />
+            <div className="tg-table">
+              <FeaturePage context={context} />
+            </div>
+          </div>
+        ) : (
+          <FeaturePage context={context} />
+        )}
       </div>
     </section>
   )

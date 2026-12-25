@@ -53,6 +53,7 @@ public final class BatchWorkflow {
             String description = declaration(c,created);
             RegulationPolicy.declare(c,created,text(c.get("wastes",text(created.get("code")),"code").get("objectClass")));
             c.event(created,"产废申报",withNote(description,c.note));
+            BatchIndex.issue(c.snapshot(), created);
             return;
         }
         if ("assignMany".equals(c.action) || "adoptPlan".equals(c.action)) {
@@ -79,7 +80,12 @@ public final class BatchWorkflow {
                 mandatory(c.note, "退回原因");
                 yield "";
             }
-            case "resubmit" -> declaration(c, row);
+            case "resubmit" -> {
+                Object previousCompany = row.get("company"), previousCode = row.get("code");
+                String result = declaration(c, row);
+                BatchIndex.reviseDraft(c, row, previousCompany, previousCode);
+                yield result;
+            }
             case "book" -> book(c, row);
             case "rebook" -> {
                 mandatory(c.note, "改约原因");
@@ -330,6 +336,9 @@ public final class BatchWorkflow {
             invalid.add(receipt);
             batch.put("invalidReceipts", invalid);
         }
+        for (String key : List.of("inboundNo", "settlementNo")) {
+            if (batch.containsKey(key)) detail += " · 解除关联 " + batch.remove(key);
+        }
         batch.putAll(map("receipt", "", "disposed", null, "disposedAt", null, "method", ""));
         return detail;
     }
@@ -338,10 +347,7 @@ public final class BatchWorkflow {
         BigDecimal amount = mass(c.fields.get("disposed"), "处置量");
         require(amount.compareTo(decimal(batch.get("received"))) == 0, "本次须全量处置，请核对签收量");
         String receipt = mandatory(c.fields.get("receipt"), "处置回执号");
-        c.unique("receipt", receipt);
-        boolean retired = c.rows("batches").stream()
-            .anyMatch(r -> r.get("invalidReceipts") instanceof List<?> receipts && receipts.contains(receipt));
-        require(!retired, "原处置回执已失效，请填写换发的回执号");
+        BatchIndex.checkReceipt(c, receipt);
         String method = mandatory(c.fields.get("method"), "处置方式");
         batch.putAll(map("disposed", amount, "disposedAt", c.now, "receipt", receipt, "method", method));
         return method + " · " + measure(amount) + " 吨 · " + receipt;

@@ -1,5 +1,6 @@
 import { btn, delta, kv } from '../../../components/operations/ui.js'
 import { attachments, exportEvidence } from '../../traceability/batch-evidence.js'
+import { batchIndex } from '../../traceability/batch-index.js'
 import { info, tons } from '../components/shared.js'
 
 export function openReceipt(row, c) {
@@ -20,7 +21,8 @@ export function openReceipt(row, c) {
   ])
   c.modal(
     '签收回单 · ' + row.id,
-    summary +
+    batchIndex(c, row) +
+      summary +
       (attachments({ ...row, files }) || info('暂无签收附件，此处展示系统登记的签收记录。')) +
       `<div class="bar">${btn('批次详情', () => c.detail(row.id))}${btn('导出记录', () => exportEvidence(row), 'primary')}</div>`,
   )

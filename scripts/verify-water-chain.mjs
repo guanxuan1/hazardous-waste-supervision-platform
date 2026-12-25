@@ -203,7 +203,9 @@ try {
   console.log('司机接单到场、现场影像、收运与接收核量核类通过', pickup, waterType, '4.8 吨')
 
   const receipt = 'TEST-HZ-01'
+  await act(receiver, 'linkRecords', pickup, {receipt, note:'尝试跳过处置流程'}, 409)
   await act(receiver, 'waterReceipt', pickup, {disposed:4.8, receipt, note:'演示处理依据'})
+  await act(receiver, 'linkRecords', pickup, {settlementNo:'JS-WATER-01', note:'核对外部结算单'}, 409)
   await act(receiver, 'reconcile', pickup, {note:'缺少处置凭证'}, 409)
   await upload(receiver, pickup, '处置凭证')
   await act(receiver, 'reconcile', pickup, {note:'已核对实收与处理量'})
@@ -212,6 +214,8 @@ try {
   assert.ok(statement.evidence.closed)
   assert.equal(statement.disposed, 4.8)
   await act(enterprise, 'settle', pickup, {note:'已核对原联单与回执'})
+  await act(receiver, 'linkRecords', pickup, {settlementNo:'JS-WATER-01', note:'核对外部结算单'})
+  assert.equal((await row(receiver, pickup)).settlementNo, 'JS-WATER-01')
   for (const api of [enterprise, receiver, branch]) {
     const record = await row(api, pickup)
     assert.equal(record.billing, '已确认')

@@ -16,6 +16,8 @@ import { glassware } from '../archive-art.js'
 import { workArea } from '../../logistics/components/shared.js'
 import { forecastBySite, nextPeriod, weeklyRecords } from '../../logistics/domain/forecast.js'
 
+import { assess, labFields } from '../archive-profile.js'
+import { bindProfile, profileBand, profileFilter, profileLine, reviewSummary } from '../profile-view.js'
 import { editProject } from '../project-action.js'
 export default function LabsPage(c) {
   const all = forecastBySite(c)
@@ -24,13 +26,13 @@ export default function LabsPage(c) {
       const versions = c.data.dossiers
         .filter((p) => p.kind === 'project' && p.source === r.id)
         .sort((a, b) => b.revision - a.revision)
-      return {
+      return assess(c, {
         ...r,
         versions,
         status: r.project?.commissioned || '待建档',
         version: r.project?.revision || 0,
         quantity: sum(r.own, 'received'),
-      }
+      })
     }),
     c.pageId,
   )
@@ -53,7 +55,7 @@ export default function LabsPage(c) {
   function versions(r) {
     c.modal(
       '改造版本 · ' + r.site,
-      r.versions
+      reviewSummary(r) + (r.version ? r.versions
         .map((p) =>
           kv([
             ['版本', 'V' + p.revision + ' · ' + p.id],
@@ -67,10 +69,11 @@ export default function LabsPage(c) {
             ['收集管路', p.pipeline],
             ['包装方式', p.packaging],
             ['节奏', p.rhythm],
+            ...labFields.map(f => [f.label, p[f.key]]),
             ['变更依据', p.note],
           ]),
         )
-        .join(''),
+        .join('') : '<p>当前点位尚未建档。</p>'),
     )
   }
   const actions = (r) =>
@@ -81,13 +84,16 @@ export default function LabsPage(c) {
       : '')
   return workArea(
     head,
+    profileBand('labs'),
     table({
+      bindFilters: bindProfile('labs', versions),
       title: '点位改造',
       search: '搜索点位、企业或废物代码',
       rows,
       filters: [
         ['status', '投用情况'],
         ['zone', '全部辖区'],
+        profileFilter,
       ],
       visual: deck(c, '改造卡', 'Layers', (r) =>
         card(c, r, {
@@ -108,12 +114,15 @@ export default function LabsPage(c) {
               ['本站签收 · 近28天', fmt(r.quantity) + ' 吨'],
               ['收集节奏', r.project?.rhythm || '待确认'],
               ...(r.peer ? [['相似参考', r.peer.t.company + ' · ' + r.peer.t.name]] : []),
-            ]),
+            ]) + profileLine(r),
           foot: esc(r.zone),
           actions: actions(r),
         }),
       ),
       columns: [
+        ['点位编号', 'id'],
+        ['验收情况', 'focus'],
+        ['资料', 'coverage'],
         ['企业', 'company'],
         ['点位', 'site'],
         ['废物代码', 'code'],

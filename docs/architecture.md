@@ -39,7 +39,7 @@ flowchart TD
 | 系统公告与报表 | `ims/src/features/workspace` 与 `ims/src/features/analysis`。统计指标、范围计算和 Recharts 可交互趋势图独立维护 |
 | 既有表单、地图、业务表格 | `ims/src/components/operations` 和 `features` 下的 JavaScript 业务模块。由 React 容器管理挂载、刷新和清理 |
 | Python HTTP、业务事务、样本 | `backend/waste-bootstrap`、`waste-regulation`、`waste-contracts`。新服务无需启动 Python |
-| 原 `/app.html#trace/编号` | `frontend/public/app.html` 保留查询串和散列，跳到 `/ims/#trace/编号`。原未版本化 API 客户端需切换到 v1 |
+| 原 `/app.html#trace/编号` | `frontend/public/app.html` 保留查询串和散列，工作台把旧链接和已打印的二维码统一定位到 `/ims/#traceability/编号`。原未版本化 API 客户端需切换到 v1 |
 
 ## 模块画廊与构建资源
 
@@ -55,7 +55,7 @@ flowchart TD
 
 `features/shared/water/WaterHubHost.tsx` 挂在工作区布局中。业务页通过 `openWaterHub(kind, id)` 传递事项及可选编号。面板在当前授权快照中查找记录，复用单据表格、入驻审核、证据和收件箱。联单视图沿用拉水申请编号。切换主要页面或账号时卸载面板，业务写入仍携带原版本并经服务端鉴权。
 
-基础档案和溯源总览分别使用全宽环形画廊和交互图谱代替侧栏，进入后只显示目标页。溯源总览用现有批次、事件和档案快照构建十个环节，图谱与流程共用选中批次和环节。`trace-layout.ts` 按废物类别布局全部筛选结果并选取同企业或同接收单位的邻近连线。`useTraceCamera` 管理指针锚定缩放、双指手势、平移和复位。`TraceGraph` 以按钮呈现订单、类别和环节，`TraceField` 在 Canvas 中对同一批粒子执行球面投影和平面插值，并同步移动订单按钮。视角静止时复用粒子和连线底图，悬停高亮及流动光点在独立图层更新，切换悬停对象不重启动画。`TraceRecord` 提供流程记录弹窗，`declaration.ts` 的表格数据用于预览和按需加载的 Word 导出。动效可暂停，并遵循系统的减弱动态效果偏好。原批次列表保留在总览内。`usePageFlow` 缓存同一账号和岗位已访问的常规页面，按地址记住滚动位置。导航选中项、标题和可见内容由当前路由决定。滚动不会改写地址，切换页面时隐藏已访问的其他页面，保留表单事件和表格状态。统计图在接近视口时绘制。业务页可在哈希路径后用 `metric` 和 `group` 指定已登记的指标和分组。页面从当前数据快照计算明细，表格和图形视图共享该结果。切换指标时清空旧的表格筛选，刷新链接后可重新定位。表单从当前账号读取办理人姓名，办理命令由服务端核对会话、角色、所属企业及记录版本。
+基础档案和源头溯源分别使用全宽环形画廊和交互图谱，进入后只显示目标页。源头溯源各页通过 `TraceToolbar` 的标题下拉切换业务。产废批次和收水联单在同一图谱中按各自的业务记录构建十个环节，图谱与流程共用选中批次和环节。`trace-layout.ts` 按废物类别布局全部筛选结果并选取同企业或同接收单位的邻近连线。`useTraceCamera` 管理指针锚定缩放、双指手势、平移和复位。`TraceGraph` 以按钮呈现订单、类别和环节，`TraceField` 在 Canvas 中对同一批粒子执行球面投影和平面插值，并同步移动订单按钮。视角静止时复用粒子和连线底图，悬停高亮及流动光点在独立图层更新，切换悬停对象不重启动画。`TraceRecord` 提供流程记录弹窗，`declaration.ts` 的表格数据用于预览和按需加载的 Word 导出。动效可暂停，并遵循系统的减弱动态效果偏好。原批次列表保留在总览内。`usePageFlow` 缓存同一账号和岗位已访问的常规页面，按地址记住滚动位置。导航选中项、标题和可见内容由当前路由决定。滚动不会改写地址，切换页面时隐藏已访问的其他页面，保留表单事件和表格状态。统计图在接近视口时绘制。业务页可在哈希路径后用 `metric` 和 `group` 指定已登记的指标和分组。页面从当前数据快照计算明细，表格和图形视图共享该结果。切换指标时清空旧的表格筛选，刷新链接后可重新定位。表单从当前账号读取办理人姓名，办理命令由服务端核对会话、角色、所属企业及记录版本。
 
 收运入口 `DispatchPage.tsx` 复用 `features/analysis/screen/DispatchScreen.jsx`。`dispatchTarget` 将旧路径转成 `view`、`id` 和筛选参数，`screenEntry` 在当前会话可见的快照中定位。身份变化时重新挂载，清空勾选、表单和回放。`ScreenOperations` 在右栏挂载原有办理表单，保留版本检查和服务端授权。其余操作页继续通过 `OperationPage.tsx` 挂载。
 
@@ -84,6 +84,10 @@ flowchart TD
 
 ## 独立业务单据与旧库兼容
 
+`BatchIndex` 在新申报或收水联单的写事务中发号。SQLite 启动事务补齐缺号记录及可确定的临时段，对 `records.body` 中的 `batchNo` 建唯一索引，保留原 id、版本、外键和附件。东莞预置企业按场景标识补市级区域码。档案补录通过 `Change` 同步批次及审计，已有确定段保持不变。二维码和摘要按当前号生成，曾用号仍能定位本批。
+
+`BatchLinks` 从权限过滤后的快照构造关联，不持久化跨表副本。预约、派车、交接和签收等内嵌步骤沿用原记录，内部定位号不代表已接入外部系统。`BatchTrace` 在工作台快照和单批反查时调用 `BatchTrust`，只读取授权投影。源头质量关注最新采集状态，五源比对复用 `FiveSources` 选取的有效读数与 `TraceChecks` 的计算结果。三层指标不写回数据库，不触发流程或新工单。
+
 `dossiers` 复用 records、sequence、revisions、attachments 和现有事务。读取旧库时缺失集合返回空数组，首次新增时按集合写入或更新编号计数，无需建表或重新导入样本。回退前在服务停止时备份完整数据目录，旧版本会忽略新增集合，保留数据库以便重新部署新版，不能用空库覆盖。前端及服务端需配套升级。
 
 `Dossiers` 分发单据操作，`WaterRecords` 管理报备、合同、年度计划、收水联单、月报与检测，`FieldWork` 负责改造版本、周计划与司机反馈。危废仍走 `BatchWorkflow`，废水通过独立编号、上游编号和企业名称关联。运营统计按数据源分别核算。共用工单和日志保留来源编号。
@@ -98,7 +102,7 @@ flowchart TD
 
 ## 东莞离线场景
 
-`scripts/preview.ps1 -Landing dongguan` 通过 `WASTE_SCENARIO=dongguan` 切换空库种子，默认使用单独的 `data/dongguan.sqlite3`。已有数据库不重写。原版演示仍使用 `state.json`。东莞测试数据来自 `demo/dongguan.json`。企业、产废点通过可选字段 `scenario`、`town`、`longitude` 和 `latitude` 提供 WGS84 模拟位置，沿用现有读取权限。未修改接口版本和写入契约。
+`SqliteRegistry` 默认从 `demo/dongguan.json` 初始化空库，直接启动 JAR 无需设置环境变量。工作台各模块共用同一份授权快照。默认预览与开发脚本使用 `data/preview-dongguan.sqlite3`，东莞专项启动脚本使用 `data/dongguan.sqlite3`。登录后按岗位读取指定数据库，已有库不重新灌入样本。兼容测试显式指定 `WASTE_SCENARIO=park` 和独立临时库以加载 `demo/state.json`。企业、产废点通过可选字段 `scenario`、`town`、`longitude` 和 `latitude` 提供 WGS84 模拟位置。
 
 `demo/dongguan-routes.json` 由服务端 DongguanRoads 与工作台 roadNetwork 共同读取。0 至 22 号节点留给原版园区。东莞企业节点从 23 起，路径几何按同一编号查找。离线图的简化和速度假设见[测试指南](东莞场景测试指南.md)。
 

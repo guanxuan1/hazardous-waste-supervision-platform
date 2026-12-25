@@ -2,6 +2,7 @@ import { esc, fmt, icon, sum } from '../../components/operations/ui.js'
 import { facts, feature } from '../shared/record-cards.js'
 import { liquidLevelRule } from '../monitoring/site-metrics.js'
 import { badge, containerArt, instrument, tanker } from './archive-art.js'
+import { related } from './company-links.js'
 
 const percent = n => Math.max(0, Math.min(100, Number(n) || 0))
 
@@ -12,9 +13,13 @@ function expiryLabel(date, today) {
   return remaining < 0 ? '已过期 ' + -remaining + ' 天' : '距到期 ' + remaining + ' 天'
 }
 
-export function companyPanel(r, data) {
-  const list = data.batches.filter(b => b.company === r.name || b.destination === r.name)
-  const received = list.filter(b => b.received != null && b.received !== '').slice(0, 12)
+export function companyLink(row, key, label, showLabel = false) {
+  const count = row[key]
+  return `<a href="#${key}/${esc(row.id)}" title="查看${label}" aria-label="${esc(row.name)}的${label}（${count}）">${showLabel ? label : ''}<b>${count}</b></a>`
+}
+
+export function companyPanel(r) {
+  const received = r.receipts
   const peak = Math.max(...received.map(b => +b.received), 0)
   const chart = received.length ? `<div class="receipt-chart">
     <div>${received.map(b => {
@@ -23,8 +28,10 @@ export function companyPanel(r, data) {
     }).join('')}</div>
     <small>签收量 · ${received.length} 批</small>
   </div>` : '<small>暂无签收记录</small>'
-  return feature('Package', '累计签收', fmt(sum(list, 'received')) + ' 吨', '关联批次 ' + list.length + ' 批', chart) +
-    facts([['联系人', r.contact], ['联系电话', r.phone]])
+  const links = related.map(([key, label]) => companyLink(r, key, label, true))
+  return feature('Package', '累计签收', fmt(r.received) + ' 吨', '关联批次 ' + r.batches + ' 批', chart) +
+    `<div class="company-links">${links.join('')}</div>` +
+    facts([['行业', r.industry], ['所在镇街', r.town || r.zone], ['许可到期', r.permitExpiry || '待补录']])
 }
 
 export function storagePanel(r, rules) {
@@ -63,13 +70,12 @@ export function instrumentPanel(r) {
 export function wastePanel(r, data) {
   const points = data.sites.filter(s => s.code === r.code)
   const batches = data.batches.filter(b => b.code === r.code)
-  return feature('Recycle', '废水代码', r.code, '包装方式 · ' + r.package, containerArt(r.package)) +
+  return feature('Recycle', '品类代码', r.code, '包装方式 · ' + r.package, containerArt(r.package)) +
     facts([['关联点位', points.length + ' 个'], ['产废批次', batches.length + ' 批'], ['累计签收', fmt(sum(batches, 'received')) + ' 吨']])
 }
 
 export function contractPanel(r, today) {
-  // The scale starts at registration. It does not assume an effective date.
-  const start = Date.parse(r.date)
+  const start = Date.parse(r.effectiveDate || r.date)
   const span = Date.parse(r.expiry) - start
   const progress = span > 0 ? percent((Date.parse(today) - start) / span * 100) : null
   const terminated = r.status === '已终止'
@@ -77,7 +83,7 @@ export function contractPanel(r, today) {
     <div>${icon('CalendarDays', 16)} 有效期至 <b>${terminated ? '合同已终止' : expiryLabel(r.expiry, today)}</b></div>
     <strong>${esc(r.expiry || '未登记')}</strong>
     ${progress == null || terminated ? '' : '<div class="term-line" aria-hidden="true"><i style="width:' + progress + '%"></i></div>'}
-    <small>登记 ${esc(r.date || '未登记')} <span>业务日期 ${esc(today)}</span></small>
+    <small>${r.effectiveDate ? '生效 ' + esc(r.effectiveDate) : '登记 ' + esc(r.date || '未登记')} <span>业务日期 ${esc(today)}</span></small>
   </div>` + facts([['产废企业', r.company], ['处置单位', r.destination]])
 }
 

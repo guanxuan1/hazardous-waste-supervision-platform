@@ -36,7 +36,7 @@ export function Workflow({ ref }: { ref: RefObject<HTMLDialogElement | null> }) 
           </ImsLink>
         ))}
         <nav>
-          <ImsLink to="trace">
+          <ImsLink to="traceability">
             源头溯源查询 <Icon name="launch" />
           </ImsLink>
           <ImsLink to="dispatch">

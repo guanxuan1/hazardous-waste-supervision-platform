@@ -15,6 +15,7 @@ async function browserCheck(base, sessions, id) {
     const [name, ...value] = sessions.get('demo00').split('=')
     await page.context().addCookies([{ name, value: value.join('='), url: origin }])
     await page.goto(origin + '/ims/#trace/' + id)
+    await page.locator('.tg-ident button').click()
     await page.getByRole('button', { name: '全过程校验', exact: true }).first().click()
     const section = page.locator('dialog[open] .trace-review')
     await section.waitFor()

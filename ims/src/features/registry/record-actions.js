@@ -1,4 +1,6 @@
 import { btn, close, esc, form, icon, kv, link, modal, tag } from '../../components/operations/ui.js'
+import { profileFields, profiles } from './archive-profile.js'
+import { profileDetails, reviewSummary } from './profile-view.js'
 import { formFields } from './record-fields.js'
 
 // An empty list allows only the demo administrator. Omitting editors makes the resource read-only.
@@ -9,7 +11,9 @@ export function canEdit(record, context) {
 export function editRecord(record, row, context) {
   if (!canEdit(record, context)) return
   const { data } = context
+  const extra = context.feature === 'registry' ? profileFields(record.key) : []
   const fields = formFields(record, row, data, context.actorName)
+  for (const field of extra) fields.push({ ...field, value: row[field.key] ?? '' })
   if (context.role === '企业经办人') {
     const company = fields.find((field) => field.key === 'company')
     if (company) {
@@ -26,6 +30,14 @@ export function editRecord(record, row, context) {
     },
     '保存',
   )
+  if (extra.length) {
+    for (const [title, [first]] of profiles[record.key]) {
+      const header = document.createElement('h3')
+      header.className = 'profile-section'
+      header.textContent = title
+      editor.elements.namedItem(first.key).closest('.field').before(header)
+    }
+  }
   record.onEdit?.(editor.elements, row, data)
   const { company, zone } = editor.elements
   if (company?.type !== 'select-one') return
@@ -58,7 +70,7 @@ export function showRecord(record, row, context) {
         .map((r) => '<p class="hint">' + esc([r.time, r.role, r.action, r.note].join('　')) + '</p>')
         .join('')
     : ''
-  const trace = record.trace ? link('关联批次', 'trace/' + row.id) : ''
+  const trace = record.trace ? link('关联批次', 'traceability/' + row.id) : ''
   const edit = canEdit(record, context) ? btn('编辑', () => editRecord(record, row, context), 'primary') : ''
   const storage = context.page === 'storage' && record.key === 'sites'
   const title = storage ? '暂存设施' : record.title
@@ -71,7 +83,10 @@ export function showRecord(record, row, context) {
   const heading = glyph && context.feature === 'registry'
     ? `<div class="dossier-heading">${icon(glyph, 28)}<h3>${name}</h3>${tag(row.status)}</div>`
     : `<div class="bar"><h3>${name}</h3>${tag(row.status)}</div>`
-  modal(title + '详情', heading + details + changes + actions)
+  const checked = context.feature === 'registry' && row.missing && profiles[record.key]
+  const summary = checked ? reviewSummary(row) : ''
+  const extra = checked ? profileDetails(context, row, record.key) : ''
+  modal(title + '详情', heading + summary + details + extra + changes + actions)
 }
 
 export function removeRecord(record, row, context) {
