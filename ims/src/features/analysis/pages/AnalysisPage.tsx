@@ -8,6 +8,7 @@ import { measures } from '../components/Measures'
 import { showReportDetail } from '../report-detail'
 import { recorded, total } from '../metrics'
 import { Panorama } from '../components/Panorama'
+import { TrialBoard } from '../components/TrialBoard'
 
 function Change({ value, prior }: { value: number | null; prior: number | null }) {
   if (prior == null || value == null) return <span>暂无可比数据</span>
@@ -25,6 +26,10 @@ function Change({ value, prior }: { value: number | null; prior: number | null }
 }
 
 export default function AnalysisPage({ context }: View) {
+  return context.pageId === 'trial' ? <TrialBoard context={context} /> : <Overview context={context} />
+}
+
+function Overview({ context }: View) {
   const [active, select] = useState(0)
   const [detail, showDetail] = useState<'report' | 'daily' | 'companies' | null>(null)
   const overview = useRef<HTMLDivElement>(null)

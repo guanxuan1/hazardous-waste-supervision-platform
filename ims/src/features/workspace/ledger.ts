@@ -37,6 +37,7 @@ interface Review {
   recommended?:{plate:string;mins:number;order:string[]}
 }
 export interface Entry extends Row {
+  plate?:string
   evidence:Evidence
   kind?:string
   company:string
@@ -116,8 +117,8 @@ export function measure(data:Dataset,items:Entry[],asOf:string):Metric[]{
   const measured=items.filter(r=>r.handover!=null||r.collected!=null||r.received!=null||r.disposed!=null)
   const receipts=items.filter(r=>r.disposed!=null)
   const expired=receipts.filter(r=>due(r)<=stamp(asOf))
-  const timed=items.filter(r=>r.readyAt&&r.assignedAt)
   const minutes=(r:Entry)=>(stamp(r.assignedAt)-stamp(r.readyAt))/60000
+  const timed=items.filter(r=>Number.isFinite(minutes(r))&&minutes(r)>=0)
   const values=timed.map(minutes).sort((a,b)=>a-b)
   const p=(x:number)=>values.length?values[Math.ceil(values.length*x)-1].toFixed(1):'—'
   const hits=new Map<string,Detail>()

@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Icon } from '../../components/icons/Icon'
 import { arrange, type Star, type Point } from './trace-layout'
-import { weight, type Branch } from './trace-stages'
+import { weight, type Branch, type Journey } from './trace-stages'
 import { TraceField } from './TraceField'
 import { useTraceCamera } from './useTraceCamera'
 
@@ -9,6 +9,7 @@ type Props = {
   globe: boolean
   setGlobe: (v: boolean) => void
   branches: Branch[]
+  steps: Journey
   selected: string
   active: number
   reverse: boolean
@@ -21,19 +22,25 @@ const color = (value: string) => ({ '--star': value }) as CSSProperties
 const shortId = (id: string) => id.split('-').at(-1)
 function Process({
   branch,
+  steps,
   active,
   reverse,
   choose,
   close,
   portrait,
-}: Pick<Props, 'active' | 'reverse' | 'choose'> & { branch: Branch; close?: () => void; portrait: boolean }) {
+}: Pick<Props, 'active' | 'reverse' | 'choose' | 'steps'> & { branch: Branch; close?: () => void; portrait: boolean }) {
   const b = branch.order
-  const points = branch.steps.map((_, i) => {
-    const n = i < 5 ? i : 9 - i
-    return {
-      x: (i < 5 ? -1 : 1) * (portrait ? [98, 111, 122, 110, 96] : [182, 274, 320, 258, 170])[n],
-      y: (n - 2) * (portrait ? 86 : 85),
-    }
+  const mid = Math.ceil(steps.length / 2)
+  const points = steps.map((_, i) => {
+    const left = i < mid
+    const count = left ? mid : steps.length - mid
+    const n = left ? i : steps.length - 1 - i
+    const t = count > 1 ? (2 * n) / (count - 1) - 1 : 0
+    // Stagger long chains so adjacent buttons stay separate on a short screen.
+    const x = count > 5
+      ? (portrait ? 111 : 255) + (n % 2 ? 1 : -1) * (portrait ? 24 : 65) - t * t * (portrait ? 14 : 68)
+      : (portrait ? 122 : 320) - t * t * (portrait ? 25 : 144)
+    return { x: left ? -x : x, y: t * 170 }
   })
   return (
     <div className={'tg-focus' + (reverse ? ' backward' : '')}>
@@ -50,7 +57,7 @@ function Process({
           aria-hidden
         >
           {points.map(({ x, y }, i) => {
-            const s = branch.steps[i]
+            const s = steps[i]
             const d = 'M 0 0 C ' + [x * 0.48, y * 0.06, x * 0.54, y, x, y].join(' ')
             return (
               <g key={s.short} className={s.state + (i === active ? ' lit' : '')}>
@@ -78,13 +85,13 @@ function Process({
           <b>{shortId(b.id)}</b>
           <span>{b.status}</span>
         </div>
-        {branch.steps.map((s, i) => (
+        {steps.map((s, i) => (
           <button
             key={s.short}
             className={'tg-branch ' + s.state}
             aria-pressed={active === i}
             aria-label={s.title}
-            title={s.title + ' · ' + s.summary}
+            title={[s.title, s.status, s.summary].join(' · ')}
             style={{
               left: 50 + (points[i].x / (portrait ? 332 : 810)) * 100 + '%',
               top: 50 + (points[i].y / (portrait ? 448 : 456)) * 100 + '%',
@@ -107,6 +114,7 @@ export default function TraceGraph({
   globe,
   setGlobe,
   branches,
+  steps,
   selected,
   active,
   choose,
@@ -292,6 +300,7 @@ export default function TraceGraph({
         {inspect && (
           <Process
             branch={current.branch}
+            steps={steps}
             active={active}
             reverse={reverse}
             choose={choose}

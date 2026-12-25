@@ -9,6 +9,7 @@ import { canVisit } from '../../../router/audience'
 export function AnalysisHeader({ context }: View) {
   const topics = useRef<HTMLDetailsElement>(null)
   const overview = context.page === 'analysis'
+  const trial = overview && context.pageId === 'trial'
   const [full, setFull] = useState(false)
   useEffect(() => {
     const el = topics.current!
@@ -60,10 +61,16 @@ export function AnalysisHeader({ context }: View) {
             <path key={y} d={`M2 ${y + 2} q7 -9 17 -2 t18 -3`} />
           ))}
         </svg>
-        {context.titles[context.page]}
+        {trial ? '试运营分析' : context.titles[context.page]}
         {overview && !context.current?.account && <small>演示数据</small>}
       </h1>
       <nav aria-label="运营分析视图">
+        {overview && canVisit(context.current ?? context.role, 'analysis/trial') && (
+          <a className="trial-link" href={trial ? '#analysis' : '#analysis/trial'}>
+            <Icon name={trial ? 'ChartPie' : 'Activity'} size={16} />
+            {trial ? '运营总览' : '试运营分析'}
+          </a>
+        )}
         {!overview && canVisit(context.current ?? context.role, 'analysis') && <a href="#analysis">返回总览</a>}
         <details ref={topics}>
           <summary>

@@ -99,7 +99,7 @@ export function TraceRecord({ order: b, step: s, data, demo, dismiss }: Props) {
     >
       <div className="tr-bar">
         <Icon name={s.icon} size={20} />
-        <b id="tg-record-title">{s.title}</b>
+        <b id="tg-record-title">{s.card === 'company' ? '企业档案' : s.title}</b>
         {form && (
           <button onClick={download}>
             <Icon name="Download" size={16} />

@@ -33,6 +33,11 @@ async function main() {
     await capture('evidence')
     await ui('.tc-evidence a[href="#governance/PC-2612-086"]').waitFor()
     await ui('.tc-evidence a[href^="#traceability/"]').click()
+    await ui('.tg-item').first().waitFor()
+    const timeline = await ui('.tg-item').evaluateAll(rows => rows.map((row, i) => [
+      (i + 1) + '　' + row.querySelector('.tg-desc b').textContent,
+      row.querySelector('.tg-state').textContent + ' · ' + row.querySelector('.tg-desc small').textContent,
+    ]))
     await ui('.tg-ident button').click()
     await page.getByRole('button', { name: '全过程校验', exact: true }).first().click()
     const proof = ui('h3').filter({hasText:'五源可信状态'})
@@ -40,6 +45,10 @@ async function main() {
     const chain = ui('dialog[open] .trace-grid').filter({ hasText: /已记录|待补齐/ })
     assert.equal(await chain.locator(':scope > div').count(), 15)
     assert.equal(await chain.locator(':scope > div.complete').count(), evidence.complete)
+    const cards = await chain.locator(':scope > div').evaluateAll(rows => rows.map(row => [
+      row.querySelector('b').textContent, row.querySelector('small').textContent,
+    ]))
+    assert.deepEqual(cards, timeline, '处理流程与全过程校验的顺序、名称、状态和摘要应一致')
     assert.equal(await ui('dialog[open] h3 + .trace-grid > div').count(), 5)
     assert.match(await proof.innerText(), /0 \/ 5/)
     await capture('trace')

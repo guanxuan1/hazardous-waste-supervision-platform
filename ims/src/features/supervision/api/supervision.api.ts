@@ -70,6 +70,7 @@ export interface Batch extends Row {
   receipt?: string | null
 }
 export interface Alert extends Row {
+  source?: string
   company: string
   type: string
   reason: string

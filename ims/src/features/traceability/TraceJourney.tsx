@@ -3,12 +3,13 @@ import { Icon } from '../../components/icons/Icon'
 import { delta, fmt } from '../../components/operations/controls.js'
 import { TraceRecord } from './TraceRecord'
 import type { Dataset } from '../supervision/api/supervision.api'
-import type { Branch } from './trace-stages'
-
-const states = { record: '已记录', pending: '待记录', related: '参考', returned: '已退回' }
+import type { Journey, Order } from './trace-stages'
 
 export function TraceJourney({
-  branch: { order: b, steps },
+  order: b,
+  steps,
+  error,
+  refresh,
   active,
   reverse,
   flip,
@@ -17,7 +18,10 @@ export function TraceJourney({
   data,
   demo,
 }: {
-  branch: Branch
+  order: Order
+  steps: Journey
+  error?: string
+  refresh: () => void
   active: number
   reverse: boolean
   flip: () => void
@@ -38,7 +42,7 @@ export function TraceJourney({
     } else if (current && box.closest('.fleet-shell:not([hidden])')) {
       current.scrollIntoView({ block: 'nearest' })
     }
-  }, [active, b.id, reverse])
+  }, [active, b.id, reverse, steps.length])
   useLayoutEffect(() => {
     if (active < 0) rail.current!.scrollTop = 0
   }, [b.id, reverse])
@@ -114,6 +118,8 @@ export function TraceJourney({
         )}
       </header>
       <div className="tg-rail" ref={rail}>
+        {error ? <p role="alert">{error} <button onClick={refresh}>刷新</button></p>
+          : !steps.length && <p role="status">正在读取本批次校验记录…</p>}
         {sequence.map(({ step: s, i }) => (
           <div key={s.title} className={'tg-item ' + s.state + (active === i ? ' tg-expanded' : '')}>
             <button onClick={() => open(i)} aria-expanded={active === i}>
@@ -124,9 +130,7 @@ export function TraceJourney({
                 <b>{s.title}</b>
                 <small title={s.summary}>{s.summary}</small>
               </span>
-              {checks.some((x) => x.stage === s.short && x.status === '待复核')
-                ? <span className="tg-state" data-trust="待复核">待复核</span>
-                : <span className="tg-state">{states[s.state]}</span>}
+              <span className="tg-state" data-trust={s.review ? '待复核' : undefined}>{s.status}</span>
               <Icon name="ChevronDown" size={14} />
             </button>
             {active === i && (
@@ -134,11 +138,10 @@ export function TraceJourney({
                 {s.info.filter(Boolean).map((line, j) => (
                   <div key={j}>{line}</div>
                 ))}
-                {s.state === 'pending' && <div data-trust="待补证">待补证 · 缺少本环节记录</div>}
+                {s.state === 'pending' && <div data-trust="待补证">本环节证据尚未齐全</div>}
                 {s.state === 'returned' && <div data-trust="待复核">已退回 · 更正后需重新审批</div>}
-                {s.state === 'related' && <div>参考记录未计入本批已核验证据</div>}
                 {s.short === '批次' && b.batchPending && <div data-trust="待补证">{b.batchPending}待核 · 临时编码</div>}
-                {checks.filter((x) => x.stage === s.short).map((x) => (
+                {s.items.map((x) => (
                   <div className="tg-check" key={x.name}>
                     {x.name} · <b data-trust={x.status}>{x.status}</b>
                     <div>{x.detail}</div>
@@ -174,7 +177,7 @@ export function TraceJourney({
           </div>
         ))}
       </div>
-      {record !== null && (
+      {record !== null && steps[record] && (
         <TraceRecord data={data} order={b} step={steps[record]} demo={demo} dismiss={() => setRecord(null)} />
       )}
     </aside>

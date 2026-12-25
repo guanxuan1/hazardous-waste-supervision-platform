@@ -7,7 +7,8 @@ import renderList, { traceScope } from '../trace-list.js'
 import { TraceToolbar } from '../TraceToolbar'
 import { TraceJourney } from '../TraceJourney'
 import { TraceWater } from '../TraceWater'
-import { stages, type Order } from '../trace-stages'
+import type { Order } from '../trace-stages'
+import { useTraceSteps } from '../useTraceSteps'
 
 const TraceGraph = lazy(() => import('../TraceGraph'))
 
@@ -21,7 +22,7 @@ export default function TraceabilityPage({ context: c }: View) {
   const [zone, setZone] = useState('')
   const [reverse, setReverse] = useState(false)
   const [selected, select] = useState('')
-  const [active, open] = useState(-1)
+  const [expanded, open] = useState<number | 'reference'>(-1)
   const [connections, setConnections] = useState(false)
   const [globe, setGlobe] = useState(true)
   const [playing, setPlaying] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -71,10 +72,15 @@ export default function TraceabilityPage({ context: c }: View) {
               .toLowerCase()
               .includes(term),
         )
-        .map((order) => ({ order, steps: stages(order, c.data) })),
-    [byTrust, zone, status, term, c.data],
+        .map((order) => ({ order })),
+    [byTrust, zone, status, term],
   )
   const branch = branches.find((b) => b.order.id === selected) ?? branches[0]
+  const { steps, error } = useTraceSteps(list ? undefined : branch?.order, c)
+  const active = expanded === 'reference'
+    ? steps.findIndex((s) => s.short === (branch?.order.receipt?.toLowerCase() === term
+      ? (water ? '凭证' : '处置') : '联单'))
+    : expanded
 
   function choose(id = '', step = -1) {
     select(id)
@@ -85,7 +91,8 @@ export default function TraceabilityPage({ context: c }: View) {
     const key = value.trim().toUpperCase()
     const backward = !!key && rows.some((b) => [b.manifest, b.receipt].some((v) => v?.toUpperCase() === key))
     setReverse(backward)
-    choose('', backward ? 9 : -1)
+    select('')
+    open(backward ? 'reference' : -1)
   }
   function reset() {
     search('')
@@ -218,6 +225,7 @@ export default function TraceabilityPage({ context: c }: View) {
                 connections={connections}
                 key={branches.map((b) => b.order.id).join(',')}
                 branches={branches}
+                steps={steps}
                 active={active}
                 selected={branch.order.id}
                 choose={choose}
@@ -229,7 +237,10 @@ export default function TraceabilityPage({ context: c }: View) {
               key={branch.order.id}
               data={c.data}
               demo={!c.current?.account}
-              branch={branch}
+              order={branch.order}
+              steps={steps}
+              error={error}
+              refresh={c.reload}
               active={active}
               reverse={reverse}
               detail={() => (water ? waterDetail(c, branch.order) : c.detail(branch.order.id))}

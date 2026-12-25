@@ -85,6 +85,7 @@ export function canVisit(actor: Identity, target: string): boolean {
   const role = typeof actor === 'string' ? actor : actor.role
   if (end === '访客' || end === '未授权') return false
   if (page === 'workbench' || role === '演示管理员') return true
+  if (page === 'analysis' && id === 'trial') return end === '产业中心端'
   if (page === 'notices' || page === 'messages') return true
   if (page === 'water' || page === 'outfall') {
     if (!id || /^YW-/.test(id) || ['pickup', 'manifest'].includes(id)) return true

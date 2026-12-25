@@ -1,4 +1,5 @@
-import { http } from '../../api/http/client'
+import { getTrace } from './trace-query'
+import { stages } from './trace-stages'
 import { btn, esc, fmt, form, kv, tag } from '../../components/operations/ui.js'
 import { field } from '../shared/record-controls.js'
 import { waterDetail } from '../shared/water/desk.js'
@@ -24,18 +25,9 @@ export function findTrace(c) {
 
 export async function traceModel(c, ref) {
   const revision = c.viewRevision?.()
-  const result = await http.get(
-    '/trace',
-    (x) =>
-      Array.isArray(x?.choices) ||
-      (x?.batch?.id && (x.batch.kind === 'pickup' || (x.checks && Array.isArray(x.stages) && x.stages.length > 0))),
-    {
-      params: { ref },
-    },
-  )
+  const result = await getTrace(ref, c.version)
   // A delayed lookup must not replace a different record or an open editor.
   if (revision !== c.viewRevision?.()) return
-  if (c.version !== result.version) throw Error('数据已更新，请刷新工作区')
   if (result.choices) {
     return c.modal(
       '匹配到 ' + result.choices.length + ' 个批次，请选择',
@@ -51,8 +43,9 @@ export async function traceModel(c, ref) {
         .join(''),
     )
   }
-  const { batch: b, stages, checks, issues, weeklyPlan, observations } = result
+  const { batch: b, checks, issues, weeklyPlan, observations } = result
   if (b.kind === 'pickup') return waterDetail(c, b)
+  const steps = stages(b, c.data, result.stages)
   const saved = b.dispatchDecision
   const decision = saved
     ? kv([
@@ -87,26 +80,28 @@ export async function traceModel(c, ref) {
       (result.invalidReference ? '<p class="hint warning">查询的回执已作废，以下为当前版本。</p>' : '') +
       batchIndex(c, b, true) +
       '<div class="trace-grid">' +
-      stages
+      steps
         .map(
           (s, i) =>
             '<div class="' +
-            (s.done ? 'complete' : '') +
+            (s.state === 'record' ? 'complete' : '') +
             '"><b>' +
             (i + 1) +
             '　' +
-            esc(s.name) +
+            esc(s.title) +
             '</b><small>' +
-            (s.done ? '已记录' : '待补齐') +
+            esc(s.status) +
             ' · ' +
-            esc(s.detail || '暂无记录') +
+            esc(s.summary) +
             '</small></div>',
         )
         .join('') +
       '</div>' +
       '<h3>证据 ' +
       result.complete +
-      ' / '+stages.length+'　未办结工单 ' +
+      ' / ' +
+      steps.length +
+      '　未办结工单 ' +
       result.openCases +
       '</h3>' +
       kv([
