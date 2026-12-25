@@ -1,8 +1,11 @@
 import { Icon } from '../../components/icons/Icon'
-import { archives, wrap } from './archives'
+import { wrap } from './archives'
+import { useArchives } from './useArchives'
+import { ArchiveBusiness } from './ArchiveBusiness'
 import './archive-pages.css'
 
 export function ArchiveHeading({ page }: { page: string }) {
+  const archives = useArchives()
   const index = archives.findIndex(item => item.id === page)
   const current = archives[index]
   return (
@@ -21,6 +24,7 @@ export function ArchiveHeading({ page }: { page: string }) {
         })}
       </div>
       <h1>{current.title}</h1>
+      {(page === 'companies' || page === 'registry') && <ArchiveBusiness />}
     </div>
   )
 }

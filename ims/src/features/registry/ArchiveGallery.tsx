@@ -1,19 +1,25 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Icon } from '../../components/icons/Icon'
 import type { Dataset } from '../supervision/api/supervision.api'
-import { archives, wrap } from './archives'
+import { wrap } from './archives'
+import { useArchives } from './useArchives'
 import { decodeTitle, flyToArchive } from './archive-flight'
 import { useArchiveMotion } from './useArchiveMotion'
+import { ArchiveBusiness } from './ArchiveBusiness'
 import './archive-gallery.css'
 
-const groups = ['全部档案', ...new Set(archives.map(item => item.group))]
 const pad = (value: number) => String(value).padStart(2, '0')
 
 // Keep the selected cover across record links that remount RegistryPage.
-let resume = { group: groups[0], position: 0, startPaused: false }
+let resume = { group: '全部档案', position: 0, startPaused: false, scope: '' }
 
 export function ArchiveGallery({ data }: { data: Dataset }) {
-  const [{ group, position, startPaused }, setSelection] = useState(resume)
+  const archives = useArchives()
+  const scope = archives.map(item => item.id).join(',')
+  const groups = ['全部档案', ...new Set(archives.map(item => item.group))]
+  const [{ group, position, startPaused }, setSelection] = useState(
+    resume.scope === scope ? resume : { group: groups[0], position: 0, startPaused: false, scope },
+  )
   const items = group === groups[0] ? archives : archives.filter(item => item.group === group)
   const count = items.length
   const { gallery, strip, move, current, paused, setPaused, reduced, hovered } = useArchiveMotion(group, position, startPaused)
@@ -33,6 +39,7 @@ export function ArchiveGallery({ data }: { data: Dataset }) {
       <div className="archive-trail" aria-hidden>
         {Array.from({ length: 8 }, (_, i) => <i key={i} />)}
       </div>
+      <ArchiveBusiness />
       <div className="archive-strip" ref={strip} onKeyDown={event => {
         if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
         event.preventDefault()
@@ -48,7 +55,7 @@ export function ArchiveGallery({ data }: { data: Dataset }) {
             onBlur={() => setFocus(null)}
             onClick={event => {
               if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
-              resume = { group, position: i, startPaused: paused }
+              resume = { group, position: i, startPaused: paused, scope }
               if (reduced) {
                 move.current(i, true)
                 return
@@ -95,7 +102,7 @@ export function ArchiveGallery({ data }: { data: Dataset }) {
             <path d="M1 4h16M4 9h10M7 14h4" />
           </svg>
           <select aria-label="筛选档案分类" value={group} onChange={event => {
-            setSelection({ group: event.target.value, position: 0, startPaused: paused })
+            setSelection({ group: event.target.value, position: 0, startPaused: paused, scope })
           }}>
             {groups.map(name => <option key={name}>{name}</option>)}
           </select>
