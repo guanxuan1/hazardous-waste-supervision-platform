@@ -29,6 +29,10 @@ export function batchDetail(id, c) {
     '批次溯源　' + b.id,
     `<div class="bar"><h3>${esc(b.company)}</h3>${tag(b.status)}</div>
  ${kv([
+   ['监管对象分类',b.objectClass||'待补判'],
+   ['判定依据',b.determinationBasis||b.declarationBasis],
+   ['适用规则',b.policy ? b.policy.route+' · '+b.policy.version:'待定性暂存/核查'],
+   ['派车前待补',b.evidence?.preflight?.join('、')||'无'],
    ['产废点', b.site],
    ['暂存点', b.storage],
    ['废物类别', b.waste],

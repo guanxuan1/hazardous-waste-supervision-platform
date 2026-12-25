@@ -28,6 +28,7 @@ export function registerAlertButton(c) {
 }
 
 const reviewNotes = {
+  reopen: '新证据及重开依据',
   inspect: '现场核查记录及依据',
   close: '复核结论与归档依据',
   return: '退回原因及补证要求',
@@ -46,7 +47,7 @@ export function reviewActions(r, c) {
     c.form(title, fields, (v) => c.act(action, 'alerts', r.id, v), title)
   }
 
-  if (r.status === '已办结') return ''
+  if (r.status === '已办结') return c.can('复核员') ? btn('重新核查',()=>process('reopen','重新核查')) : ''
   if (r.status === '复核中') {
     if (!c.can('复核员')) return '请由复核员办理'
     return (

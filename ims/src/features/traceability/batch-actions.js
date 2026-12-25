@@ -2,6 +2,8 @@ import { btn } from '../../components/operations/ui.js'
 import { field, note, reviewer } from '../shared/record-controls.js'
 import { canBook, canProcess } from '../logistics/domain/stages.js'
 
+import { attributes, classify, permit, types } from '../workspace/regulation.js'
+
 export function declare(c, original, siteId) {
   const sites = c.data.sites.filter(
     (s) => s.status === '正常' && c.data.companies.some((i) => i.name === s.company && i.status === '正常'),
@@ -17,6 +19,9 @@ export function declare(c, original, siteId) {
         full: true,
         options: sites.map((s) => ({ value: s.id, label: s.company + '　' + s.name + '　' + s.code })),
       }),
+      field('objectClass','监管对象分类','select',original?.objectClass||'',{options:[types[1],types[2]],hint:'零散工业废水请用收水联单，直接排放用处理排放。'}),
+      field('certainty','属性情况','select','',{options:attributes}),
+      field('declarationBasis','申报依据或待鉴别原因','text','',{full:true}),
       field('amount', '申报量（吨）', 'number', original?.amount ?? '', { step: 0.001, min: 0.001 }),
       field('manifest', '联单编号（可后补）', 'text', original?.manifest || '', { required: false }),
       { ...note(original ? '重新提交说明' : '产废说明'), required: !!original },
@@ -72,6 +77,10 @@ export function linkManifest(b, c) {
 }
 
 export function batchOps(b, c) {
+  if (b.evidence?.determined===false && c.can('审批员') && b.status!=='已退回')
+    return btn('核查定性',()=>classify(c,b),'primary compact')
+  if (b.destination && b.evidence?.permitted===false && c.can('审批员'))
+    return btn('核验资质',()=>permit(c,b),'compact')
   if (b.status === '待审批' && c.can('审批员'))
     return (
       btn('通过', () => approve(b, c, true), 'primary compact') +

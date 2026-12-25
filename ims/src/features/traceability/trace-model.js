@@ -2,6 +2,7 @@ import { http } from '../../api/http/client'
 import { btn, esc, fmt, form, kv, tag } from '../../components/operations/ui.js'
 import { field } from '../shared/record-controls.js'
 import { fiveSourcePanel, forecastInputs } from './trace-sources.js'
+import {confirmManifest,assignReagent} from '../workspace/regulation.js'
 import './trace-model.css'
 
 const mass = (n) => (n == null ? '待补证' : fmt(n) + ' 吨')
@@ -20,7 +21,7 @@ export function findTrace(c) {
 
 export async function traceModel(c, ref) {
   const revision = c.viewRevision?.()
-  const result = await http.get('/trace', (x) => x?.batch?.id && x?.checks && x?.stages?.length === 12, {
+  const result = await http.get('/trace', (x) => x?.batch?.id && x?.checks && Array.isArray(x?.stages) && x.stages.length > 0, {
     params: { ref },
   })
   // A delayed lookup must not replace a different record or an open editor.
@@ -79,7 +80,7 @@ export async function traceModel(c, ref) {
       '</div>' +
       '<h3>证据 ' +
       result.complete +
-      ' / 12　未办结工单 ' +
+      ' / '+stages.length+'　未办结工单 ' +
       result.openCases +
       '</h3>' +
       kv([
@@ -103,6 +104,8 @@ export async function traceModel(c, ref) {
       fiveSourcePanel(c, result) +
       '<h3>预测与调度依据</h3>' +
       forecastInputs(c, result) +
+      (b.objectClass==='实验室废液' && c.can('企业经办人') ? btn('分摊试剂消耗',()=>assignReagent(c,b)):'') +
+      (b.receipt && b.manifest && c.can('企业经办人','驾驶员','处置员') ? btn('联单三方确认',()=>confirmManifest(c,b)):'') +
       (weeklyPlan
         ? '<p>当时周预测 ' +
           mass(weeklyPlan.week) +
