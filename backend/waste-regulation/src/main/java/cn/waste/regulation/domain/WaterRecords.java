@@ -1,6 +1,7 @@
 package cn.waste.regulation.domain;
 
 import cn.waste.regulation.domain.model.Actor;
+import java.math.BigDecimal;
 import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
 import java.util.*;
@@ -94,7 +95,7 @@ final class WaterRecords {
                 && row.get("company").equals(parent.get("company")),"关联单据与申请主体或状态不符");
         var agreement=pickup?c.get(KEY,text(parent.get("parent"))):parent;
         String start=text(agreement.get("start")), expiry=text(agreement.get("expiry"));
-        boolean released=pickup && "collect".equals(c.action) && "待转移".equals(row.get("status"))
+        boolean released=pickup && Set.of("verifyPickup","collect").contains(c.action) && "待转移".equals(row.get("status"))
                 && "注销待确认".equals(agreement.get("status"));
         require("agreement".equals(agreement.get("kind")) && row.get("company").equals(agreement.get("company"))
                 && ("合同有效".equals(agreement.get("status")) || released) && expiry.compareTo(TODAY)>=0,"合同已失效");
@@ -226,6 +227,7 @@ final class WaterRecords {
         r.put("driverCompany",matches.getFirst().get("company"));
         r.put("manifestNo","LS-"+r.get("id"));
         // Only new dispatches enter the driver sequence. Older manifests keep their recorded progress.
+        r.put("pickupFlowVersion",2);
         r.put("pickupStage","待接单");
     }
 
@@ -243,23 +245,45 @@ final class WaterRecords {
         c.event(r,accept?"驾驶员接单":"驾驶员到达",r.get("plate")+" · "+r.get("driver")+" · "+r.get("company")+" "+c.note);
     }
 
-    static void requireArrival(Map<String,Object> r) {
-        if (r.containsKey("pickupStage"))
-            require("已到达".equals(r.get("pickupStage")),"请驾驶员先接单并确认到达",409);
+    static boolean verifyBeforePhoto(Map<String,Object> r) {
+        return "2".equals(text(r.get("pickupFlowVersion")));
     }
 
-    private static void confirmQuantity(Change c, Map<String,Object> r) {
-        boolean collect=c.action.equals("collect");
-        c.allow(collect?"驾驶员":CENTER);
-        require("pickup".equals(r.get("kind")) && (collect?"待转移":"转移中").equals(r.get("status")),"请按顺序确认转移和接收");
-        String day=validDate(c.fields.get("actualDay"));
-        if (collect) {
-            requireArrival(r);
-            link(c,r,"pickup",true);
-            Clearance.handover(c,r);
+    static void requireSiteCheck(Map<String,Object> r) {
+        if (verifyBeforePhoto(r)) {
+            require("已核验".equals(r.get("pickupStage")) && r.containsKey("verifiedAt"),
+                    "请驾驶员先接单、确认到达并核验类别与水量",409);
+        } else if (r.containsKey("pickupStage")) {
+            require("已到达".equals(r.get("pickupStage")),"请驾驶员先接单并确认到达",409);
         }
-        require(c.fields.get("actualType") instanceof String,"请选择实际废水类别");
-        String type=input(c,"actualType","实际废水类别");
+    }
+
+    private record Measurement(String day, String type, BigDecimal amount, String source) {
+        String detail(String note) {
+            return day+" · "+type+" · "+measure(amount)+" 吨 · "+source+(note.isEmpty()?"":" · "+note);
+        }
+    }
+
+    private static Measurement measurement(Change c, Map<String,Object> r, boolean collect) {
+        boolean confirmed=collect && verifyBeforePhoto(r) && "collect".equals(c.action);
+        // A confirmation can omit all four inputs. Reject any attempt to replace the on-site measurement.
+        var fields=c.fields;
+        if (confirmed) {
+            var saved=map("actualType",r.get("verifiedType"),"actual",r.get("verifiedAmount"),
+                    "actualDay",r.get("verifiedDay"),"sourceLabel",r.get("verifiedSource"));
+            for (var item:saved.entrySet()) {
+                var key=item.getKey();
+                if (!fields.containsKey(key)) continue;
+                boolean same="actual".equals(key)
+                        ? mass(fields.get(key),"核验水量").compareTo(decimal(item.getValue()))==0
+                        : text(fields.get(key)).equals(item.getValue());
+                require(same,"确认收水必须沿用现场核验记录",409);
+            }
+            fields=saved;
+        }
+        String day=validDate(fields.get("actualDay"));
+        require(fields.get("actualType") instanceof String,"请选择实际废水类别");
+        String type=mandatory(fields.get("actualType"),"实际废水类别");
         require(type.equals(r.get("waterType")) && (collect || r.get("collectType")==null || type.equals(r.get("collectType"))),
                 "实际废水类别与联单不符，请暂停交接并核查",409);
         String earliest=collect?text(r.getOrDefault("workDay",r.get("day"))):text(r.get("collectDay"));
@@ -270,16 +294,42 @@ final class WaterRecords {
                     "收水日期超出计划年度或合同期限");
             require(day.compareTo(text(((Map<?,?>)r.get("permitCheck")).get("expiry")))<=0,"收水日期超出接收资质期限");
         }
-        r.put(collect?"collectType":"receiveType",type);
-        r.put(collect?"collectDay":"receiveDay",day);
-        r.put(collect?"collected":"received",mass(c.fields.get("actual"),"确认水量"));
+        return new Measurement(day,type,mass(fields.get("actual"),"确认水量"),mandatory(fields.get("sourceLabel"),"计量依据"));
+    }
+
+    private static void verifyPickup(Change c, Map<String,Object> r) {
+        c.allow("驾驶员");
+        require("pickup".equals(r.get("kind")) && "待转移".equals(r.get("status")) && verifyBeforePhoto(r)
+                && "已到达".equals(r.get("pickupStage")),"仅可在确认到达后核验一次类别与水量",409);
+        link(c,r,"pickup",true);
+        Clearance.requireReady(c.snapshot(),r);
+        var m=measurement(c,r,true);
+        r.putAll(map("pickupStage","已核验","verifiedDay",m.day(),"verifiedType",m.type(),"verifiedAmount",m.amount(),
+                "verifiedSource",m.source(),"verifiedAt",c.now,"verifiedBy",c.account));
+        c.event(r,"核验类别与水量",m.detail(c.note));
+    }
+
+    private static String confirmQuantity(Change c, Map<String,Object> r) {
+        boolean collect=c.action.equals("collect");
+        c.allow(collect?"驾驶员":CENTER);
+        require("pickup".equals(r.get("kind")) && (collect?"待转移":"转移中").equals(r.get("status")),"请按顺序确认转移和接收");
+        if (collect) {
+            requireSiteCheck(r);
+            link(c,r,"pickup",true);
+            Clearance.handover(c,r);
+        }
+        var m=measurement(c,r,collect);
+        r.put(collect?"collectType":"receiveType",m.type());
+        r.put(collect?"collectDay":"receiveDay",m.day());
+        r.put(collect?"collected":"received",m.amount());
         r.put(collect?"collectBy":"receiveBy",c.account);
-        r.put(collect?"collectSource":"receiveSource",input(c,"sourceLabel","计量依据"));
+        r.put(collect?"collectSource":"receiveSource",m.source());
         if (collect && r.containsKey("pickupStage")) r.put("pickupStage","已收水");
         if (!collect && decimal(r.get("received")).compareTo(decimal(r.get("collected")))!=0) {
             AlertWorkflow.alert(c,r,"收水联单量差",c.id+" 收运 "+measure(r.get("collected"))+
                     " 吨，接收 "+measure(r.get("received"))+" 吨",RegulationPolicy.grade(r),"",c.id,"",true);
         }
+        return m.detail(c.note);
     }
 
     static void apply(Change c, Map<String,Object> r, String kind, String title) {
@@ -291,6 +341,7 @@ final class WaterRecords {
         String status=text(r.get("status"));
         boolean contract=kind.equals("agreement"), pickup=kind.equals("pickup");
         String waiting=contract||pickup?"处理中心确认":"审核中";
+        String detail=c.note;
         String next;
         switch (c.action) {
             case "upload" -> { upload(c,r,pickup); return; }
@@ -410,8 +461,12 @@ final class WaterRecords {
                 driverStep(c,r);
                 return;
             }
+            case "verifyPickup" -> {
+                verifyPickup(c,r);
+                return;
+            }
             case "collect","receive" -> {
-                confirmQuantity(c,r);
+                detail=confirmQuantity(c,r);
                 next=c.action.equals("collect")?"转移中":"已接收";
             }
             default -> throw new RuleViolation(400,"不支持的单据操作");
@@ -422,6 +477,6 @@ final class WaterRecords {
             case "retain" -> "保留合同";
             default -> next;
         };
-        c.event(r,title+" · "+label,c.note);
+        c.event(r,title+" · "+label,detail);
     }
 }
