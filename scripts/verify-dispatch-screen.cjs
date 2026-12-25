@@ -1,4 +1,5 @@
-// Browser checks for the bundled Dongguan dataset. No business command is submitted.
+// Use an isolated Dongguan demo after completing preflight for its pending batches.
+// The signed-in administrator can confirm a valid plan. This check never submits it.
 const { chromium } = require('playwright')
 const assert = require('node:assert/strict')
 const port = Number(process.env.WASTE_PORT || 18850)
@@ -251,7 +252,9 @@ async function main() {
     assert.equal(await ui('.pc-plan').count(), 3)
     assert.equal(await ui('.pc-pool input:checked').count(), stageRows('待派车').length)
     assert.equal(await ui('.ds-kpis .dw-stat').count(), 6)
-    assert.ok(await ui('.pc-confirm').isDisabled())
+    assert.equal(state.current.role, '演示管理员')
+    assert.ok(stageRows('待派车').every((row) => row.evidence.preflight.length === 0))
+    assert.ok(await ui('.pc-confirm').isEnabled())
     assert.equal(await ui('.ds-risk,.dw-tray,.dw-warnings,.ds-modes,.dw-stages').count(), 0)
     for (const i of [0, 1, 2]) {
       await ui('.pc-plan').nth(i).click()
@@ -269,6 +272,7 @@ async function main() {
     assert.match(await ui('.ds-notification').innerText(), /未派车/)
     await clickText('.pc-pool', '清空')
     assert.equal(await ui('.pc-route').count(), 0)
+    assert.ok(await ui('.pc-confirm').isDisabled())
     await page.getByLabel('PC-2612-082', { exact: true }).check()
     await ui('.pc-route').first().waitFor({ state: 'attached' })
     assert.equal(await ui('.pc-pool input:checked').count(), 1)
