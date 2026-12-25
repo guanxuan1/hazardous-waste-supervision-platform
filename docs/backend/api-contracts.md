@@ -22,7 +22,7 @@
 
 使用 `POST /api/v1/action`，传当前 version、key 为 dossiers、原单 id、action 与 fields。新增时 id 为空，kind 为 filing、change、agreement、annual、pickup 或 quality。修改关联单据用 parent。按材料用途 upload，草稿移除用 deleteFile。submit、withdraw、approve、reject 对应提交、撤回、批准、退回。回执及版本保存在 submissionReceipt 与 submissions。
 
-拉水依次使用 requestCheck、classify、verifyPermit、submit，支持 remind 与 reply。中心 approve 派车后上传现场影像，collect 和 receive 记录两次实际吨数，waterReceipt 登记等量处理量与回执，上传处置凭证后 reconcile、settle 对账。检测报告使用 indicators 数组，核对 cmaChecked 后返回 filingReceipt。演示日历默认周一至周五，JVM 属性 waste.water.holidays 和 waste.water.workdays 可指定假日和补班日期。
+拉水依次使用 `requestCheck`、`classify`、`verifyPermit`、`submit`，支持 `remind`。处理中心处置员或该中心的调度员可 `reply` 回复作业时间、`approve` 派车。新派车单保留“待转移”状态，`pickupStage` 顺序为待接单、已接单、已到达、已收水。驾驶员 `acceptPickup` 接单、`arrivePickup` 确认到达并上传现场影像后 `collect`。处置员 `receive` 复核接收，`waterReceipt` 登记等量处理量与回执，上传处置凭证后 `reconcile` 发起对账，企业 `settle` 确认。旧联单没有 `pickupStage` 时无需补录接单和到达。检测报告使用 indicators 数组，核对 cmaChecked 后返回 filingReceipt。演示日历默认周一至周五，JVM 属性 waste.water.holidays 和 waste.water.workdays 可指定假日和补班日期。
 
 ## 已建档账号
 
@@ -41,6 +41,8 @@
 
 新密码为 8–72 个字符，不能与联系电话相同。联系电话支持 7–16 位数字及常用分隔符。登录后使用 HttpOnly、SameSite=Strict 的 `WASTE_SESSION` Cookie，作用路径为 `/`，有效期最长 8 小时。账号变更重新签发会话，其他会话失效。服务重启清空会话。
 
+本机多开限定为同一服务端口的 `desk1.localhost` 至 `desk6.localhost`，沿用原本机入口和同源校验。会话 Cookie 只属于签发它的主机。编号不参与授权，同编号标签页共享登录与退出。
+
 业务接口在解析业务参数前验证会话，缺失或失效返回 HTTP 401、`UNAUTHENTICATED`、`data: null` 和 `Cache-Control: no-store`。健康检查、会话查询、登录退出、企业入驻及核验进度查询保留各自的公开入口。登录后的企业、员工及对应平台岗位按单位和任务范围读取记录与附件。企业和人员档案的电话掩码仅可在编辑原记录时保留原值。新增企业需提供有效档案号码。外部权威认证未接入。
 
 ### 四端岗位与数据范围
@@ -54,7 +56,7 @@
 | 产废企业 | 企业经办人 | 本企业档案、申报、预约、批次及相关凭证。办理时可选正常处置单位 |
 | 处置企业 | 处置员 | 本单位承接的业务、本单位人员及车辆，按原岗位办理受理、收运安排和接收 |
 | 处置企业 | 驾驶员 | 任务中的驾驶员须与本单位驾驶员档案唯一匹配，仅查看本人车辆和获派任务 |
-| 处置企业 | 已绑定处置单位的调度员 | 本单位承接的批次和拉水任务。批次预演、派车、改派及车辆维护限定本单位车辆和驾驶员 |
+| 处置企业 | 已绑定处置单位的调度员 | 本单位承接的批次和拉水任务。批次预演、派车、改派及车辆维护限定本单位车辆和驾驶员。仅可回复、受理本单位待确认的拉水申请，派车须验证同中心承运、在线车辆、驾驶员和有效期 |
 | 分局 | 审批员、核查员、复核员 | 仅本辖区企业、业务记录和工单，按岗位分别办理。辖区取在用岗位的 `zone`，写入时复核原记录和关联对象 |
 | 产业中心 | 运维员 | 按现有授权查看全市运行情况并维护平台，不返回账号清单和企业留言 |
 | 产业中心 | 原平台调度员 | 仅 `type=platform`、所属机构为园区监管中心且无 `companyId` 的调度员保留原跨单位调度范围 |
@@ -144,9 +146,10 @@
 | key 和 action | 字段与约束 |
 | --- | --- |
 | dossiers · save | 新建传空 id 和 kind。filing 企业资料、agreement 合同、annual 年度计划、pickup 收水联单由企业经办人保存，只有草稿或退回记录可原号修改。annual.parent 指向有效合同，pickup.parent 指向通过审核的年度计划，同一主体按编号关联 |
-| dossiers · submit / approve / reject | 企业提交，报备和计划由审批员审核，合同与收水由处置员确认。退回需 note。收水确认需 carrier、plate、driver、licence |
+| dossiers · submit / approve / reject | 企业提交，报备和计划由审批员审核，合同与收水由处置员确认。本中心调度员也可回复并受理拉水申请。退回需 note。收水确认需 carrier、plate、driver、licence |
 | dossiers · cancel / closeContract / retain | 企业提供 note 申请合同注销，处置员确认或保留。有待转移或转移中的联单时不能确认注销 |
-| dossiers · collect / receive | 驾驶员和处置员依次提交 actualDay、actual（正数吨，至多三位小数）、sourceLabel。收运和接收量差产生工单 |
+| dossiers · acceptPickup / arrivePickup | 获派驾驶员依次确认接单、到达，记录 acceptedAt 和 arrivedAt。未到作业日不可确认到达。可传 note |
+| dossiers · collect / receive | 驾驶员和处置员依次提交 actualType（与单据 waterType 一致）、actualDay、actual（正数吨，至多三位小数）、sourceLabel。分别保存 collectType 和 receiveType。收运和接收量差产生工单，未核清时不得对账 |
 | dossiers · save / upload | monthly 企业储水能耗、outlet 中心处理排放按单位和月份唯一。quality 按企业、报告和指标登记。project 按 source 点位新增版本。weekly 按点位保留建议、样本说明及决定，调整或拒绝需理由。佐证复用附件类型和大小限制 |
 | batches · book / rebook | 企业经办人或调度员预约传 slot、destination，可填 packages 正整数和 volume（m³）。同日时段至少 10 分钟，保存为 YYYY-MM-DD HH:mm–HH:mm。待派车可用 rebook 完整替换预约，需 note，省略的可选量将清空。日期变更时重算周计划关联 |
 | batches · driverNode / handover / receive | 驾驶员接单，前站离开后可到达。到达后才能交接，转在途后登记离开。异常需 note，不推进状态。改派清除当前反馈节点，保留历史。处置员在整车取运完成后逐批签收。仅历史无车次且无反馈的在途批次兼容直接签收 |
