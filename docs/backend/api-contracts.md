@@ -41,15 +41,15 @@ wastes 的 objectClass 正式分类需 classBasis，未判定用“待定性暂�
 | 路径 | 作用和字段 |
 | --- | --- |
 | GET `/api/v1/account` | 获取个人资料。企业主可查看可分配岗位，改初始密码后还可读取所属员工列表 |
-| POST `/api/v1/account/demo-pin` | 仅本机东莞演示启用，要求同源 Origin。传入选中的演示端中文名 `account`。仅对匹配且未改密的四个入口样本返回当前 6 位数字临时密码字符串，已改密、原编号、旧岗位名或未匹配的名称返回 null。未开放演示登录时返回 403。响应禁止缓存，不创建会话 |
-| POST `/api/v1/account/login` | account、password。企业首次凭档案名称和档案联系电话登录。原平台岗位由本机管理员分发独立临时口令 |
+| POST `/api/v1/account/demo-pin` | 仅本机东莞演示启用，要求同源 Origin。`account` 传四个演示端之一的中文全名。仅当原样本仍启用且固定示例密码可登录时返回对应 8 位数字字符串。自定义为其他密码、传原编号、岗位名、短名或未匹配的名称均返回 null。未开放演示登录时返回 403。响应禁止缓存，不创建会话 |
+| POST `/api/v1/account/login` | account、password。企业首次凭档案名称和档案联系电话登录。东莞本机演示支持四个固定样本、岗位短名及旧名，按原编号校验并限流。其他平台岗位由本机管理员分发独立临时口令 |
 | POST `/api/v1/account/logout` | 提交空对象，注销会话并清除 Cookie |
 | POST `/api/v1/account/update` | currentPassword 必填。password 为新密码，account 仅企业主可改，至少修改一项。初次更名必须同时修改初始密码 |
 | POST `/api/v1/account/employees` | 仅已改密的企业主。name、phone、password、role，account 默认取电话数字。所属企业取会话，禁止跨单位或授予其他岗位。产废企业可添加企业经办人，处置单位可添加处置员、驾驶员和调度员 |
 
 新密码为 8–72 个字符，不能与联系电话相同。联系电话支持 7–16 位数字及常用分隔符。登录后使用 HttpOnly、SameSite=Strict 的 `WASTE_SESSION` Cookie，作用路径为 `/`，有效期最长 8 小时。账号变更重新签发会话，其他会话失效。服务重启清空会话。
 
-本机多开限定为同一服务端口的 `desk1.localhost` 至 `desk6.localhost`，沿用原本机入口和同源校验。会话 Cookie 只属于签发它的主机。编号不参与授权，同编号标签页共享登录与退出。
+本机多开限定为同一服务端口的 `desk1.localhost` 至 `desk4.localhost`，沿用原本机入口和同源校验。旧窗口 5 和 6 返回 403。会话 Cookie 只属于签发它的主机。编号不参与授权，同编号标签页共享登录与退出。
 
 业务接口在解析业务参数前验证会话，缺失或失效返回 HTTP 401、`UNAUTHENTICATED`、`data: null` 和 `Cache-Control: no-store`。健康检查、会话查询、登录退出、企业入驻及核验进度查询保留各自的公开入口。登录后的企业、员工及对应平台岗位按单位和任务范围读取记录与附件。企业和人员档案的电话掩码仅可在编辑原记录时保留原值。新增企业需提供有效档案号码。外部权威认证未接入。
 
