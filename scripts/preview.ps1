@@ -17,7 +17,13 @@ if ($Landing -in 'dongguan','screen') {
         $useDemoLogins = $true
     }
 }
-if (!$Database) { $Database = Join-Path $root 'data\preview-dongguan.sqlite3' }
+if (!$Database) {
+    $Database = Join-Path $root 'data\preview-dongguan.sqlite3'
+    if ($Landing -eq 'portal' -and (!$env:WASTE_SCENARIO -or $env:WASTE_SCENARIO -eq 'dongguan')) {
+        $env:WASTE_SCENARIO = 'dongguan'
+        $useDemoLogins = $true
+    }
+}
 $db = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Database)
 $jar = Join-Path $root 'backend\waste-bootstrap\target\waste-bootstrap.jar'
 $portal = Join-Path $root 'frontend\dist'

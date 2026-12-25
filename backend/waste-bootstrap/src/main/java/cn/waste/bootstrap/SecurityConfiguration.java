@@ -36,7 +36,7 @@ class SecurityConfiguration {
     private static final String[] QUERIES = {"/api/v1/state", "/api/v1/file/*", "/api/v1/trace",
             "/api/v1/models/forecast", "/api/v1/models/dispatch", "/api/v1/account/registrations"};
     // Each local window has its own host-only session cookie. Keep the origin check exact.
-    private static final Pattern HOST = Pattern.compile("(?i)(?:127\\.0\\.0\\.1|(?:desk[1-6]\\.)?localhost)(?::\\d{1,5})?");
+    private static final Pattern HOST = Pattern.compile("(?i)(?:127\\.0\\.0\\.1|(?:desk[1-4]\\.)?localhost)(?::\\d{1,5})?");
     private static final Pattern ORIGIN = Pattern.compile("(?i)https?://" + HOST.pattern());
 
     @Bean

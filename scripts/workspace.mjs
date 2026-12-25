@@ -113,7 +113,10 @@ async function start(dev) {
   if (process.send) process.once('disconnect', () => stop(0))
   process.on('SIGINT', () => stop(0))
   process.on('SIGTERM', () => stop(0))
-  launch(root, 'java', ['-jar', jar, '--server.port=' + port, '--waste.db=' + db, ...assets])
+  const demo = !process.env.WASTE_DB && (!process.env.WASTE_SCENARIO || process.env.WASTE_SCENARIO === 'dongguan')
+  const env = demo ? { ...process.env, WASTE_SCENARIO: 'dongguan' } : process.env
+  launch(root, 'java', ['-jar', jar, '--server.port=' + port, '--waste.db=' + db,
+    '--waste.demo-logins=' + demo, ...assets], env)
   await ready(origin(port) + '/api/v1/health')
   if (closing) return
   if (dev) {
