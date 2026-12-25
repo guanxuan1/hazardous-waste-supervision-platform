@@ -30,7 +30,7 @@
 
 ## 视觉与验收
 
-门户和工作区共用 `frontend/src/components/active-theme.css` 的深色背景、青绿色操作色、紫色和雾蓝色光效及 NB 数字字体。账号组件位于 `frontend/src/components/account/`。`inertiaScroll.ts` 在门户和工作台入口把离散滚轮步进转成短暂减速滑行；偏好减弱动效、弹窗、侧栏与表格等内部滚动及三维画廊保留原生行为。服务端 Cookie 表示登录会话，`localStorage` 只发送跨标签页刷新时间。常规模块在 `layouts/Workspace.tsx` 中切换内容，收运调度在大屏中办理，`WorkspaceHeader.tsx` 展示一级入口。基础档案由环形画廊提供二级入口。`useArchiveMotion.ts` 管理轮播、指针跟随、拖动和悬停，画廊不可见时停止逐帧更新。`archive-flight.ts` 在路由切换时保留封面，减弱动态效果时使用普通链接。其余模块通过 `Navigation.tsx` 展示二级菜单。工作区的玻璃高光由 `useGlass` 复用单一浮层。卡片、任务看板和工具栏通过 `desk` 容器宽度适配侧栏开合。注意验证与处置监管共用的批次操作、表单及弹窗。状态同时显示文字。门户动效关闭后仍能完整阅读；工作台确认弹窗需说明办理对象与结果。验证桌面 1440 像素和手机 390 像素下的键盘导航、空态、报错、分页、下钻与返回。共享照片、地图和品牌图形放在 `frontend/public/assets`，工作台的打包文件使用 `/ims/assets/` 前缀。
+门户和工作区共用 `frontend/src/components/active-theme.css` 的深色背景、青绿色操作色、紫色和雾蓝色光效及 NB 数字字体。账号组件位于 `frontend/src/components/account/`。`inertiaScroll.ts` 在门户和工作台入口把离散滚轮步进转成短暂减速滑行；偏好减弱动效、弹窗、侧栏与表格等内部滚动及三维画廊保留原生行为。服务端 Cookie 表示登录会话，`localStorage` 只发送跨标签页刷新时间。常规模块在 `layouts/Workspace.tsx` 中切换内容，收运调度在大屏中办理，`WorkspaceHeader.tsx` 展示一级入口。基础档案由环形画廊提供二级入口。`useArchiveMotion.ts` 管理轮播、指针跟随、拖动和悬停，画廊不可见时停止逐帧更新。`archive-flight.ts` 在路由切换时保留封面，减弱动态效果时使用普通链接。业务端和首页由共享的 `account/audience.ts` 计算。一级模块及二级入口均通过工作台的 `router/audience.ts` 按账号过滤。不要把各模块的子项合并成全站菜单。搜索框留空时不列出页面和单据。常规业务使用 `SectionBar.tsx` 横向导航或页面自身页签，`Navigation.tsx` 只提供收运大屏的临时菜单。工作区的玻璃高光由 `useGlass` 复用单一浮层。普通单据使用紧凑列表，按需展开次要筛选。保留档案环览、图谱和任务看板，使用 `desk` 容器宽度适配窄屏。注意验证与处置监管共用的批次操作、表单及弹窗。状态同时显示文字。门户动效关闭后仍能完整阅读；工作台确认弹窗需说明办理对象与结果。验证桌面 1440 像素和手机 390 像素下的键盘导航、空态、报错、分页、下钻与返回。共享照片、地图和品牌图形放在 `frontend/public/assets`，工作台的打包文件使用 `/ims/assets/` 前缀。
 
 ### 门户开场与模块画廊
 
@@ -48,7 +48,7 @@
 
 ### 收运数据视图
 
-收运调度仅在 `#cockpit/screen` 渲染。`router/navigation.ts` 兼容原批次、预约、任务、交接、司机反馈、路线、周计划、预测及沙盘地址。无旧地址参数时按现有岗位选择常用视图。菜单只登记 `DispatchPage.tsx`。调度驾驶舱、收运任务中心、智能调度中心与收运监管中心通过 `DispatchHeader` 切换，详见[收运调度开发说明](../design/收运调度重组-开发说明.md)。`WorkspaceLayout` 复用顶栏及全局弹窗，收运大屏占满顶栏下方的内容区。`dispatchViews` 提供八个切换入口。点击标题前的菜单或再次点击顶栏“收运调度”时，桌面显示临时菜单，手机打开抽屉，选择后自动关闭。弹出菜单与原看板下方“任务范围”选择器共用 `dispatchGroups`。地图专题独立于业务选择。办理时临时替换两侧面板和底部列表，使用 `useDispatchScene` 返回原视野与筛选。顶栏保留“收运调度”作为唯一调度入口，综合驾驶舱的地图链接保留。
+收运调度仅在 `#cockpit/screen` 渲染。`router/navigation.ts` 兼容原批次、预约、任务、交接、司机反馈、路线、周计划、预测及沙盘地址。无旧地址参数时，同端岗位进入相同视图。首页由门户的 `account/audience.ts` 定义，菜单由工作台的 `router/audience.ts` 按端生成。个人待办和可用动作由账号授权确定。菜单只登记 `DispatchPage.tsx`。调度驾驶舱、收运任务中心、智能调度中心与收运监管中心通过 `DispatchHeader` 切换，详见[收运调度开发说明](../design/收运调度重组-开发说明.md)。`WorkspaceLayout` 复用顶栏及全局弹窗，收运大屏占满顶栏下方的内容区。`dispatchViews` 提供八个切换入口。点击标题前的菜单或再次点击顶栏“收运调度”时，桌面显示临时菜单，手机打开抽屉，选择后自动关闭。弹出菜单与原看板下方“任务范围”选择器共用 `dispatchGroups`。地图专题独立于业务选择。办理时临时替换两侧面板和底部列表，使用 `useDispatchScene` 返回原视野与筛选。顶栏保留“收运调度”作为唯一调度入口，综合驾驶舱的地图链接保留。
 
 `features/analysis/screen/TaskStrip.jsx` 与 `TaskCards.jsx` 共用筛选集合和勾选集合，表格及 CSV 使用全部命中记录。交接双环和点位需求图按各自的全部筛选结果计算刻度。`useTableView` 在当前标签页按视图记忆图表或表格偏好，存储不可用时仍可切换。`ForecastWork` 查询点位与计划，改造档案操作与基础档案共用。
 
