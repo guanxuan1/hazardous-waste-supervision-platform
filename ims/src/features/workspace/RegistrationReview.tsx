@@ -11,14 +11,19 @@ export function RegistrationReview({ focusId }: { focusId?: string } = {}) {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [query, setQuery] = useState('')
+  // Keep the same keyed form if another reviewer handles the application while we are typing.
+  const [drafts, setDrafts] = useState<Registration[]>([])
+  const live = new Map(queue.rows.map(row => [row.id, row.revision]))
+  const stale = drafts.filter(row => live.get(row.id) !== row.revision)
+  const staleIds = new Set(stale.map(row => row.id))
   const term = query.trim().toLowerCase()
-  const rows = queue.rows.filter(row =>
+  const rows = [...stale, ...queue.rows.filter(row => !staleIds.has(row.id))].filter(row =>
     [row.id, row.kind, row.company, row.zone].join(' ').toLowerCase().includes(term),
   ).sort((a, b) => Number(b.id === focusId) - Number(a.id === focusId))
 
   async function submit(e: FormEvent<HTMLFormElement>, row: Registration) {
     e.preventDefault()
-    if (saving || queue.loading || !queue.allowed) return
+    if (saving || queue.loading || !queue.allowed || staleIds.has(row.id)) return
     const input = new FormData(e.currentTarget)
     const decision = input.get('decision')
     setError('')
@@ -32,6 +37,7 @@ export function RegistrationReview({ focusId }: { focusId?: string } = {}) {
       const result = await registrationRequest<Registration>('review', {
         id: row.id, revision: row.revision, decision, note: input.get('note'), checked: input.has('checked'),
       })
+      setDrafts(previous => previous.filter(item => item.id !== row.id))
       setNotice([row.id, row.company, result.status, result.companyId].filter(Boolean).join(' · '))
       await load()
       if (useWorkspace.getState().error) queue.reload()
@@ -52,6 +58,7 @@ export function RegistrationReview({ focusId }: { focusId?: string } = {}) {
         <button type="button" disabled={saving || queue.loading} onClick={() => {
           setError('')
           setNotice('')
+          setDrafts(previous => previous.filter(row => !staleIds.has(row.id)))
           queue.reload()
         }}>刷新入驻申请</button>
       </header>
@@ -68,7 +75,9 @@ export function RegistrationReview({ focusId }: { focusId?: string } = {}) {
             <span>{row.kind}<small>{row.submittedAt}</small></span>
             <span>{row.status}</span>
           </summary>
-          <form onSubmit={e => submit(e, row)}>
+          <form onSubmit={e => submit(e, row)}
+            onChange={() => setDrafts(previous => previous.some(item => item.id === row.id) ? previous : [...previous, row])}>
+            {staleIds.has(row.id) && <p role="alert">申请已变更，已保留填写内容供核对。点击“刷新入驻申请”将清除此旧表单。</p>}
             <p>申请账号　{row.account}　联系人　{row.contact}　手机号　{row.phone}</p>
             {row.address && <p>企业地址　{row.address}</p>}
             {row.note && <p>上次意见　{row.note}</p>}
@@ -82,7 +91,7 @@ export function RegistrationReview({ focusId }: { focusId?: string } = {}) {
                 <option>不予通过</option>
               </select>
               <input name="note" aria-label="核验依据或退回原因" placeholder="核验依据或退回原因" maxLength={400} required />
-              <button disabled={saving || queue.loading} type="submit">提交核验结果</button>
+              <button disabled={saving || queue.loading || staleIds.has(row.id)} type="submit">提交核验结果</button>
             </div>
           </form>
         </details>
