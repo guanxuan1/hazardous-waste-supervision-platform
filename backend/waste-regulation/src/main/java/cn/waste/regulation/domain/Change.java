@@ -50,6 +50,8 @@ public final class Change {
         if (!Clearance.command(this,row)) switch (key) {
             case "batches" -> BatchWorkflow.apply(this, row);
             case "alerts" -> AlertWorkflow.apply(this, row);
+            case "rules" -> RuleGovernance.apply(this, row);
+            case "models" -> ModelRegistry.apply(this, row);
             case "dossiers" -> Dossiers.apply(this, row);
             default -> Archives.apply(this, row);
         }

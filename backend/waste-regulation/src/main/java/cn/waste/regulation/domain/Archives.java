@@ -20,16 +20,13 @@ final class Archives {
         Map.entry("messages", new Resource("company content reply", "已发送", "企业经办人", "核查员")),
         Map.entry("reports", new Resource("company period note", "草稿", "企业经办人")),
         Map.entry("interfaces", new Resource("type endpoint note", "未接入", "运维员")),
-        Map.entry("models", new Resource("version type note", "未接入", "运维员")),
-        Map.entry("rules", new Resource("type value unit version", "待配置", "运维员")),
         Map.entry("users", new Resource("role account company", "启用"))
     );
     private static final Map<String,String> UNIQUE = Map.of(
-            "vehicles", "plate", "companies", "name", "users", "account", "wastes", "code", "rules", "name");
+            "vehicles", "plate", "companies", "name", "users", "account", "wastes", "code");
     private static final Map<String,List<String>> REFERENCES = Map.of(
             "vehicles", List.of("plate"), "companies", List.of("name", "type"), "sites", List.of("name", "company"),
             "wastes", List.of("code"), "people", List.of("name"));
-    private static final Set<String> BUILT_INS = Set.of(LEVEL_RULE, WEIGHT_RULE);
 
     static void apply(Change c, Map<String,Object> row) {
         Resource resource = TYPES.get(c.key);
@@ -39,7 +36,7 @@ final class Archives {
         if (c.action.equals("delete")) {
             c.allow();
             require(!c.id.equals(ADMIN_ID), "内置演示管理员不可删除");
-            require(row != null && !BUILT_INS.contains(c.id), "内置规则请通过状态停用，不可删除");
+            require(row != null, "请指定需删除的记录");
             require(!referenced(c, row), "仍有相关档案或业务记录，请保留原档案", 409);
             c.delete();
             c.event(row, "删除档案", text(row.get("name")));
@@ -73,7 +70,7 @@ final class Archives {
         if (row == null) row = c.add(c.key, data);
         else row.putAll(data);
         String detail = text(row.get("name")) + (c.note.isEmpty() ? "" : " · " + c.note);
-        if (c.key.equals("rules") || c.key.equals("users")) {
+        if (c.key.equals("users")) {
             detail += " · " + (old.isEmpty() ? "" : describe(old) + " → ") + describe(data);
         }
         c.event(row, old.isEmpty() ? "新增档案" : "更新档案", detail);
@@ -81,8 +78,7 @@ final class Archives {
     }
 
     private static String describe(Map<String,Object> row) {
-        if (row.containsKey("account")) return row.get("account") + " " + row.get("role") + " " + row.get("status");
-        return row.get("status") + " " + row.get("value") + row.get("unit") + " v" + row.get("version");
+        return row.get("account") + " " + row.get("role") + " " + row.get("status");
     }
 
     private static boolean referenced(Change c, Map<String,Object> row) {
@@ -168,16 +164,6 @@ final class Archives {
             }
             case "checks" -> {
                 if ("已完成".equals(v.get("status"))) mandatory(v.get("note"), "现场核查记录");
-            }
-            case "rules" -> {
-                if (!BUILT_INS.contains(c.id)) return;
-                boolean level = LEVEL_RULE.equals(c.id);
-                String unit = level ? "%" : "吨";
-                require(v.get("name").equals(level ? "液位预警阈值" : "计量差额提醒"), "此内置规则不能更名");
-                require(unit.equals(v.get("unit")), "此规则请使用单位 " + unit);
-                require(Set.of("启用","停用","待配置").contains(v.get("status")), "请指定规则运行状态");
-                v.put("value", level ? quantity(v.get("value"), "液位阈值", 1, 100)
-                        : quantity(v.get("value"), "差额阈值", 0, 100000000));
             }
         }
     }
