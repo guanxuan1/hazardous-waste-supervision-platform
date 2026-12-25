@@ -1,267 +1,125 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { Icon } from '../../../components/icons/Icon'
-import { delta, fmt } from '../../../components/operations/ui.js'
-import { stages } from '../../logistics/domain/stages.js'
+import { businessEnd, canVisit } from '../../../router/audience'
+import { openWaterHub } from '../../shared/water/hub'
+import { waterKinds, waterTitle } from '../../shared/water/sections'
 import type { View } from '../../supervision/operations'
+import { BatchOverview } from '../BatchOverview'
+import { useRegistrationQueue } from '../useRegistrationQueue'
+import { workQueue } from '../work-queue'
 import './workbench.css'
 
-const weights = [
-  ['申报', 'amount'],
-  ['交接', 'handover'],
-  ['签收', 'received'],
-  ['处置', 'disposed'],
-] as const
-
-const dispatchStages = [
-  ['待派车', 'cockpit/screen?view=routes&metric=待派车'],
-  ['已派车', 'cockpit/screen?view=handover&metric=已派车'],
-  ['在途', 'cockpit/screen?view=tracking'],
-  ['已签收', 'disposal'],
-] as const
-
-function BusinessCard({
-  title,
-  tone,
-  icon,
-  children,
-  actions,
-}: {
-  title: string
-  tone: string
-  icon: string
-  children: ReactNode
-  actions: ReactNode
-}) {
-  return (
-    <section className="workbench-card" data-tone={tone}>
-      <header>
-        <span className="workbench-icon">
-          <Icon name={icon} size={21} />
-        </span>
-        <h2>{title}</h2>
-      </header>
-      <div className="workbench-card-body">{children}</div>
-      <footer>{actions}</footer>
-    </section>
-  )
+const routes: Record<string, [string, string][]> = {
+  产废企业端: [['产废申报','approval'],['预约交接','batches'],['电子联单','manifests'],['批次追溯','traceability'],['证据核对','governance/gate'],['对账确认','governance/bills']],
+  处置企业端: [['任务调度','cockpit/screen'],['司机任务','cockpit/screen?view=driver'],['现场交接','cockpit/screen?view=handover'],['末端接收','receive'],['登记处置','disposal'],['处置凭证','receipts'],['准入与补证','governance/gate'],['发起对账','governance/bills']],
+  环境分局端: [['申报与审批','approval'],['辖区预警','alerts'],['核查复核','review'],['多源计量','cross'],['准入核查','governance/gate'],['处置待闭环','governance/open']],
+  产业中心端: [['监管对象','wastes'],['规则矩阵','governance/matrix'],['准入核查','governance/gate'],['改派复盘','governance/decisions'],['运营验收','governance/metrics'],['运营对账','governance/bills']],
 }
 
-function Entry({ to, children }: { to: string; children: ReactNode }) {
-  return (
-    <a className="workbench-entry" href={'#' + to}>
-      {children}
-      <Icon name="ArrowUpRight" size={15} />
-    </a>
-  )
+function Shortcuts({ context: c }: View) {
+  const actor = c.current ?? c.role
+  const end = businessEnd(actor)
+  const water = waterKinds(actor)
+  const links = (routes[end] || []).filter(([, path]) => canVisit(actor, path))
+  return <div className="wb-shortcuts">
+    {!!water.length && <nav aria-label="零散工业废水台账">
+      <strong><Icon name="Droplets" size={17} />零散废水</strong>
+      {water.map(kind => <button type="button" key={kind} data-water-action={kind}
+        onClick={() => openWaterHub(kind)}>{waterTitle(actor, kind)}</button>)}
+    </nav>}
+    {!!links.length && <nav aria-label="常用业务">
+      <strong><Icon name="ClipboardList" size={17} />常用业务</strong>
+      {links.map(([title, path]) => <a key={path} href={'#' + path}>{title}</a>)}
+    </nav>}
+  </div>
 }
 
-export default function WorkbenchPage({ context }: View) {
-  const { alerts, batches } = context.data
-  const [search, setSearch] = useState('')
-  const [selection, setSelection] = useState(context.pageId)
-  const query = search.trim().toLowerCase()
-  const ordered = [...batches].sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id))
-  const matches = ordered.filter((batch) =>
-    [batch.id, batch.company, batch.site, batch.manifest, batch.receipt].some((value) =>
-      (value ?? '').toLowerCase().includes(query),
-    ),
-  )
-  const batch = matches.find((row) => row.id === selection) ?? matches[0]
-  const gap = batch ? delta(batch) : null
-  const openAlerts = alerts.filter((alert) => alert.status !== '已办结')
-  const caseForBatch = batch && openAlerts.find((alert) => alert.batch === batch.id)
-  const stageCounts = dispatchStages.map(([stage]) => batches.filter((row) => row.status === stage).length)
-  const peak = Math.max(...stageCounts, 1)
-  const amountMax = Math.max(batch?.handover ?? 0, batch?.received ?? 0, 0.001)
-  const canFollow = batch && stages.slice(1).includes(batch.status)
-  const measureStatus = gap == null ? '待计量' : gap === 0 ? '数量一致' : '存在偏差'
-  const trace = batch ? 'trace/' + batch.id : 'traceability'
+const pageSize = 5
 
-  return (
-    <div className="workbench">
-      <section className="workbench-focus" aria-labelledby="workbench-focus-title">
-        <div className="workbench-focus-info">
-          <div className="workbench-label" id="workbench-focus-title">
-            当前批次
-          </div>
-          <div className="workbench-batch-heading">
-            <strong>{batch?.id ?? '暂无批次'}</strong>
-            {batch && <span className="workbench-status">{batch.status}</span>}
-          </div>
-          <div className="workbench-label">
-            {batch
-              ? [batch.company, batch.site].filter(Boolean).join(' · ')
-              : '选择批次后可查看溯源与计量记录'}
-          </div>
-        </div>
-        <div className="workbench-focus-controls">
-          <label>
-            <span>查询批次</span>
-            <span className="workbench-search">
-              <Icon name="Search" size={17} />
-              <input
-                type="search"
-                value={search}
-                placeholder="企业、批次、联单或回执"
-                onChange={(event) => setSearch(event.target.value)}
-              />
-            </span>
-          </label>
-          <label>
-            <span>选择记录</span>
-            <select
-              value={batch?.id ?? ''}
-              disabled={!batch}
-              onChange={(event) => setSelection(event.target.value)}
-            >
-              {matches.length === 0 && (
-                <option value="">{search.trim() ? '没有匹配的批次' : '暂无可见批次'}</option>
-              )}
-              {matches.map((row) => (
-                <option key={row.id} value={row.id}>
-                  {row.id} · {row.company}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-      </section>
+function Queue({ context: c }: View) {
+  const registration = useRegistrationQueue()
+  const actor = c.current ?? c.role
+  const tasks = workQueue(c, registration.rows)
+  const [filter, choose] = useState('')
+  const [query, search] = useState('')
+  const [page, turn] = useState(0)
+  const term = query.trim().toLowerCase()
+  const matches = tasks.filter(row =>
+    [row.id, row.title, row.company, row.next, row.status].join(' ').toLowerCase().includes(term))
+  const groups = [...new Set(tasks.map(row => row.group))]
+  const active = groups.find(group => group === filter) || ''
+  const rows = active ? matches.filter(row => row.group === active) : matches
+  const pages = Math.ceil(rows.length / pageSize)
+  const index = Math.max(0, Math.min(page, pages - 1))
+  const personal = !!c.current && businessEnd(actor) !== '产业中心端'
+  const enterprise = c.role === '企业经办人'
+  const start = enterprise && !c.data.dossiers.some(row => 'kind' in row && row.kind === 'filing')
 
-      <div className="workbench-grid">
-        <BusinessCard
-          title="溯源"
-          tone="green"
-          icon="ScanLine"
-          actions={
-            <>
-              <Entry to={trace}>打开批次追踪</Entry>
-              {batch && (
-                <button type="button" onClick={() => context.detail(batch.id)}>
-                  证据与单据
-                </button>
-              )}
-            </>
-          }
-        >
-          <p className="workbench-label">当前批次流转</p>
-          <ol className="workbench-timeline">
-            {weights.map(([label, key]) => {
-              const value = batch?.[key]
-              return (
-                <li key={key} data-recorded={value != null}>
-                  <span className="workbench-node">
-                    {value != null && <Icon name="CheckCheck" size={15} />}
-                  </span>
-                  <strong>{label}</strong>
-                  <small>{value == null ? '待登记' : fmt(value) + ' 吨'}</small>
-                </li>
-              )
-            })}
-          </ol>
-          <dl className="workbench-docs">
-            <div>
-              <dt>电子联单</dt>
-              <dd>{batch?.manifest || '未登记'}</dd>
-            </div>
-            <div>
-              <dt>处置回执</dt>
-              <dd>{batch?.receipt || '未登记'}</dd>
-            </div>
-          </dl>
-        </BusinessCard>
-
-        <BusinessCard
-          title="智能调度"
-          tone="blue"
-          icon="Truck"
-          actions={
-            <>
-              <Entry to={canFollow ? 'cockpit/screen?id=' + encodeURIComponent(batch.id) : 'cockpit/screen'}>
-                {canFollow ? '打开本批次调度' : '进入调度大屏'}
-              </Entry>
-              <a href="#cockpit/screen?view=tasks">任务看板</a>
-            </>
-          }
-        >
-          <p className="workbench-label">当前可见任务 · 按状态分布</p>
-          <ul className="workbench-dispatch">
-            {dispatchStages.map(([label, target], index) => (
-              <li key={label}>
-                <a href={'#' + target}>
-                  <span>{label}</span>
-                  <span className="workbench-track" aria-hidden="true">
-                    <i style={{ width: (stageCounts[index] / peak) * 100 + '%' }} />
-                  </span>
-                  <strong>{stageCounts[index]}</strong>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </BusinessCard>
-
-        <BusinessCard
-          title="校验"
-          tone="amber"
-          icon="ShieldCheck"
-          actions={
-            <>
-              <Entry to="cross">计量校验台</Entry>
-              {caseForBatch ? (
-                <button type="button" onClick={() => context.alert(caseForBatch)}>
-                  打开关联工单
-                </button>
-              ) : (
-                <a href="#review/open">核查工单</a>
-              )}
-            </>
-          }
-        >
-          <div className="workbench-check-result">
-            <span className="workbench-label">本批交接 − 签收</span>
-            <strong>{gap == null ? '—' : fmt(gap) + ' 吨'}</strong>
-            <span className="workbench-status" data-gap={gap != null && gap !== 0}>
-              {measureStatus}
-            </span>
-          </div>
-          <ul className="workbench-measure">
-            {(
-              [
-                ['交接', batch?.handover],
-                ['签收', batch?.received],
-              ] as const
-            ).map(([label, value]) => (
-              <li key={label}>
-                <span>{label}</span>
-                <span className="workbench-track" aria-hidden="true">
-                  <i style={{ width: ((value ?? 0) / amountMax) * 100 + '%' }} />
-                </span>
-                <strong>{value == null ? '待登记' : fmt(value) + ' 吨'}</strong>
-              </li>
-            ))}
-          </ul>
-        </BusinessCard>
+  return <section className="wb-queue" aria-label="业务待办">
+    <header>
+      <h2>{personal ? '待我办理' : '待跟进事项'} <b>{tasks.length}</b></h2>
+      {!!groups.length && <nav aria-label="待办类型">
+        {['', ...groups].map(key => <button type="button" key={key} aria-pressed={active === key}
+          onClick={() => { choose(key); turn(0) }}>
+          {key || '全部'} <b>{key ? matches.filter(row => row.group === key).length : matches.length}</b>
+        </button>)}
+      </nav>}
+      <label className="wb-search">
+        <Icon name="Search" size={16} />
+        <input type="search" aria-label="搜索待办" value={query} placeholder="单号、企业、事项或状态"
+          onChange={e => { search(e.target.value); turn(0) }} />
+      </label>
+    </header>
+    {registration.error && <p role="alert">{registration.error} <button onClick={registration.reload}>重试加载入驻申请</button></p>}
+    {!rows.length ? <div className="wb-blank" role="status">
+      {term ? <>未找到符合条件的事项。<button onClick={() => search('')}>清除筛选</button></>
+        : registration.loading ? '正在加载入驻申请…'
+        : start ? <>暂无待办。首次办理零散废水业务，请先提交企业基本信息。<button onClick={() => openWaterHub('filing')}>填写基本信息 →</button></>
+        : <>当前没有{personal ? '需要您办理' : '待跟进'}的事项。
+          {waterKinds(actor).length > 0 && <button onClick={() => openWaterHub('inbox')}>查看废水台账 →</button>}</>}
+    </div> : <>
+      <div className="wb-line wb-label" aria-hidden="true">
+        <span>业务编号</span><span>办理事项</span><span>关联单位</span><span>当前状态</span><span>下一步</span>
       </div>
+      {rows.slice(index * pageSize, (index + 1) * pageSize).map(row =>
+        <div key={row.id} className="wb-line" data-work-id={row.id}>
+          <span className="wb-code">{row.id}</span>
+          <span>{row.title}<small>{row.group}</small></span>
+          <span>{row.company}</span>
+          <span data-warn={!!row.warning}>{row.status}{row.warning && <small>{row.warning}</small>}</span>
+          <button type="button" onClick={row.open} aria-label={row.next + ' · ' + row.id}>
+            {row.next}<Icon name="ChevronRight" size={14} />
+          </button>
+        </div>)}
+      {pages > 1 && <footer>
+        <span aria-live="polite">共 {rows.length} 笔</span>
+        <button disabled={!index} onClick={() => turn(index - 1)}>上一页</button>
+        <span>{index + 1} / {pages}</span>
+        <button disabled={index + 1 === pages} onClick={() => turn(index + 1)}>下一页</button>
+      </footer>}
+    </>}
+  </section>
+}
 
-      <section className="workbench-queues" aria-label="业务待办">
-        <a href="#approval?metric=待审批">
-          <Icon name="ClipboardList" size={19} />
-          <span>待审批申报</span>
-          <strong>{batches.filter((row) => row.status === '待审批').length}</strong>
-          <Icon name="ChevronRight" size={16} />
-        </a>
-        <a href="#cockpit/screen?view=routes&metric=待派车">
-          <Icon name="Route" size={19} />
-          <span>待派车任务</span>
-          <strong>{stageCounts[0]}</strong>
-          <Icon name="ChevronRight" size={16} />
-        </a>
-        <a href="#review/open">
-          <Icon name="ShieldAlert" size={19} />
-          <span>未办结工单</span>
-          <strong>{openAlerts.length}</strong>
-          <Icon name="ChevronRight" size={16} />
-        </a>
-      </section>
+export default function WorkbenchPage({ context: c }: View) {
+  const actor = c.current ?? c.role
+  const end = businessEnd(actor)
+  if (end === '未授权') return <p role="status">当前账号没有业务权限，请联系管理员核对岗位。</p>
+  return <div className="workbench" data-end={end}>
+    <div className="wb-account">
+      <strong>{c.actorCompany || c.current?.zone || (c.current ? c.actorName : '演示数据')}</strong>
+      <span>{c.current ? [c.current.zone !== c.actorCompany && c.current.zone, c.role].filter(Boolean).join(' · ') : '访客只读'}</span>
+      <div>
+        {c.current && (end === '环境分局端' || end === '产业中心端') && <button type="button" data-water-action="registration"
+          disabled={!c.can('审批员')} title={c.can('审批员') ? '查看入驻申请' : '仅审批岗位可办理'}
+          onClick={() => openWaterHub('registration')}>入驻审核</button>}
+        {waterKinds(actor).length > 0 && <button type="button" data-water-action="inbox"
+          onClick={() => openWaterHub('inbox')}>{c.role === '企业经办人' ? '我的废水台账' : '废水收件箱'}</button>}
+        {c.current && canVisit(actor, 'messages') && <a href="#messages">业务消息</a>}
+      </div>
     </div>
-  )
+    <Shortcuts context={c} />
+    <Queue context={c} />
+    <BatchOverview context={c} />
+  </div>
 }
