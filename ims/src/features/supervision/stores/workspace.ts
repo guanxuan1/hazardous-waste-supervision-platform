@@ -27,19 +27,6 @@ interface Workspace {
   submit: (input: Action, expected: number) => Promise<Snapshot>
 }
 const clock = () => new Date().toTimeString().slice(0, 8)
-// Only a server-authenticated snapshot can grant business permissions.
-const visitor: Account = {
-  account: '',
-  id: '',
-  role: '访客',
-  name: '访客浏览',
-  zone: '',
-  company: '',
-  companyId: '',
-  phone: '',
-  type: 'visitor',
-  initial: false,
-}
 let reading: AbortController | undefined
 export function stopReading() {
   reading?.abort()
@@ -65,15 +52,19 @@ export const useWorkspace = create<Workspace>((set, get) => ({
     try {
       const state = await fetchSnapshot(query.signal)
       if (query.signal.aborted) return
-      const current = state.current ?? visitor
-      set(({ scope }) => ({
+      const current = state.current
+      set(({ scope, current: last }) => ({
         state,
         current,
-        scope: { ...scope, date: scope.date || state.today },
+        scope: last?.id === current.id && last.role === current.role && last.zone === current.zone
+          ? { ...scope, date: scope.date || state.today }
+          : { zone: '', date: state.today, span: 7 },
         updated: clock(),
       }))
     } catch (err) {
-      if (!query.signal.aborted) set({ error: err instanceof Error ? err.message : '工作台加载失败' })
+      if (query.signal.aborted) return
+      if (err instanceof ApiError && err.status === 401) set({ state: null, current: null })
+      else set({ error: err instanceof Error ? err.message : '工作台加载失败' })
     } finally {
       if (reading === query) {
         reading = undefined
@@ -95,12 +86,11 @@ export const useWorkspace = create<Workspace>((set, get) => ({
         role: current.role,
         version: expected,
       })
-      set({ state, current: state.current ?? visitor, updated: clock(), error: '' })
+      set({ state, current: state.current, updated: clock(), error: '' })
       return state
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
-        set({ pending: false, state: null, current: null })
-        await get().load()
+        set({ state: null, current: null })
       }
       if (err instanceof ApiError && err.status === 409) set({ error: '记录已更新，请刷新后重新办理' })
       throw err

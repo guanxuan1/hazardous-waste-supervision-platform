@@ -2,6 +2,7 @@ import * as ui from '../../components/operations/ui.js'
 import { batchDetail, alertDetail } from './business.js'
 import { openLogisticsAction } from '../logistics/logistics.js'
 import { titles, type RouteInfo } from '../../router/navigation'
+import { workbenchTitle } from '../../router/audience'
 import type { Account, Alert, Collection, Snapshot } from './api/supervision.api'
 import { useWorkspace } from './stores/workspace'
 
@@ -15,7 +16,7 @@ export function operations(state: Snapshot, actor: Account, route: RouteInfo, re
     role,
     actorName: actor.name,
     actorCompany: actor.company,
-    titles,
+    titles: { ...titles, workbench: workbenchTitle(actor) } as typeof titles,
     refresh,
     can: (...roles: string[]) => role === '演示管理员' || roles.includes(role),
     act: async (action: string, key: Collection, id: string, fields: Record<string, unknown> = {}) => {

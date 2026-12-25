@@ -30,12 +30,13 @@ export interface Row {
   date: string
   status: string
 }
-export type Account = AccountUser | (Omit<AccountUser, 'type'> & { type: 'visitor' })
+export type Account = AccountUser
 interface UserRow extends Row {
   account: string
   role: string
 }
 export interface Company extends Row {
+  archiveMissing?: string[]
   scenario?: string
   type: string
 }
@@ -84,7 +85,9 @@ export type Dataset = {
   alerts: Alert[]
 }
 export interface Snapshot {
-  current: AccountUser | null
+  matrix?: import('../../workspace/ledger').Matrix[]
+  asOf?: string
+  current: AccountUser
   version: number
   today: string
   data: Dataset
@@ -163,7 +166,7 @@ function matchesRow(key: Collection, item: unknown): boolean {
 export function isSnapshot(input: unknown): input is Snapshot {
   if (
     !record(input) ||
-    (input.current !== null && !isAccountUser(input.current)) ||
+    !isAccountUser(input.current) || !input.current.id || !input.current.account ||
     !Number.isSafeInteger(input.version) ||
     (input.waterOutlook !== undefined &&
      (!record(input.waterOutlook) || input.waterOutlook.version !== input.version ||
