@@ -60,6 +60,10 @@ public final class Clearance {
         if (purpose.isEmpty()) return "其他佐证";
         if (purpose.equals("现场影像")) {
             c.allow("企业经办人","驾驶员","处置员");
+            if (water(r) && "待转移".equals(r.get("status")) && r.containsKey("pickupStage")) {
+                c.allow("驾驶员");
+                WaterRecords.requireArrival(r);
+            }
             require(water(r) ? Set.of("待转移","转移中","已接收").contains(r.get("status")) :
                     !TraceInput.task(r).isEmpty() && ("到达".equals(r.get("driverNode")) || r.get("handover")!=null),
                     "请先登记到达或核对收水联单",409);
@@ -92,6 +96,12 @@ public final class Clearance {
         boolean measured = received && r.get("collected")!=null && !text(r.get("collectSource")).isEmpty()
                 && !text(r.get("receiveSource")).isEmpty();
         if (!measured) missing.add("收运和接收计量依据");
+        if (r.containsKey("pickupStage")) {
+            if (r.get("acceptedAt")==null || r.get("arrivedAt")==null) missing.add("驾驶员接单和到达确认");
+            String type=text(r.get("waterType"));
+            if (type.isEmpty() || !type.equals(r.get("collectType")) || !type.equals(r.get("receiveType")))
+                missing.add("收运和接收废水类别核对");
+        }
         if (!photo(r)) missing.add("现场影像");
         boolean manifest = received && !text(r.get("parent")).isEmpty() && !text(r.get("plate")).isEmpty()
                 && !text(r.get("driver")).isEmpty() && !text(r.get("licence")).isEmpty();

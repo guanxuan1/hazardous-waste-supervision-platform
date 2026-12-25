@@ -182,6 +182,12 @@ public final class AccessPolicy {
     }
 
     private void requireDispatch(Change c, Map<String,Object> row) {
+        if ("dossiers".equals(c.key)) {
+            require(row != null && "pickup".equals(row.get("kind")) && receives(row) && visible(c.key,row)
+                    && Set.of("reply","approve").contains(c.action), DENIED,403);
+            if ("approve".equals(c.action)) requirePlate(text(c.fields.get("plate")));
+            return;
+        }
         require("vehicles".equals(c.key) || "batches".equals(c.key),DENIED,403);
         if (row!=null) require(visible(c.key,row),DENIED,403);
         if ("vehicles".equals(c.key)) {

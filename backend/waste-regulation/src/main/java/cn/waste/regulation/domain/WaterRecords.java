@@ -1,5 +1,6 @@
 package cn.waste.regulation.domain;
 
+import cn.waste.regulation.domain.model.Actor;
 import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
 import java.util.*;
@@ -189,6 +190,12 @@ final class WaterRecords {
         r.putIfAbsent("replyDay",TODAY);
     }
 
+    static boolean centerDispatcher(Actor actor, Map<String,Object> r) {
+        return "调度员".equals(actor.role()) && !text(actor.companyId()).isEmpty()
+                && "pickup".equals(r.get("kind")) && "处理中心确认".equals(r.get("status"))
+                && actor.companyId().equals(r.get("destinationId")) && actor.company().equals(r.get("destination"));
+    }
+
     private static void dispatch(Change c, Map<String,Object> r) {
         link(c,r,"pickup",true);
         Clearance.requireReady(c.snapshot(),r);
@@ -201,9 +208,38 @@ final class WaterRecords {
         require(matches.size()==1 && "正常".equals(matches.getFirst().get("status"))
                 && text(matches.getFirst().get("expiry")).compareTo(text(r.get("workDay")))>=0,"请核对驾驶员档案、所属单位及资质");
         require(r.get("destination").equals(matches.getFirst().get("company")),"请选择接收中心所属驾驶员",403);
+        if ("调度员".equals(c.role)) {
+            require(centerDispatcher(c.actor,r) && c.actor.company().equals(r.get("carrier")),
+                    "仅可为本中心安排本单位承运的拉水申请",403);
+            var vehicle=c.get("vehicles",text(r.get("plate")),"plate");
+            require(r.get("driver").equals(vehicle.get("driver")),"所选车辆与驾驶员档案不一致",409);
+            require("在线".equals(vehicle.get("status")) && text(vehicle.get("expiry")).compareTo(text(r.get("workDay")))>=0,
+                    "请选择在线且作业日资质有效的车辆",409);
+        }
         r.put("driverId",matches.getFirst().get("id"));
         r.put("driverCompany",matches.getFirst().get("company"));
         r.put("manifestNo","LS-"+r.get("id"));
+        // Only new dispatches enter the driver sequence. Older manifests keep their recorded progress.
+        r.put("pickupStage","待接单");
+    }
+
+    private static void driverStep(Change c, Map<String,Object> r) {
+        c.allow("驾驶员");
+        boolean accept="acceptPickup".equals(c.action);
+        require("pickup".equals(r.get("kind")) && "待转移".equals(r.get("status"))
+                && (accept?"待接单":"已接单").equals(r.get("pickupStage")),"请按接单、到达的顺序办理，不能重复确认",409);
+        Clearance.requireReady(c.snapshot(),r);
+        if (!accept) {
+            require(text(r.get("workDay")).compareTo(TODAY)<=0,"未到作业日期，不能确认到达",409);
+        }
+        r.put("pickupStage",accept?"已接单":"已到达");
+        r.put(accept?"acceptedAt":"arrivedAt",c.now);
+        c.event(r,accept?"驾驶员接单":"驾驶员到达",r.get("plate")+" · "+r.get("driver")+" · "+r.get("company")+" "+c.note);
+    }
+
+    static void requireArrival(Map<String,Object> r) {
+        if (r.containsKey("pickupStage"))
+            require("已到达".equals(r.get("pickupStage")),"请驾驶员先接单并确认到达",409);
     }
 
     private static void confirmQuantity(Change c, Map<String,Object> r) {
@@ -212,9 +248,14 @@ final class WaterRecords {
         require("pickup".equals(r.get("kind")) && (collect?"待转移":"转移中").equals(r.get("status")),"请按顺序确认转移和接收");
         String day=validDate(c.fields.get("actualDay"));
         if (collect) {
+            requireArrival(r);
             link(c,r,"pickup",true);
             Clearance.handover(c,r);
         }
+        require(c.fields.get("actualType") instanceof String,"请选择实际废水类别");
+        String type=input(c,"actualType","实际废水类别");
+        require(type.equals(r.get("waterType")) && (collect || r.get("collectType")==null || type.equals(r.get("collectType"))),
+                "实际废水类别与联单不符，请暂停交接并核查",409);
         String earliest=collect?text(r.getOrDefault("workDay",r.get("day"))):text(r.get("collectDay"));
         require(day.compareTo(TODAY)<=0 && day.compareTo(earliest)>=0,
                 "实际日期应符合预约、收运、接收顺序且不晚于业务日");
@@ -223,10 +264,12 @@ final class WaterRecords {
                     "收水日期超出计划年度或合同期限");
             require(day.compareTo(text(((Map<?,?>)r.get("permitCheck")).get("expiry")))<=0,"收水日期超出接收资质期限");
         }
+        r.put(collect?"collectType":"receiveType",type);
         r.put(collect?"collectDay":"receiveDay",day);
         r.put(collect?"collected":"received",mass(c.fields.get("actual"),"确认水量"));
         r.put(collect?"collectBy":"receiveBy",c.account);
         r.put(collect?"collectSource":"receiveSource",input(c,"sourceLabel","计量依据"));
+        if (collect && r.containsKey("pickupStage")) r.put("pickupStage","已收水");
         if (!collect && decimal(r.get("received")).compareTo(decimal(r.get("collected")))!=0) {
             AlertWorkflow.alert(c,r,"收水联单量差",c.id+" 收运 "+measure(r.get("collected"))+
                     " 吨，接收 "+measure(r.get("received"))+" 吨",RegulationPolicy.grade(r),"",c.id,"",true);
@@ -285,7 +328,8 @@ final class WaterRecords {
                 WaterInbox.submitted(c,r,waiting);
             }
             case "approve","reject" -> {
-                c.allow(contract||pickup?CENTER:REVIEW);
+                if (!("approve".equals(c.action) && centerDispatcher(c.actor,r)))
+                    c.allow(contract||pickup?CENTER:REVIEW);
                 require(status.equals(waiting),"当前不在确认阶段");
                 if (c.action.equals("reject")) {
                     r.put("returnItems",text(c.fields.get("returnItems")));
@@ -333,7 +377,7 @@ final class WaterRecords {
                 return;
             }
             case "reply" -> {
-                c.allow(CENTER);
+                if (!centerDispatcher(c.actor,r)) c.allow(CENTER);
                 require(pickup && status.equals(waiting),"当前不能回复作业时间",409);
                 link(c,r,kind,true);
                 schedule(c,r);
@@ -355,6 +399,10 @@ final class WaterRecords {
                             && Set.of("待转移","转移中").contains(t.get("status"))),"仍有待转移或转移中的联单，请先办理",409);
                 }
                 next=c.action.equals("retain")?"合同有效":"合同注销";
+            }
+            case "acceptPickup","arrivePickup" -> {
+                driverStep(c,r);
+                return;
             }
             case "collect","receive" -> {
                 confirmQuantity(c,r);

@@ -72,7 +72,14 @@ public final class WaterInbox {
             case "待转移" -> {
                 if (!RegulationPolicy.determined(r)) { role=REVIEW; task="核查定性"; }
                 else if (!Clearance.permitted(r)) { role=REVIEW; task="核验资质"; }
-                else { role="驾驶员"; task=Clearance.photo(r)?"确认收水":"上传现场影像"; }
+                else {
+                    role="驾驶员";
+                    task=switch(text(r.get("pickupStage"))) {
+                        case "待接单" -> "确认接单";
+                        case "已接单" -> "确认到达";
+                        default -> Clearance.photo(r)?"确认收水":"上传现场影像";
+                    };
+                }
             }
             case "转移中" -> { role=CENTER; task="确认接收"; }
             case "已接收" -> {
@@ -96,7 +103,8 @@ public final class WaterInbox {
             case "驾驶员" -> text(r.get("driver"));
             default -> "";
         };
-        boolean mine=actor!=null && !role.isEmpty() && (ADMIN.equals(actor.role()) || actor.role().equals(role));
+        boolean mine=actor!=null && !role.isEmpty() && (ADMIN.equals(actor.role()) || actor.role().equals(role)
+                || (CENTER.equals(role) && WaterRecords.centerDispatcher(actor,r)));
         boolean waiting="审核中".equals(status) || ("处理中心确认".equals(status) && !r.containsKey("repliedAt"));
         boolean transferring=Set.of("处理中心确认","待转移","转移中").contains(status);
         r.putAll(map("taskRole",role,"taskLabel",task,"recipient",recipient,"mine",mine,
