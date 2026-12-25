@@ -61,8 +61,7 @@ public class AccountController {
 
     @PostMapping(value="/demo-pin", consumes=MediaType.APPLICATION_JSON_VALUE)
     public Result<String> demoPin(@RequestBody DemoSelection request) {
-        String alias = request.account();
-        return Result.success(accounts.bootstrap().demoPin(accounts.canonicalLogin(alias), alias));
+        return Result.success(accounts.demoPin(request.account()));
     }
 
     @PostMapping(value="/login", consumes=MediaType.APPLICATION_JSON_VALUE)

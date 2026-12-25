@@ -25,6 +25,16 @@ public record AccountService(AccountRepository repository, BootstrapPasswords bo
         return account;
     }
 
+    public String demoPin(String alias) {
+        if (alias == null || alias.isBlank()) return null;
+        String account = canonicalLogin(alias);
+        String preset = bootstrap.demoDefault(account, alias);
+        if (preset == null) return null;
+        // Old local databases may already have the same public preset saved as a personal password.
+        LoginAccount entry = repository.findLogin(key(account));
+        return entry != null && "platform".equals(entry.actor().type()) && matches(entry, preset) ? preset : null;
+    }
+
     public Actor login(String account, String password) {
         LoginAccount entry = repository.findLogin(key(account));
         require(entry != null && matches(entry, password), INVALID, 401);
