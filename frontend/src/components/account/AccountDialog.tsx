@@ -5,8 +5,10 @@ import { EmployeeFields, LoginFields, SecurityFields, readAccountForm } from './
 import { entries, Registration, type Entry } from './Registration'
 import './account.css'
 import { businessEnd, landingFor } from './audience'
+import { Workspaces } from './Workspaces'
+import { supportsWorkspaces, workspaceNumber, workspaces } from './loginWindows'
 
-type Screen = 'profile' | 'security' | 'team' | 'invite' | Entry
+type Screen = 'profile' | 'security' | 'team' | 'invite' | 'windows' | Entry
 const kinds = { company: '企业账号', employee: '员工账号', platform: '平台账号' }
 
 interface Props {
@@ -14,6 +16,7 @@ interface Props {
   sync: (user: AccountUser | null, changed: boolean) => void | Promise<void>
   blocked?: boolean
   portal?: boolean
+  showWindows?: boolean
 }
 
 function Profile({ user, edit }: { user: AccountUser; edit: () => void }) {
@@ -100,10 +103,10 @@ function Team({ profile, go }: { profile: AccountProfile; go: (screen: Screen) =
   )
 }
 
-export function AccountDialog({ close, sync, blocked, portal }: Props) {
+export function AccountDialog({ close, sync, blocked, portal, showWindows }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const [profile, setProfile] = useState<AccountProfile | null>(null)
-  const [screen, setScreen] = useState<Screen>('profile')
+  const [screen, setScreen] = useState<Screen>(showWindows && supportsWorkspaces() ? 'windows' : 'profile')
   const [attempt, retry] = useState(0)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
@@ -188,7 +191,9 @@ export function AccountDialog({ close, sync, blocked, portal }: Props) {
   }
 
   const entry = screen === 'register' || screen === 'progress' || screen === 'recover' ? screen : null
-  const title = !profile ? '危废监管平台' : user ? '个人中心' : entry ? entries[entry] : '登录危废监管平台'
+  const windows = screen === 'windows'
+  const activeWindow = workspaceNumber()
+  const title = windows ? '多端协作' : !profile ? '危废监管平台' : user ? '个人中心' : entry ? entries[entry] : '登录危废监管平台'
   const editing = screen === 'invite' || screen === 'security'
   return (
     <dialog
@@ -197,7 +202,8 @@ export function AccountDialog({ close, sync, blocked, portal }: Props) {
       aria-labelledby="account-title"
       onCancel={(e) => {
         e.preventDefault()
-        if (!pending) close()
+        if (windows) go('profile')
+        else if (!pending) close()
       }}
       onClick={(e) => {
         if (!pending && e.target === ref.current) close()
@@ -208,12 +214,17 @@ export function AccountDialog({ close, sync, blocked, portal }: Props) {
         <h2 id="account-title" tabIndex={-1}>
           {title}
         </h2>
+        {screen === 'profile' && supportsWorkspaces() && (
+          <button className="account-open-windows" type="button" disabled={pending} onClick={() => go('windows')}>
+            <Icon name="windows" />多端协作
+          </button>
+        )}
         <button type="button" aria-label="关闭" disabled={pending} onClick={close}>
           <Icon name="close" />
         </button>
       </div>
       <div className="account-content">
-        {user && (
+        {user && !windows && (
           <nav aria-label="个人中心">
             <button
               type="button"
@@ -263,6 +274,8 @@ export function AccountDialog({ close, sync, blocked, portal }: Props) {
           ) : (
             <p role="status">正在读取账号信息…</p>
           )
+        ) : windows ? (
+          <Workspaces back={() => go('profile')} demo={!!Object.keys(profile.demoLogins ?? {}).length} />
         ) : !user && entry ? (
           <Registration mode={entry} busy={!!disabled} setBusy={setPending} back={() => go('profile')} />
         ) : user && company && screen === 'team' ? (
@@ -270,6 +283,12 @@ export function AccountDialog({ close, sync, blocked, portal }: Props) {
         ) : (
           <form key={user ? screen : 'login'} onSubmit={submit}>
             <fieldset disabled={disabled}>
+              {!!activeWindow && screen === 'profile' && (
+                <div className="account-window-info">
+                  <Icon name="windows" />窗口 {activeWindow} · {user ? user.role : workspaces[activeWindow - 1].name}
+                  <span>{user ? user.company : '独立登录'}</span>
+                </div>
+              )}
               {!displayUser ? (
                 <LoginFields demoLogins={profile.demoLogins} />
               ) : screen === 'security' ? (

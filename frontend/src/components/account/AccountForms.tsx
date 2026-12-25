@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Icon } from '../Icon'
+import { workspaceNumber, workspaces } from './loginWindows'
 import { getDemoPin, type AccountAction, type AccountUser } from './api'
 
 const demoEnds = [
@@ -15,6 +16,7 @@ export function LoginFields({ demoLogins = {} }: { demoLogins?: Record<string, s
   const password = useRef<HTMLInputElement>(null)
   // An already-running local preview may still supply its legacy position names.
   const ends = demoEnds.filter(([, , id]) => demoLogins[id])
+  const example = workspaces[workspaceNumber() - 1]?.example
   const [selected, select] = useState('')
   const [hint, setHint] = useState('')
   const pendingPin = useRef<AbortController | null>(null)
@@ -68,7 +70,7 @@ export function LoginFields({ demoLogins = {} }: { demoLogins?: Record<string, s
       )}
       <p className="account-note" aria-live="polite">
         {hint || (ends.length
-          ? '选择演示端自动填写账号和密码，也可直接输入个人账号。'
+          ? example || '选择演示端自动填写账号和密码，也可直接输入个人账号。'
           : '注册核验通过后使用信用代码登录。已建档企业首次登录使用企业全称及认证联系电话。员工和平台岗位使用分配的账号。')}
       </p>
       <div className="account-login-field">

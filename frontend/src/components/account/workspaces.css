@@ -1,0 +1,132 @@
+.account-dialog .account-head h2[tabindex="-1"]:focus {
+  outline: none;
+}
+.account-dialog .account-head .account-open-windows {
+  margin-left: auto;
+  padding: 0 8px;
+  color: var(--at-accent);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  flex: none;
+  font-size: 13px;
+}
+.account-dialog .account-open-windows + button {
+  margin-left: 0;
+}
+.account-dialog .account-open-windows .icon,
+.account-window-info .icon {
+  width: 17px;
+  height: 17px;
+}
+.account-window-info,
+.account-workspaces :is(a, button, em, i) {
+  display: flex;
+  align-items: center;
+}
+.account-window-info {
+  gap: 7px;
+  color: var(--at-accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+.account-window-info span {
+  margin-left: auto;
+  color: var(--at-muted);
+  max-width: 55%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account-workspaces,
+.account-workspaces ol {
+  display: grid;
+  gap: 14px;
+}
+.account-workspaces ol {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  gap: 7px;
+}
+.account-dialog .account-workspaces li {
+  display: block;
+  background: none;
+  padding: 0;
+  border: 0;
+}
+.account-workspaces li :is(a, button) {
+  width: 100%;
+  gap: 12px;
+  justify-content: flex-start;
+  text-align: left;
+  text-decoration: none;
+  background: var(--at-panel);
+  color: var(--at-ink);
+  border-radius: 12px;
+  border: 1px solid var(--at-line);
+  padding: 10px 12px;
+  font-size: 14px;
+}
+.account-workspaces li :is(a, button):is(:hover, :focus-visible),
+.account-dialog .account-open-windows:hover {
+  border-color: var(--at-accent);
+  background: #123338;
+}
+.account-workspaces li i {
+  justify-content: center;
+  background: #153237;
+  color: var(--at-accent);
+  height: 36px;
+  width: 36px;
+  flex: none;
+  border-radius: 10px;
+}
+.account-dialog .account-workspaces li span {
+  display: grid;
+  gap: 3px;
+}
+.account-dialog .account-workspaces li small {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.45;
+  color: var(--at-muted);
+}
+.account-workspaces em {
+  margin-left: auto;
+  flex: none;
+  font-size: 12px;
+  color: var(--at-accent);
+  font-style: normal;
+  gap: 5px;
+}
+.account-workspaces em .icon {
+  width: 15px;
+  height: 15px;
+}
+.account-workspaces summary {
+  font-size: 13px;
+  color: var(--at-accent);
+  cursor: pointer;
+}
+.account-dialog .account-workspaces details p {
+  margin-top: 8px;
+}
+@media (max-width: 465px) {
+  .account-dialog .account-head {
+    gap: 6px;
+    padding-inline: 12px;
+  }
+  .account-head:has(.account-open-windows) img,
+  .account-open-windows .icon {
+    display: none;
+  }
+  .account-workspaces li :is(a, button) {
+    padding-inline: 8px;
+    gap: 8px;
+  }
+  .account-workspaces li i {
+    width: 30px;
+    height: 30px;
+  }
+}
