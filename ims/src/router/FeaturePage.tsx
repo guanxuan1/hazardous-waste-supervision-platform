@@ -33,7 +33,7 @@ export class PageBoundary extends Component<{ children: ReactNode }> {
       <div className="panel stack" role="alert">
         页面加载失败，请刷新重试。
         <a className="btn ghost" href={'#' + defaultPage}>
-          返回监管工作台
+          返回基础档案
         </a>
         <button className="btn" onClick={() => location.reload()}>
           刷新页面

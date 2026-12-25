@@ -13,7 +13,7 @@ const catalog = Object.entries(files)
   .map(([path, menu]) => ({ ...menu, feature: path.split('/').at(-2)! }))
   .sort((a, b) => a.order - b.order)
 
-export const defaultPage = 'workbench'
+export const defaultPage = 'registry'
 const business = catalog.filter(({ feature }) => feature !== 'workspace')
 export const landings = business.map(({ landing, pages }) => landing ?? pages[0].id)
 export const menus: Section[] = business.map(({ title, icon, pages }) => [
