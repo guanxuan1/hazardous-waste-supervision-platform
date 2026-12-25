@@ -35,7 +35,7 @@ public final class LabForecast {
                         && text(s.get("date")).compareTo(TODAY) <= 0)
                 .map(this::seriesFor).toList();
         levelRule = state.data().get("rules").stream().filter(r -> LEVEL_RULE.equals(r.get("id"))
-                && "启用".equals(r.get("status")) && available(r)).findFirst().orElse(Map.of());
+                && RuleGovernance.enabled(r) && available(r)).findFirst().orElse(Map.of());
         levelLimit = levelRule.isEmpty() ? 101 : value(levelRule, "value");
     }
 

@@ -3,6 +3,7 @@ package cn.waste.regulation.domain;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Map;
 
 import static cn.waste.regulation.domain.Values.*;
@@ -23,46 +24,102 @@ public final class AlertWorkflow {
         }
         require(row != null, "不支持该操作");
         String status = text(row.get("status"));
-        String event;
-        String next;
-        String detail = "";
         switch (c.action) {
             case "reopen" -> {
                 c.allow("复核员");
-                require(CLOSED.equals(status),"仅已办结工单可重新核查",409);
-                event = "重新核查";
-                next = "待核查";
-                row.remove("reviewedBy");
-                row.remove("reviewedAt");
-                row.remove("conclusion");
+                require(CLOSED.equals(status), "仅已办结工单可重新核查", 409);
+                mandatory(c.note, "新证据及重开依据");
+                reopen(row);
+                c.event(row, "重新核查", c.note);
             }
             case "inspect" -> {
                 c.allow("核查员");
                 require("待核查".equals(status) || "待补证".equals(status), "当前状态不能执行此操作", 409);
-                event = "提交核查";
-                next = "复核中";
+                String owner = mandatory(c.fields.get("owner"), "核查人员");
+                mandatory(c.note, "核查记录");
+                row.put("owner", owner);
+                row.put("inspectedBy", c.account);
+                row.put("status", "复核中");
+                c.event(row, "提交核查", owner + " · " + c.note);
             }
-            case "return", "close" -> {
-                c.allow("复核员");
-                require("复核中".equals(status), "当前状态不能执行此操作", 409);
-                require(!c.account.equals(row.get("inspectedBy")),"核查人与复核人须为不同账号",403);
-                boolean close = "close".equals(c.action);
-                event = close ? "复核办结" : "退回补证";
-                next = close ? CLOSED : "待补证";
-            }
+            case "return", "close", "refer" -> review(c, row, status);
+            case "explain", "appeal" -> statement(c, row, status);
             default -> throw new RuleViolation(400, "不支持该操作");
         }
-        mandatory(c.note, "办理意见");
-        if ("inspect".equals(c.action)) {
-            detail = mandatory(c.fields.get("owner"), "核查人员");
-            row.put("owner", detail);
-            row.put("inspectedBy",c.account);
-        } else if (CLOSED.equals(next) && WEIGHT.equals(row.get("type"))) {
-            detail = receiptEvidence(c, row);
+    }
+
+    private static void reopen(Map<String,Object> row) {
+        row.put("status", "待核查");
+        row.remove("reviewedBy");
+        row.remove("reviewedAt");
+        row.remove("conclusion");
+    }
+
+    private static void review(Change c, Map<String,Object> row, String status) {
+        c.allow("复核员");
+        require("复核中".equals(status), "请先提交核查记录", 409);
+        require(!c.account.equals(row.get("inspectedBy")), "核查人与复核人须为不同账号", 403);
+        String basis = mandatory(c.fields.get("basis"), "复核依据");
+        String conclusion = mandatory(c.fields.get("conclusion"), "复核结论");
+        boolean closing = "close".equals(c.action), referring = "refer".equals(c.action);
+        boolean pending = Boolean.TRUE.equals(row.get("referralPending"));
+        boolean eligible = "账实偏差".equals(row.get("type"))
+                && row.get("evidencePack") instanceof Map<?,?> pack
+                && Boolean.TRUE.equals(pack.get("referralEligible"));
+        String event = closing ? "复核办结" : referring ? "移送登记（模拟）" : "退回补证";
+        // The server, not the form, identifies the reviewer and binds the decision to this snapshot.
+        String reviewer = text(c.get("users", c.account, "account").get("name"));
+        var review = map("action", event, "account", c.account, "reviewer", reviewer, "role", c.role, "time", c.now,
+                "basis", basis, "conclusion", conclusion, "batch", row.get("batch"),
+                "snapshotVersion", c.snapshot().version(), "evidencePack", row.get("evidencePack"),
+                "statementCount", history(row, "statements").size());
+        String detail = "依据 " + basis + " · 结论 " + conclusion;
+        if (closing && WEIGHT.equals(row.get("type"))) {
+            String receipt = receiptEvidence(c, row);
+            review.put("receipt", receipt);
+            detail += " · " + receipt;
         }
-        if (CLOSED.equals(next)) row.putAll(map("reviewedBy",c.account,"reviewedAt",c.now,"conclusion",c.note));
-        row.put("status", next);
-        c.event(row, event, detail.isEmpty() ? c.note : detail + " · " + c.note);
+        if (referring) {
+            require(eligible && !pending, "当前工单不满足移送条件或已登记移送", 409);
+            require("无合理解释".equals(c.fields.get("assessment")), "请人工确认未获合理解释");
+            String reason = mandatory(c.fields.get("explanationReview"), "说明核实情况及未采纳原因");
+            review.put("assessment", "无合理解释");
+            review.put("explanationReview", reason);
+            detail += " · 无合理解释，核实情况 " + reason;
+            row.put("referralPending", true);
+        } else if (closing && (eligible || pending)) {
+            String feedback = mandatory(c.fields.get("explanationReview"), pending ? "移送反馈" : "偏离解释及采纳依据");
+            review.put("explanationReview", feedback);
+            detail += (pending ? " · 移送反馈 " : " · 采纳依据 ") + feedback;
+            row.put("referralPending", false);
+        }
+        // A simulated referral stays open until an inspector has filed feedback and a reviewer closes it.
+        if (closing) row.putAll(map("reviewedBy", c.account, "reviewedAt", c.now, "conclusion", conclusion));
+        row.put("status", closing ? CLOSED : "待补证");
+        history(row, "reviews").add(review);
+        c.event(row, event, detail);
+    }
+
+    private static void statement(Change c, Map<String,Object> row, String status) {
+        c.allow("企业经办人");
+        boolean appeal = "appeal".equals(c.action);
+        if (appeal) {
+            require(CLOSED.equals(status) || Boolean.TRUE.equals(row.get("referralPending")),
+                    "办结或登记移送后可申诉，办理中请补充说明", 409);
+            int count = history(row, "reviews").size();
+            require(history(row, "statements").stream().noneMatch(s -> "申诉".equals(s.get("kind"))
+                    && count == decimal(s.get("reviewCount")).intValue()), "本次结论已申诉，请等待重新核查", 409);
+        } else {
+            require(!CLOSED.equals(status), "工单已办结，可提交申诉", 409);
+        }
+        String kind = appeal ? "申诉" : "说明";
+        String reason = mandatory(c.note, kind + "内容及依据");
+        history(row, "statements").add(map("kind", kind, "account", c.account, "time", c.now,
+                "note", reason, "reviewCount", history(row, "reviews").size()));
+        // New information must go through investigation before the reviewer can act on it.
+        if (appeal) reopen(row);
+        else if ("复核中".equals(status)) row.put("status", "待补证");
+        c.event(row, appeal ? "企业申诉，重新核查" : "企业补充说明", reason);
     }
 
     private static void register(Change c) {
@@ -79,13 +136,46 @@ public final class AlertWorkflow {
         String kind = mandatory(c.fields.get("type"), "预警类型");
         require(!batchId.isEmpty() || !WEIGHT.equals(kind), "请从对应批次登记计量偏差");
         String level = text(c.fields.get("level"));
-        alert(c, org, kind, mandatory(c.fields.get("reason"), "预警原因"),
-                level.isEmpty() ? "中风险" : level, batchId, "", text(c.fields.get("owner")), false);
+        String reason = mandatory(c.fields.get("reason"), "预警原因");
+        var issue = alert(c, org, kind, reason, level.isEmpty() ? "中风险" : level, batchId,
+                "", text(c.fields.get("owner")), false);
+        var pack = map("batch", batchId, "at", c.now, "snapshotVersion", c.snapshot().version(),
+                "rule", "人工登记", "conclusion", reason, "referralEligible", false);
+        if (!batchId.isEmpty()) {
+            var batch = c.get("batches", batchId);
+            pack.putAll(map("amountT", batch.get("amount"), "handoverT", batch.get("handover"),
+                    "receivedT", batch.get("received"), "code", batch.get("code")));
+            if ("anomalies".equals(c.fields.get("origin"))) nearestSamples(c, batch, pack);
+        }
+        issue.put("evidencePack", pack);
+    }
+
+    // Match the anomaly screen, recomputing the nearest signed historical batches on the server.
+    // Never trust a client-supplied list of sample IDs, scores or decisions.
+    private static void nearestSamples(Change c, Map<String,Object> batch, Map<String,Object> pack) {
+        var amount = decimal(batch.get("amount"));
+        var peers = c.rows("batches").stream()
+                .filter(b -> ADMIN.equals(c.role) || c.actor.zone().equals(b.get("zone")))
+                .filter(b -> b.get("received") != null && batch.get("code").equals(b.get("code"))
+                        && text(b.get("date")).compareTo(text(batch.get("date"))) < 0)
+                .map(b -> map("id", b.get("id"), "date", b.get("date"), "amountT", b.get("amount"),
+                        "distanceT", decimal(b.get("amount")).subtract(amount).abs()))
+                .sorted(Comparator.comparing((Map<String,Object> b) -> decimal(b.get("distanceT")))
+                        .thenComparing(b -> text(b.get("id")))).toList();
+        boolean adequate = peers.size() >= 3 && amount.signum() > 0;
+        BigDecimal third = adequate ? decimal(peers.get(2).get("distanceT")) : null;
+        String signal = !adequate ? "样本不足或申报量非正，暂不判定"
+                : third.movePointRight(2).compareTo(amount.multiply(BigDecimal.valueOf(35))) > 0
+                    ? "申报量异常线索" : "未超过近邻提示阈值";
+        pack.putAll(map("model", "knn-1.0-demo", "rule", "同代码历史签收批次近邻", "version", "1.0",
+                "k", 3, "thresholdPct", 35, "sampleSize", peers.size(), "samples", peers.stream().limit(3).toList(),
+                "scorePct", adequate ? third.movePointRight(2).divide(amount, 6, RoundingMode.HALF_UP) : null,
+                "grade", signal));
     }
 
     /** Deduplicate active alarms for one physical source, preserving the original investigation status. */
-    public static void alert(Change c, Map<String, Object> link, String kind, String reason, String level,
-                             String batch, String source, String owner, boolean auto) {
+    public static Map<String,Object> alert(Change c, Map<String, Object> link, String kind, String reason,
+                                         String level, String batch, String source, String owner, boolean auto) {
         if (!source.isEmpty()) {
             for (var existing : c.rows("alerts")) {
                 if (source.equals(existing.get("source")) && kind.equals(existing.get("type"))
@@ -95,7 +185,7 @@ public final class AlertWorkflow {
                         c.touch("alerts", existing);
                         c.event(existing, "预警更新", reason, "系统");
                     }
-                    return;
+                    return existing;
                 }
             }
         }
@@ -103,6 +193,7 @@ public final class AlertWorkflow {
                 "reason", reason, "source", source, "company", link.getOrDefault("company", link.get("name")),
                 "zone", link.get("zone"), "batch", batch, "status", "待核查", "events", new ArrayList<>()));
         c.event(row, "生成预警", reason, auto ? "系统" : c.role);
+        return row;
     }
 
     static void compare(Change c, Map<String, Object> batch, boolean corrected) {
@@ -114,28 +205,40 @@ public final class AlertWorkflow {
         String reason = "交接量 " + measure(handover) + " 吨，签收量 " + measure(received)
                       + " 吨，偏差率 " + percent.toPlainString() + "%";
         String id = text(batch.get("id"));
+        var rule = c.get("rules", WEIGHT_RULE);
+        boolean enabled = RuleGovernance.enabled(rule);
+        var pack = map("batch", id, "at", c.now, "snapshotVersion", c.snapshot().version(),
+                "rule", rule.get("id"), "version", rule.get("version"), "enabled", enabled,
+                "limitT", rule.get("value"), "deltaT", handover.subtract(received), "handoverT", handover,
+                "receivedT", received, "conclusion", reason, "referralEligible", false);
         // Corrected weights invalidate previous review evidence even if a rule has since been disabled.
-        if (corrected && requireFreshEvidence(c, id, reason)) {
+        if (corrected && requireFreshEvidence(c, id, reason, pack)) {
             return;
         }
-        var rule = c.get("rules", WEIGHT_RULE);
-        if ("启用".equals(rule.get("status")) && gap.compareTo(decimal(rule.get("value"))) > 0) {
-            alert(c, batch, WEIGHT, reason, RegulationPolicy.grade(batch), id, "", "", true);
+        if (enabled && gap.compareTo(decimal(rule.get("value"))) > 0) {
+            alert(c, batch, WEIGHT, reason, RegulationPolicy.grade(batch), id, "", "", true).put("evidencePack", pack);
         }
     }
 
-    private static boolean requireFreshEvidence(Change c, String id, String reason) {
+    private static boolean requireFreshEvidence(Change c, String id, String reason, Map<String,Object> pack) {
         boolean found = false;
         for (var row : c.rows("alerts")) {
             if (id.equals(row.get("batch")) && WEIGHT.equals(row.get("type")) && !CLOSED.equals(row.get("status"))) {
                 row.put("status", "待补证");
                 row.put("reason", reason);
+                if (row.get("evidencePack") != null) history(row, "evidenceHistory").add(lastPack(row));
+                row.put("evidencePack", pack);
                 c.touch("alerts", row);
                 c.event(row, "更正后重新核查", reason + " · 请补交当前计量对应的处置回执", "系统");
                 found = true;
             }
         }
         return found;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String,Object> lastPack(Map<String,Object> row) {
+        return (Map<String,Object>) row.get("evidencePack");
     }
 
     private static String receiptEvidence(Change c, Map<String, Object> alert) {

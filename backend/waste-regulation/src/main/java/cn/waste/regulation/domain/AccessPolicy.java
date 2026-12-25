@@ -114,6 +114,7 @@ public final class AccessPolicy {
         }
         if (branch) return switch(kind) {
             case "wastes", "rules" -> true;
+            case "models" -> "复核员".equals(actor.role());
             case "companies", "sites", "people", "vehicles", "devices", "contracts", "reagents",
                  "batches", "alerts", "checks", "dossiers", "messages", "reports" -> actor.zone().equals(row.get("zone"));
             default -> false;
@@ -160,6 +161,12 @@ public final class AccessPolicy {
         if (!scoped) return;
         if (localDispatch) {
             requireDispatch(change,row);
+            return;
+        }
+        if ("alerts".equals(change.key) && ENTERPRISE.equals(actor.role())
+                && Set.of("explain", "appeal").contains(change.action)) {
+            require(row != null && owns(row) && visible("alerts", row), DENIED, 403);
+            if (change.fields.containsKey("company")) require(owns(change.fields), DENIED, 403);
             return;
         }
         require(Set.of("sites", "reagents", "messages", "reports", "batches", "dossiers").contains(change.key), DENIED, 403);
@@ -274,6 +281,25 @@ public final class AccessPolicy {
         }
         if ("运维员".equals(actor.role()) || DISPATCH.equals(actor.role()))
             row.keySet().removeAll(Set.of("phone","contact","address","legalPerson","creditCode","permitNo"));
+        boolean restricted = scoped || DISPATCH.equals(actor.role());
+        if ((restricted || "核查员".equals(actor.role())) && "rules".equals(kind) && !row.containsKey("policy")) {
+            row.keySet().retainAll(Set.of("id","name","zone","date","status","type","version","value","unit",
+                    "industry","process","reagent","lower","upper","confidence","conditions","releaseState",
+                    "validFrom","validUntil","warnPct","reviewPct","coverageFactor","riskFactor","trendFactor"));
+        }
+        if ("alerts".equals(kind)) {
+            if (restricted) {
+                row.keySet().removeAll(Set.of("statements","evidencePack","evidenceHistory","conclusion",
+                        "inspectedBy","reviewedBy"));
+                if (ENTERPRISE.equals(actor.role()) && owns(row) && row.containsKey("reviews")) {
+                    row.put("reviews", history(row,"reviews").stream().map(review -> map(
+                            "time", review.get("time"), "action", review.get("action"),
+                            "conclusion", review.get("conclusion"))).toList());
+                } else row.remove("reviews");
+            } else if (branch) {
+                projectInvestigation(row);
+            }
+        }
         if (scoped || branch) {
             row.keySet().removeAll(Set.of("inspectedBy","reviewedBy","determinedBy","priorPolicies"));
             if (row.get("permitCheck") instanceof Map<?,?> entry) {
@@ -289,16 +315,56 @@ public final class AccessPolicy {
             for (String key : List.of("operator", "collectBy", "receiveBy")) {
                 if (row.containsKey(key)) row.put(key, "—");
             }
+        }
+        if (scoped || branch || (restricted && ("alerts".equals(kind) || "batches".equals(kind)))) {
             for (String key : List.of("events", "files", "observations", "billHistory")) {
                 if (!(row.get(key) instanceof List<?> entries) || entries.isEmpty()) continue;
                 row.put(key, history(row, key).stream().map(entry -> {
                     var copy = new LinkedHashMap<>(entry);
                     copy.put("account", "—");
+                    if (restricted && "alerts".equals(kind)) copy.put("note", "");
+                    if (restricted && "observations".equals(key)) {
+                        copy.remove("coefficientSnapshot");
+                        if (copy.get("check") instanceof Map<?,?> check) {
+                            var summary = new LinkedHashMap<>(check);
+                            summary.keySet().removeAll(Set.of("parameters", "historySamples", "riskSources", "readings"));
+                            copy.put("check", summary);
+                        }
+                    }
                     return copy;
                 }).toList());
             }
         }
         return row;
+    }
+
+    // A citywide investigation can include comparison batches outside the reviewing branch.
+    private void projectInvestigation(Map<String,Object> row) {
+        projectSamples(row);
+        for (String key : List.of("reviews", "statements", "evidenceHistory")) {
+            if (!(row.get(key) instanceof List<?>)) continue;
+            row.put(key, history(row, key).stream().map(item -> {
+                var copy = new LinkedHashMap<>(item);
+                copy.remove("account");
+                if ("evidenceHistory".equals(key)) return branchSamples(copy);
+                projectSamples(copy);
+                return copy;
+            }).toList());
+        }
+    }
+
+    private void projectSamples(Map<String,Object> row) {
+        if (row.get("evidencePack") instanceof Map<?,?> pack && pack.containsKey("samples")) {
+            row.put("evidencePack", branchSamples(RegulationPolicy.mapFrom(pack)));
+        }
+    }
+
+    private Map<String,Object> branchSamples(Map<String,Object> pack) {
+        if (pack.get("samples") instanceof List<?>) {
+            pack.put("samples", history(pack, "samples").stream().filter(sample -> rows("batches").stream()
+                    .anyMatch(b -> Objects.equals(b.get("id"), sample.get("id")) && visible("batches", b))).toList());
+        }
+        return pack;
     }
 
     public static void requireFile(Registry registry, Actor actor, String fileId) {

@@ -65,7 +65,7 @@ final class Monitoring {
         var rule = c.get("rules", LEVEL_RULE);
         var level = decimal(site.get("level"));
         var threshold = decimal(rule.get("value"));
-        if ("启用".equals(rule.get("status")) && level.compareTo(threshold) >= 0) {
+        if (RuleGovernance.enabled(rule) && level.compareTo(threshold) >= 0) {
             String reason = site.get("name") + " 液位 " + level.stripTrailingZeros().toPlainString()
                     + "%，预警值 " + threshold.stripTrailingZeros().toPlainString() + "%";
             AlertWorkflow.alert(c, site, "暂存液位超限", reason, "高风险", "", text(site.get("id")), "", true);
