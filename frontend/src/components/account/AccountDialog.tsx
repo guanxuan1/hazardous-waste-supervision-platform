@@ -19,7 +19,7 @@ interface Props {
   showWindows?: boolean
 }
 
-function Profile({ user, edit }: { user: AccountUser; edit: () => void }) {
+function Profile({ user, edit, demo }: { user: AccountUser; edit: () => void; demo: boolean }) {
   return (
     <>
       <div className="account-badge">
@@ -53,7 +53,7 @@ function Profile({ user, edit }: { user: AccountUser; edit: () => void }) {
       </dl>
       {user.initial && (
         <div className="account-warning">
-          <span>建议尽快更换初始密码。</span>
+          <span>{demo ? '本机演示账号使用公开示例密码。自行改密后请手动登录。' : '建议尽快更换初始密码。'}</span>
           <button type="button" onClick={edit}>
             {user.type === 'company' ? '修改密码' : '立即修改'}
           </button>
@@ -112,8 +112,7 @@ export function AccountDialog({ close, sync, blocked, portal, showWindows }: Pro
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const user = profile?.user ?? null
-  const demoName = user?.type === 'platform' && profile?.demoLogins?.[user.account]
-  const displayUser = user && demoName ? { ...user, account: demoName } : user
+  const demo = user?.type === 'platform' && !!profile?.demoLogins?.[user.account]
   const company = user?.type === 'company'
   const disabled = pending || blocked
 
@@ -200,9 +199,16 @@ export function AccountDialog({ close, sync, blocked, portal, showWindows }: Pro
       ref={ref}
       className={'account-dialog' + (entry === 'register' ? ' is-enrollment' : '')}
       aria-labelledby="account-title"
+      onKeyDown={(e) => {
+        // Go back inside the dialog before the browser requests a native close.
+        if (windows && e.key === 'Escape') {
+          e.preventDefault()
+          go('profile')
+        }
+      }}
       onCancel={(e) => {
         e.preventDefault()
-        if (windows) go('profile')
+        if (windows && e.cancelable) go('profile')
         else if (!pending) close()
       }}
       onClick={(e) => {
@@ -289,14 +295,14 @@ export function AccountDialog({ close, sync, blocked, portal, showWindows }: Pro
                   <span>{user ? user.company : '独立登录'}</span>
                 </div>
               )}
-              {!displayUser ? (
+              {!user ? (
                 <LoginFields demoLogins={profile.demoLogins} />
               ) : screen === 'security' ? (
-                <SecurityFields user={displayUser} />
+                <SecurityFields user={user} />
               ) : screen === 'invite' && company ? (
                 <EmployeeFields roles={profile.roles} />
               ) : (
-                <Profile user={displayUser} edit={() => go('security')} />
+                <Profile user={user} demo={demo} edit={() => go('security')} />
               )}
               <div className="account-actions">
                 {!user ? (

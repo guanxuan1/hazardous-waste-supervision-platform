@@ -98,7 +98,7 @@ async function request(path: string, body?: object, signal?: AbortSignal): Promi
 export async function getDemoPin(account: string, signal: AbortSignal) {
   const pin = await requestData('/demo-pin', { account }, signal)
   if (pin === null) return null
-  if (typeof pin !== 'string' || !/^\d{6}$/.test(pin)) throw Error('演示密码格式有误。')
+  if (typeof pin !== 'string' || !/^\d{8}$/.test(pin)) throw Error('演示密码格式有误。')
   return pin
 }
 

@@ -3,25 +3,17 @@ import { Icon } from '../Icon'
 import { workspaceNumber, workspaces } from './loginWindows'
 import { getDemoPin, type AccountAction, type AccountUser } from './api'
 
-const demoEnds = [
-  ['产废企业端', 'factory', 'demo01'],
-  ['处置企业端', 'recovery', 'demo05'],
-  ['环境分局端', 'shield', 'demo02'],
-  ['产业中心端', 'center', 'demo08'],
-] as const
-
 export function LoginFields({ demoLogins = {} }: { demoLogins?: Record<string, string> }) {
   const id = useId()
   const account = useRef<HTMLInputElement>(null)
   const password = useRef<HTMLInputElement>(null)
-  // An already-running local preview may still supply its legacy position names.
-  const ends = demoEnds.filter(([, , id]) => demoLogins[id])
-  const example = workspaces[workspaceNumber() - 1]?.example
-  const [selected, select] = useState('')
+  const ends = workspaces.filter(end => demoLogins[end.id] === end.name)
+  const windowEnd = workspaces[workspaceNumber() - 1]
+  const initial = windowEnd && ends.includes(windowEnd) ? windowEnd.id : ''
+  const [selected, select] = useState<string>(initial)
+  const alias = demoLogins[selected]
   const [hint, setHint] = useState('')
   const pendingPin = useRef<AbortController | null>(null)
-
-  useEffect(() => () => pendingPin.current?.abort(), [])
 
   function cancelFill() {
     pendingPin.current?.abort()
@@ -29,39 +21,41 @@ export function LoginFields({ demoLogins = {} }: { demoLogins?: Record<string, s
     setHint('')
   }
 
-  async function choose(name: string) {
+  function choose(login: string) {
     if (!account.current || !password.current) return
     cancelFill()
-    account.current.value = name
+    account.current.value = login
     password.current.value = ''
-    select(name)
-    if (!name) return account.current.focus()
+    select(login)
+    if (!login) account.current.focus()
+  }
 
-    // Leave focus on the selected end so switching works by keyboard without opening the phone keyboard.
+  useEffect(() => {
+    if (!alias || account.current?.value !== selected || password.current?.value) return
     const controller = new AbortController()
     pendingPin.current = controller
     setHint('正在填写演示密码…')
-    try {
-      const pin = await getDemoPin(name, controller.signal)
-      if (controller.signal.aborted || account.current?.value !== name || !password.current) return
+    getDemoPin(alias, controller.signal).then(pin => {
+      if (controller.signal.aborted || account.current?.value !== selected || !password.current) return
       if (pin) {
         password.current.value = pin
         setHint('已自动填写演示密码，点击“登录”即可。')
       } else {
         setHint('请输入该账号当前使用的密码。')
       }
-    } catch {
+    }).catch(() => {
       if (!controller.signal.aborted) setHint('自动填写失败，请重试或手动输入密码。')
-    }
-  }
+    })
+    return () => controller.abort()
+  }, [alias, selected])
 
   return (
     <>
       {ends.length > 0 && (
         <div className="account-ends" role="group" aria-label="选择演示端">
-          {ends.map(([name, icon, key]) => (
-            <button key={name} type="button" aria-pressed={selected === demoLogins[key]}
-              onClick={() => choose(demoLogins[key] === selected ? '' : demoLogins[key])}>
+          {ends.map(({ name, icon, id }) => (
+            <button key={id} type="button" aria-pressed={selected === id}
+              onClick={() => choose(id === selected ? '' : id)}>
               <Icon name={icon} />
               {name}
             </button>
@@ -70,12 +64,12 @@ export function LoginFields({ demoLogins = {} }: { demoLogins?: Record<string, s
       )}
       <p className="account-note" aria-live="polite">
         {hint || (ends.length
-          ? example || '选择演示端自动填写账号和密码，也可直接输入个人账号。'
+          ? '选择演示端自动填写账号和密码，也可直接输入个人账号。'
           : '注册核验通过后使用信用代码登录。已建档企业首次登录使用企业全称及认证联系电话。员工和平台岗位使用分配的账号。')}
       </p>
       <div className="account-login-field">
         <label htmlFor={id}>登录账号</label>
-        <input id={id} ref={account} name="account" autoComplete="username" placeholder="信用代码、企业全称或登录账号"
+        <input id={id} ref={account} name="account" defaultValue={initial} autoComplete="username" placeholder="信用代码、企业全称或登录账号"
           onInput={event => {
             if (selected && selected !== event.currentTarget.value) {
               cancelFill()
