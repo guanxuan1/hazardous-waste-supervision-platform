@@ -67,7 +67,7 @@ decision 可填“采纳”“调整”“不采纳”。调整时填 rhythm，�
 
 | kind | 可办理岗位 | 补充字段与含义 |
 | --- | --- | --- |
-| reagent | 企业经办人 | reagentId、usageKg。分摊同企业、点位和业务日的试剂消耗，冻结产废系数，累计不能超量 |
+| reagent | 企业经办人 | reagentId、usageKg。按同企业、点位和业务日分摊，累计不超台账量。已有匹配规则时提供 coefficientId、coefficientVersion、industry、process、note。服务端从已发布参数取上下限，留存 coefficientSnapshot。历史单值只作台账估算 |
 | monitor | 运维员、企业经办人 | levelPct 或 waterM3，保留批次点位快照 |
 | scale | 驾驶员、运维员 | task、value、unit 为 kg 或 t，输入已扣皮净重 |
 | level、flow | 驾驶员、运维员 | task、value、unit 为 m3，densityKgM3 和 basis。上游提供经标定的体积变化或累计流量差 |
@@ -76,7 +76,9 @@ decision 可填“采纳”“调整”“不采纳”。调整时填 rhythm，�
 | ledger | 企业经办人 | day、openingT、generatedT、treatedT、closingT，按同一批次业务日填入，转出取已登记的交接量 |
 | confirm | 企业经办人、驾驶员、处置员 | party 为本方岗位，manifest、receipt 必须与当前版本相符，三方分别确认 |
 
-演示管理员可模拟各岗位。多源计量保留原值，排除离线、过期和交接前后 30 分钟以外的数据。称重、液位差、流量分别要求稳定窗口 stable=true。液位还需 postureOk=true。液位、流量、作业时长均需 pumpInterrupted=false。GPS、时长均需设备在线和有效校准。每个设备只取最新有效记录，每类重量用一个独立来源，不足两类不计算极差。称重按吨折算，体积按 m³ × kg/m³ ÷ 1000 换算。试剂理论量为 Σ(usageKg × factor) ÷ 1000。账实差额为期初加产生量，减交接量、处理量和期末量。三类重量具备正数 uncertaintyT 与 uncertaintyBasis 后，按独立标准不确定度合成，演示覆盖因子为 2。逐对超限或三者均明显偏离交接登记量时触发冲突。未标定仅按演示差额规则 GZ-2612-002 试算，不能判闭环。GPS 和时长不参加重量计算。
+演示管理员可模拟各岗位。计量与时长采用交接前后 30 分钟窗口，GPS 按交接至签收的运输时段核对。各来源需在线且校准有效。三类重量要求 stable=true，液位还需 postureOk=true，液位、流量和时长需 pumpInterrupted=false。每台设备按用途先取最新采集，再判断可信状态。每类重量使用独立设备，少于两类不计算极差。称重按吨折算，体积按 m³ × kg/m³ ÷ 1000 换算。定位和时长只作辅助证据。
+
+三类重量具备正数 uncertaintyT 和 uncertaintyBasis 后，按独立标准不确定度逐对合成。扩展不确定度为覆盖因子乘两项标准不确定度的平方和开方，试运行默认覆盖因子 2。复核限值再乘风险与趋势调节系数，物理不确定度保持原值。任意一对超限或三源均偏离交接登记量时生成复核工单。三类有效重量未完成标定时仅用启用的 GZ-2612-002 试算，保留待补证状态。
 
 `/state` 在授权投影后返回每个批次的 `evidence`，与 `/trace` 同口径，含 closed、complete、missing、openCases、validSources、conflict、calibrated 和 model。详细来源与比较见 `checks.fiveSources`。另有独立 `waterOutlook`（模型、版本、区间与企业依据）、`dispatchModel`。周预测 `forecast` 保留原字段，增加 parameters、backtest.rolling 和点位级 rangeT、inventory、levelTrend，吨数缺测用 null。
 
@@ -84,4 +86,21 @@ decision 可填“采纳”“调整”“不采纳”。调整时填 rhythm，�
 
 申报 save → approve → book → adoptPlan → handover → receive → dispose，保持同一批次 ID。申报可带 manifest，后续也可通过 link 关联并登记 manifestStatus 和 manifestWeight。联单更新后需重新三方确认。原始凭证经 upload 上传，传 name、note、dataURL。仅接受 1 MiB 以内的演示 PNG、JPEG 或 PDF。附件下载经 GET /file/{id} 校验 SHA-256。签收更正 correct 使旧回执失效，需重登记处置并重新确认。
 
-工单通过 `key=alerts` 的 inspect、return、close 办理。核查员提交，复核员归档或退回。处置完成、附件回传、全部节点齐备和工单办结分别记录。证据不足时不会用 GPS 或历史均值填补缺测净重。可在 [verify-lab.mjs](../../scripts/verify-lab.mjs) 查看整套可执行请求及负例。
+工单通过 `key=alerts` 办理。核查员用 `inspect` 提交 owner、note。复核员以 `return`、`close` 或 `refer` 分别退回、办结或登记模拟移送，必须分开提交 basis、conclusion。服务端从会话取复核人，写入时间、快照版本和当时证据。交接签收偏差办结仍需有效处置回执。自有企业用 `explain` 补充说明，以 `appeal` 对已办结或已登记移送的结论申诉，两者均填 note。申诉重新进入核查，同一结论不得重复申诉。
+
+仅账实工单的服务端证据包 `referralEligible=true` 时允许模拟移送，另须 assessment 为“无合理解释”及 explanationReview 记录核实情况。登记后保持待补证。核查员补交反馈后，复核员写明 explanationReview 才能办结。审计、回执与业务状态独立保留。
+
+### 规则与模型版本
+
+沿用 `POST /api/v1/action`。所有操作传最新工作区 version。参数放在 fields，服务端拒绝直接保存和删除。候选变更不影响原值，拒绝时不增加工作区版本。
+
+| 集合 | 动作与岗位 | 关键字段 |
+| --- | --- | --- |
+| rules | 运维员 propose 或 rollback | name、type、status、scope、inputs、logic、basis、version、validFrom、validUntil、report、note。回滚指定 rollbackFrom，复用历史参数并申请新版本 |
+| rules | 审批员 approve 或 reject，运维员 pilot，复核员 evaluate，运维员 publish | 逐步填写 note。试算提供 sample，评估提交 verdict（通过或不通过）。未完成申请可由运维员 withdraw。灰度仅为隔离样例试算 |
+| models | 运维员 registerModel | name、type、version、purpose、input、output、trainingData、validationData、performance、boundary、prohibited、monitoring、exitCriteria |
+| models | 复核员 reviewModel、运维员 retireModel | 另一账号填写 reviewBasis 和 conclusion（通过或退回）。已复核版本可凭 note 退役。注册表不改变运行算法 |
+
+产废强度系数附 industry、process、reagent、unit（kg/kg）、lower、upper、sampleSource、confidence、conditions。动态偏离阈值附 warnPct、reviewPct、coverageFactor、riskFactor 和 trendFactor。内置规则保留原单位。办理样例与回滚校验见 [verify-rule-governance.mjs](../../scripts/verify-rule-governance.mjs)。
+
+五源采集按同设备同类用途的最新采集记录判断，更新的无效记录不能沿用这台设备的旧有效值。GPS 可附 uncertaintyM（米），时长可附 uncertaintyMinutes（分钟），库存可附 ledgerUncertaintyT（账实差额合成标准不确定度，吨），均与 uncertaintyBasis 配对。核对详情见 `observations[].check`、`checks.intensity`、`checks.fiveSources` 和授权范围内的 `alerts[].evidencePack`。历史参数与复核结果按批次保留，访问权限与工作区一致。

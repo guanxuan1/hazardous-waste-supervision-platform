@@ -8,11 +8,13 @@
 | GET `/api/v1/state` | 读取工作区、刷新 | data 包含 version、today、current、data、forecast。current 为已登录账号，内层 data 为按范围过滤的 19 类集合 |
 | GET `/api/v1/models/forecast` | 周预测 | 与同一版本工作区的 forecast 一致，含可见点位、参考样本及回测 |
 | GET `/api/v1/models/dispatch?ids=…` | 智能调度预演 | 版本、候选、排除原因、运力和 A/B/C 三套配载结果 |
-| GET `/api/v1/trace?ref=…` | 反查批次 | 12 个节点、核对结果、工单和可见的决定记录。参见[模型接口](lab-api.md) |
+| GET `/api/v1/trace?ref=…` | 反查批次 | 15 个节点、核对结果、工单和可见的决定记录。参见[模型接口](lab-api.md) |
 | POST `/api/v1/action` | 保存、删除、审批或办理环节 | 新的授权范围内工作区快照。失败时原事务回滚 |
 | GET `/api/v1/file/{id}` | 读取凭证 | 成功返回二进制及下载文件名，失败返回 JSON |
 
 ## 账户与会话
+
+规则发布、模型卡、计量登记与预警流转共用登录身份和工作区版本。字段与失败分支见[批次校验与人工复核接口](lab-api.md#规则与模型版本)。
 
 企业开户、受限补正、认领、找回与审批见[入驻接口说明](registration.md)。短信为演示，核准前不开放历史业务。
 
