@@ -4,7 +4,7 @@
 
 ## 在工作台试算
 
-在已构建的仓库根目录执行 `Start-preview.cmd -Port 18793 -Database .\data\lab-demo.sqlite3 -Landing forecast`。访客只读固定脱敏样本，办理业务需[登录对应账号](../README.md)。确认周计划和派车会更新本地演练库 `data/lab-demo.sqlite3`。只做演示比较时，停在确认按钮之前即可。
+在已构建的仓库根目录执行 `Start-preview.cmd -Port 18793 -Database .\data\lab-demo.sqlite3 -Landing forecast`。查看预测或办理业务需[登录对应账号](../README.md)。确认周计划和派车会更新本地演练库 `data/lab-demo.sqlite3`。只做演示比较时，停在确认按钮之前即可。
 
 1. 在[需求预测](http://127.0.0.1:18793/ims/#forecast)选“材料实验室”，打开“测算明细”。初始数据有 4 个签收日，预测 6.590 吨，建议每周 2 次，液位 92%。调度员在[收运周计划](http://127.0.0.1:18793/ims/#weekly)记录采纳、调整或不采纳。已批准的批次可去预约，已预约的批次可去派车。
 2. 打开[全部待派试算](http://127.0.0.1:18793/ims/#dispatch/optimize)。展开候选车辆查看排除理由，切换里程、时间和综合方案。可指定车辆、调整执行顺序或移出批次重算。保存预演不会派车，须由调度员确认。
