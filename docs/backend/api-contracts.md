@@ -30,7 +30,9 @@ wastes 的 objectClass 正式分类需 classBasis，未判定用“待定性暂�
 
 使用 `POST /api/v1/action`，传当前 version、key 为 dossiers、原单 id、action 与 fields。新增时 id 为空，kind 为 filing、change、agreement、annual、pickup 或 quality。修改关联单据用 parent。按材料用途 upload，草稿移除用 deleteFile。submit、withdraw、approve、reject 对应提交、撤回、批准、退回。回执及版本保存在 submissionReceipt 与 submissions。
 
-拉水依次使用 `requestCheck`、`classify`、`verifyPermit`、`submit`，支持 `remind`。处理中心处置员或该中心的调度员可 `reply` 回复作业时间、`approve` 派车。新派车单保留“待转移”状态，`pickupStage` 顺序为待接单、已接单、已到达、已收水。驾驶员 `acceptPickup` 接单、`arrivePickup` 确认到达并上传现场影像后 `collect`。处置员 `receive` 复核接收，`waterReceipt` 登记等量处理量与回执，上传处置凭证后 `reconcile` 发起对账，企业 `settle` 确认。旧联单没有 `pickupStage` 时无需补录接单和到达。检测报告使用 indicators 数组，核对 cmaChecked 后返回 filingReceipt。演示日历默认周一至周五，JVM 属性 waste.water.holidays 和 waste.water.workdays 可指定假日和补班日期。
+拉水依次使用 `requestCheck`、`classify`、`verifyPermit`、`submit`，支持 `remind`。处理中心处置员或该中心的调度员可 `reply` 回复作业时间、`approve` 派车。服务端给新派车单写入 `pickupFlowVersion=2`。驾驶员在“待转移”时依次接单、确认到达、核验类别与水量、上传现场影像、确认收水。`pickupStage` 依次为待接单、已接单、已到达、已核验、已收水。核验不计入已收运量。上传影像后 `collect` 将原核验值记为已收运量，进入“转移中”。
+
+处置员 `receive` 独立复核接收，`waterReceipt` 登记等量处理量与回执，上传处置凭证后 `reconcile` 发起对账，企业 `settle` 确认。已派车但未标记新流程版本的历史联单仍在上传现场影像后通过 `collect` 录入实测值。旧联单没有 `pickupStage` 时无需补录接单和到达。检测报告使用 indicators 数组，核对 cmaChecked 后返回 filingReceipt。演示日历默认周一至周五，JVM 属性 waste.water.holidays 和 waste.water.workdays 可指定假日和补班日期。
 
 ## 已建档账号
 
@@ -171,7 +173,9 @@ wastes 的 objectClass 正式分类需 classBasis，未判定用“待定性暂�
 | dossiers · submit / approve / reject | 企业提交，报备和计划由审批员审核，合同与收水由处置员确认。本中心调度员也可回复并受理拉水申请。退回需 note。收水确认需 carrier、plate、driver、licence |
 | dossiers · cancel / closeContract / retain | 企业提供 note 申请合同注销，处置员确认或保留。有待转移或转移中的联单时不能确认注销 |
 | dossiers · acceptPickup / arrivePickup | 获派驾驶员依次确认接单、到达，记录 acceptedAt 和 arrivedAt。未到作业日不可确认到达。可传 note |
-| dossiers · collect / receive | 驾驶员和处置员依次提交 actualType（与单据 waterType 一致）、actualDay、actual（正数吨，至多三位小数）、sourceLabel。分别保存 collectType 和 receiveType。收运和接收量差产生工单，未核清时不得对账 |
+| dossiers · verifyPickup | 获派驾驶员到达后提交 actualType（须与 waterType 一致）、actualDay、actual（吨，大于零，至多三位小数）、sourceLabel。服务端记录 verifiedType、verifiedDay、verifiedAmount、verifiedSource、verifiedBy 和 verifiedAt。不允许重复核验。核验后才可上传用途为“现场影像”的图片 |
+| dossiers · collect | 驾驶员上传现场影像后确认收水。新版允许 fields 为空，若传入上述四个计量字段中的任意一项，须与核验值一致。历史单仍需传入四项。分别保存 collectType、collectDay、collected 和 collectSource |
+| dossiers · receive | 处置员提交实际接收的 actualType、actualDay、actual 和 sourceLabel，记录 receiveType、receiveDay、received 和 receiveSource。接收类别须与收运一致。收运和接收量差产生工单，未核清时不得对账 |
 | dossiers · save / upload | monthly 企业储水能耗、outlet 中心处理排放按单位和月份唯一。quality 按企业、报告和指标登记。project 按 source 点位新增版本。weekly 按点位保留建议、样本说明及决定，调整或拒绝需理由。佐证复用附件类型和大小限制 |
 | batches · book / rebook | 企业经办人或调度员预约传 slot、destination，可填 packages 正整数和 volume（m³）。同日时段至少 10 分钟，保存为 YYYY-MM-DD HH:mm–HH:mm。待派车可用 rebook 完整替换预约，需 note，省略的可选量将清空。日期变更时重算周计划关联 |
 | batches · driverNode / handover / receive | 驾驶员接单，前站离开后可到达。到达后才能交接，转在途后登记离开。异常需 note，不推进状态。改派清除当前反馈节点，保留历史。处置员在整车取运完成后逐批签收。仅历史无车次且无反馈的在途批次兼容直接签收 |
