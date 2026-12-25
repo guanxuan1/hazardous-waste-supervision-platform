@@ -13,7 +13,7 @@ final class Archives {
         Map.entry("vehicles", new Resource("plate driver capacity codes expiry volume availableFrom availableTo tracker team licence", "在线", "调度员")),
         Map.entry("people", new Resource("company role phone expiry", "正常", "审批员")),
         Map.entry("devices", new Resource("company site type reading unit calibration note", "在线", "运维员")),
-        Map.entry("wastes", new Resource("code category package", "启用", "审批员")),
+        Map.entry("wastes", new Resource("code category package objectClass", "启用", "审批员")),
         Map.entry("contracts", new Resource("company destination expiry", "生效中", "审批员")),
         Map.entry("reagents", new Resource("company site usage factor", "正常", "企业经办人")),
         Map.entry("checks", new Resource("company owner note", "待检查", "核查员")),
@@ -35,6 +35,7 @@ final class Archives {
         Resource resource = TYPES.get(c.key);
         require(resource != null, "不支持此档案");
         c.allow(resource.editors());
+        require(row==null || !row.containsKey("policy"),"已发布矩阵不可覆盖或删除，请发布新版本",409);
         if (c.action.equals("delete")) {
             c.allow();
             require(!c.id.equals(ADMIN_ID), "内置演示管理员不可删除");
@@ -66,6 +67,8 @@ final class Archives {
         if (row != null && REFERENCES.getOrDefault(c.key, List.of()).stream().anyMatch(k -> !Objects.equals(old.get(k), data.get(k)))) {
             require(!referenced(c, row), "此记录已被引用，不能更改对应的名称或编号", 409);
         }
+        if ("wastes".equals(c.key)) require(RegulationPolicy.TYPES.contains(text(data.get("objectClass"))),
+                "请指定监管对象分类");
         validate(c, old, data);
         if (row == null) row = c.add(c.key, data);
         else row.putAll(data);
@@ -142,7 +145,8 @@ final class Archives {
                 require(ROLES.contains(v.get("role")) && Set.of("启用","停用").contains(v.get("status")), "请选择有效岗位和账号状态");
                 require(!text(v.get("account")).equalsIgnoreCase("system"), "系统保留账号不可使用");
                 String type = LoginAccount.companyType(text(v.get("role")));
-                if (!type.isEmpty() && "启用".equals(v.get("status"))) {
+                if (!type.isEmpty() && "启用".equals(v.get("status"))
+                        && !LoginAccount.cityDispatch(text(v.get("role")),text(v.get("company")))) {
                     require(c.rows("companies").stream().anyMatch(org -> type.equals(org.get("type"))
                             && "正常".equals(org.get("status")) && org.get("name").equals(v.get("company"))),
                             "请为该岗位选择正常的" + type);

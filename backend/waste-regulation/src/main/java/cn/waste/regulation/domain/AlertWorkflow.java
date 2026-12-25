@@ -27,6 +27,15 @@ public final class AlertWorkflow {
         String next;
         String detail = "";
         switch (c.action) {
+            case "reopen" -> {
+                c.allow("复核员");
+                require(CLOSED.equals(status),"仅已办结工单可重新核查",409);
+                event = "重新核查";
+                next = "待核查";
+                row.remove("reviewedBy");
+                row.remove("reviewedAt");
+                row.remove("conclusion");
+            }
             case "inspect" -> {
                 c.allow("核查员");
                 require("待核查".equals(status) || "待补证".equals(status), "当前状态不能执行此操作", 409);
@@ -36,6 +45,7 @@ public final class AlertWorkflow {
             case "return", "close" -> {
                 c.allow("复核员");
                 require("复核中".equals(status), "当前状态不能执行此操作", 409);
+                require(!c.account.equals(row.get("inspectedBy")),"核查人与复核人须为不同账号",403);
                 boolean close = "close".equals(c.action);
                 event = close ? "复核办结" : "退回补证";
                 next = close ? CLOSED : "待补证";
@@ -46,9 +56,11 @@ public final class AlertWorkflow {
         if ("inspect".equals(c.action)) {
             detail = mandatory(c.fields.get("owner"), "核查人员");
             row.put("owner", detail);
+            row.put("inspectedBy",c.account);
         } else if (CLOSED.equals(next) && WEIGHT.equals(row.get("type"))) {
             detail = receiptEvidence(c, row);
         }
+        if (CLOSED.equals(next)) row.putAll(map("reviewedBy",c.account,"reviewedAt",c.now,"conclusion",c.note));
         row.put("status", next);
         c.event(row, event, detail.isEmpty() ? c.note : detail + " · " + c.note);
     }
@@ -108,7 +120,7 @@ public final class AlertWorkflow {
         }
         var rule = c.get("rules", WEIGHT_RULE);
         if ("启用".equals(rule.get("status")) && gap.compareTo(decimal(rule.get("value"))) > 0) {
-            alert(c, batch, WEIGHT, reason, "中风险", id, "", "", true);
+            alert(c, batch, WEIGHT, reason, RegulationPolicy.grade(batch), id, "", "", true);
         }
     }
 

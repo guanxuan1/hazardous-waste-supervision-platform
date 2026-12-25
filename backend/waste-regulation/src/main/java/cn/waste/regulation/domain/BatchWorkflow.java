@@ -50,7 +50,9 @@ public final class BatchWorkflow {
                 "status", "待审批", "events", new ArrayList<>(), "files", new ArrayList<>(),
                 "manifest", "", "destination", "", "slot", "", "plate", "", "driver", "",
                 "handover", null, "received", null, "disposed", null, "method", "", "receipt", ""));
-            c.event(created, "产废申报", withNote(declaration(c, created), c.note));
+            String description = declaration(c,created);
+            RegulationPolicy.declare(c,created,text(c.get("wastes",text(created.get("code")),"code").get("objectClass")));
+            c.event(created,"产废申报",withNote(description,c.note));
             return;
         }
         if ("assignMany".equals(c.action) || "adoptPlan".equals(c.action)) {
@@ -69,6 +71,8 @@ public final class BatchWorkflow {
         Step step = STEPS.get(c.action);
         require(row != null && step != null, "不支持该操作");
         step.check(c, row);
+        if (Set.of("approve","book","rebook").contains(c.action))
+            require(RegulationPolicy.determined(row),"请先完成属性判定",409);
         String detail = switch (c.action) {
             case "approve" -> "";
             case "reject" -> {
@@ -94,7 +98,7 @@ public final class BatchWorkflow {
                 if ("已派车".equals(row.get("status"))) {
                     require(DispatchTrip.open(c.rows("batches"),text(row.get("plate"))).stream()
                             .noneMatch(DispatchTrip::started), "车次已到达或在途，不能调整路线", 409);
-                    DispatchPlan.route(c, LoadOptimizer.manual(c.snapshot(), row, text(row.get("plate"))));
+                    DispatchPlan.route(c, LoadOptimizer.manual(c.planning(), row, text(row.get("plate"))));
                 }
                 yield label;
             }
@@ -105,7 +109,7 @@ public final class BatchWorkflow {
                 String replacement = assign(c, row, c.fields);
                 var remaining = DispatchTrip.open(c.rows("batches"), previous);
                 if (!remaining.isEmpty()) {
-                    DispatchPlan.route(c, LoadOptimizer.remaining(c.snapshot(), remaining));
+                    DispatchPlan.route(c, LoadOptimizer.remaining(c.planning(), remaining));
                 }
                 yield previous + " → " + replacement;
             }
@@ -126,6 +130,7 @@ public final class BatchWorkflow {
         if (step.to() != null) {
             row.put("status", step.to());
         }
+        if ("resubmit".equals(c.action)) RegulationPolicy.declare(c,row,text(row.get("objectClass")));
         c.event(row, step.label(), withNote(detail, c.note));
     }
 
@@ -193,6 +198,7 @@ public final class BatchWorkflow {
         if(!text(c.fields.get("volume")).isEmpty()) batch.put("volume",mass(c.fields.get("volume"),"预计体积"));
         batch.put("slot", slot);
         linkPlan(c, batch);
+        if (!destination.equals(batch.get("destination"))) batch.remove("permitCheck");
         batch.put("destination", destination);
         return bookingInfo(batch);
     }
@@ -236,6 +242,7 @@ public final class BatchWorkflow {
 
     private static String handover(Change c, Map<String, Object> batch) {
         require("到达".equals(batch.get("driverNode")), "请先接单并记录到达，再办理现场交接", 409);
+        Clearance.handover(c,batch);
         BigDecimal amount = mass(c.fields.get("handover"), "交接量");
         String plate = text(batch.get("plate"));
         vehicle(c, batch, plate, amount, text(batch.get("driver")));
@@ -323,7 +330,7 @@ public final class BatchWorkflow {
             invalid.add(receipt);
             batch.put("invalidReceipts", invalid);
         }
-        batch.putAll(map("receipt", "", "disposed", null, "method", ""));
+        batch.putAll(map("receipt", "", "disposed", null, "disposedAt", null, "method", ""));
         return detail;
     }
 
@@ -336,7 +343,7 @@ public final class BatchWorkflow {
             .anyMatch(r -> r.get("invalidReceipts") instanceof List<?> receipts && receipts.contains(receipt));
         require(!retired, "原处置回执已失效，请填写换发的回执号");
         String method = mandatory(c.fields.get("method"), "处置方式");
-        batch.putAll(map("disposed", amount, "receipt", receipt, "method", method));
+        batch.putAll(map("disposed", amount, "disposedAt", c.now, "receipt", receipt, "method", method));
         return method + " · " + measure(amount) + " 吨 · " + receipt;
     }
 

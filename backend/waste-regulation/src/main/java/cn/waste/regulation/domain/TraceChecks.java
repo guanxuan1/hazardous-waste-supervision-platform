@@ -75,6 +75,6 @@ final class TraceChecks {
                 : label + " " + delta.setScale(3, RoundingMode.HALF_UP).toPlainString()
                   + " 吨，绝对值超过演示限值 " + limit.toPlainString() + " 吨")
                 + "，核对 " + String.join("、", refs);
-        AlertWorkflow.alert(c, b, label, reason, "中风险", c.id, c.id + "/" + label, "", true);
+        AlertWorkflow.alert(c, b, label, reason, RegulationPolicy.grade(b), c.id, c.id + "/" + label, "", true);
     }
 }
