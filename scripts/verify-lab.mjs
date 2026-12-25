@@ -1,6 +1,7 @@
 // Run after building the backend. Start a private server and exercise only a new temporary database.
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -8,6 +9,7 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { once } from 'node:events'
 
 const city = process.argv.includes('--dongguan')
+const ports = process.argv.includes('--ports')
 const dir = await mkdtemp(join(tmpdir(), 'waste-lab-'))
 const server = spawn(
   'java',
@@ -44,18 +46,19 @@ try {
   )
   const sessions = new Map()
   const admin = '演示管理员'
-  async function login(account) {
+  async function login(account, password = users.get(account), session) {
     const res = await fetch(base + 'account/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ account, password: users.get(account) }),
+      body: JSON.stringify({ account, password }),
     })
     assert.equal(res.status, 200, account + ' login')
     const { user } = (await res.json()).data
-    sessions.set(user.role, res.headers.get('set-cookie').split(';')[0])
+    const key = session || (user.role === '审批员' ? user.role + user.zone : user.role)
+    sessions.set(key, res.headers.get('set-cookie').split(';')[0])
     return user
   }
-  for (const id of ['demo00', 'demo01', 'demo02', 'demo03', 'demo04', 'demo05', 'demo06', 'demo07', 'demo08'])
+  for (const id of ['demo00', 'demo01', 'demo02', 'demo03', 'demo04', 'demo05', 'demo06', 'demo07', 'demo08','demo10','demo11'])
     await login(id)
   async function request(path, body, expected = 200, role = admin) {
     const headers = role ? { Cookie: sessions.get(role) } : {}
@@ -75,10 +78,12 @@ try {
   async function act(action, key, id, fields, role, expected = 200, version = state.version) {
     // The seed task belongs to a different enterprise, driver and center than the three demo tenants.
     const actor = ['企业经办人', '驾驶员', '处置员'].includes(role) && expected !== 403 ? admin : role
-    const next = await request('action', { version, action, key, id, fields, role: actor }, expected, actor)
+    const session = actor === '审批员' ? actor + state.data[key].find((r) => r.id === id).zone : actor
+    const next = await request('action', { version, action, key, id, fields, role: actor }, expected, session)
     if (expected === 200) {
       assert.equal(next.version, state.version + 1)
-      state = next
+      // Cross-zone test setup needs a complete fixture after a scoped action response.
+      state = actor === admin ? next : await request('state')
     } else assert.equal((await request('state')).version, state.version)
   }
   if (city) {
@@ -134,13 +139,11 @@ try {
       assert.ok(visible.dossiers.every((r) => [r.company, r.destination].includes(org.name)))
       calls += 2
     }
-    const visitor = await request('state', undefined, 200, null)
-    assert.equal(visitor.data.companies.length, 50)
-    assert.equal(visitor.waterOutlook.version, visitor.version)
-    assert.equal(visitor.waterOutlook.rows.length, 47)
-    assert.ok(visitor.waterOutlook.rows.some((r) => r.days === 30 && r.generatedWeekT !== r.pickupWeekT))
-    assert.ok(visitor.data.companies.every((c) => !/\d/.test(c.phone)))
-    assert.equal(visitor.data.users.length, 0)
+    assert.equal(await request('state', undefined, 401, null), null)
+    assert.equal(state.data.companies.length, 50)
+    assert.equal(state.waterOutlook.version, state.version)
+    assert.equal(state.waterOutlook.rows.length, 47)
+    assert.ok(state.waterOutlook.rows.some((r) => r.days === 30 && r.generatedWeekT !== r.pickupWeekT))
   }
   const forecast = () => request('models/forecast')
   const trace = (ref) => request('trace?ref=' + encodeURIComponent(ref))
@@ -166,7 +169,113 @@ try {
     .filter((b) => b.status === '待派车')
     .map((b) => b.id)
     .sort()
+  const policy = { objectClass: '实验室废液', route: '液态危险废物', note: '模拟鉴别报告及名录核对' }
+  const classify = (id, key='batches', fields=policy) => act('classify',key,id,fields,'审批员')
+  const permit = async (id,key='batches') => {
+    const row = state.data[key].find(r=>r.id===id)
+    const fields={ destination:row.destination, scope:row.code||row.waterType, expiry:'2029-01-01', note:'虚构许可及适用范围' }
+    await act('verifyPermit',key,id,{...fields,scope:'错误范围'},'审批员',409)
+    await act('verifyPermit',key,id,fields,'审批员')
+    if (key==='batches') await act('collect',key,id,{kind:'monitor',source:'PRE',recordId:id,
+      at:'2026-01-01T10:00:00',levelPct:65,calibratedUntil:'2029-01-01',online:true},'运维员')
+  }
+  const photo = (id,key='batches') => act('upload',key,id,{purpose:'现场影像', name:'site.png',
+    dataURL:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='},admin)
+  assert.equal(state.matrix.length,5)
+  await request('models/dispatch?ids='+ids[0],undefined,409)
+  for (const id of ids) {
+    const r=state.data.batches.find(b=>b.id===id)
+    await classify(id,'batches',{ ...policy,objectClass:r.code==='900-047-49'?'实验室废液':'液态危险废物' })
+    await permit(id)
+  }
+  await request('models/dispatch?ids='+ids.join(','),undefined,409)
+  const branchUser=state.data.users.find(u=>u.account==='demo06')
+  const zone=branchUser.zone
+  async function inspectionArea(area) {
+    if (state.data.users.find(u=>u.account==='demo06').zone!==area) {
+      await act('save','users',branchUser.id,{zone:area},admin)
+      await login('demo06')
+    }
+  }
+  for(const a of state.data.alerts.filter(a=>ids.includes(a.batch)&&a.status==='待核查')){
+    await inspectionArea(a.zone)
+    await act('inspect','alerts',a.id,{owner:'样本现场核查',note:'逐项核对'},'核查员')
+    await act('close','alerts',a.id,{note:'试点复核完成'},admin)
+  }
+  await inspectionArea(zone)
   const proposal = await optimize(ids)
+  if (ports) {
+    const seed = JSON.parse(await readFile(
+      'backend/waste-regulation/src/main/resources/demo/' + (city ? 'dongguan' : 'state') + '.json', 'utf8',
+    ))
+    const org = seed.companies.find(c => c.type === '处置单位' && c.zone === '东部园区')
+    const ownerPassword = randomUUID()
+    const employeePassword = randomUUID()
+    await login(org.name, org.phone, 'owner')
+    await request('account/update', { currentPassword: org.phone, password: ownerPassword }, 200, 'owner')
+    await login(org.name, ownerPassword, 'owner')
+    await request('account/employees', {
+      account: 'local-agent', name: '演示调度', phone: org.phone, role: '调度员', password: employeePassword,
+    }, 200, 'owner')
+    const staff = await login('local-agent', employeePassword, 'local')
+    assert.equal(staff.companyId, org.id)
+    assert.equal(staff.role, '调度员')
+    const view = async (key) => request('state', undefined, 200, key)
+    const cityDispatch = await view('调度员')
+    assert.equal(cityDispatch.current.type, 'platform')
+    assert.ok(!cityDispatch.current.companyId)
+    assert.equal(cityDispatch.data.batches.length, state.data.batches.length)
+    const operation = await view('运维员')
+    assert.equal(operation.data.companies.length, state.data.companies.length)
+    assert.equal(operation.data.users.length, 0)
+    const west = await view('处置员')
+    assert.equal(west.current.zone, '西部园区')
+    assert.equal(west.current.companyId, west.data.companies[0].id)
+    const driver = await view('驾驶员')
+    assert.equal(driver.data.people.length, 1)
+    assert.ok(driver.data.batches.every(b => b.driver === driver.current.name))
+    const local = await view('local')
+    for (const scoped of [west, local, await view('owner')]) {
+      const name = scoped.current.company
+      assert.ok(scoped.data.batches.length && scoped.data.batches.every(b => b.destination === name))
+      assert.ok(scoped.data.dossiers.every(d => d.destination === name || d.company === name))
+      assert.ok(scoped.data.people.every(p => p.company === name))
+      assert.ok(scoped.data.vehicles.length && scoped.data.vehicles.every(v =>
+        scoped.data.people.some(p => p.name === v.driver && p.role === '驾驶员')))
+      assert.equal(scoped.data.users.length + scoped.data.logs.length, 0)
+    }
+    const own = local.data.batches.find(b => ids.includes(b.id))
+    const other = west.data.batches.find(b => ids.includes(b.id))
+    for (const role of ['审批员东部园区', '审批员西部园区', '审批员北部园区', '核查员', '复核员']) {
+      const branch = await view(role)
+      for (const key of ['companies', 'people', 'sites', 'vehicles', 'batches', 'alerts', 'dossiers', 'messages', 'reports'])
+        assert.ok(branch.data[key].every(r => r.zone === branch.current.zone), role + ' ' + key)
+      assert.ok(branch.data.companies.length && branch.data.batches.length)
+      assert.equal(branch.data.messages.length, state.data.messages.filter(m => m.zone === branch.current.zone).length)
+      const hidden = branch.current.zone === own.zone ? other : own
+      await request('trace?ref=' + hidden.id, undefined, 404, role)
+      await request('action', {
+        version: state.version, key: 'batches', action: 'approve', id: hidden.id, fields: {},
+      }, 403, role)
+    }
+    const ownPlates = new Set(local.data.vehicles.map(v => v.plate))
+    const manual = (id, status) => request('models/dispatch?manual=true&ids=' + id, undefined, status, 'local')
+    const preview = await manual(own.id, 200)
+    const plates = [...Object.keys(preview.choices), ...Object.keys(preview.excluded)]
+    assert.ok(plates.length && plates.every(p => ownPlates.has(p)))
+    await manual(other.id, 404)
+    await request('trace?ref=' + other.id, undefined, 404, 'local')
+    const deny = (key, action, id, fields) =>
+      request('action', { version: state.version, key, action, id, fields }, 403, 'local')
+    const foreignTruck = west.data.vehicles[0]
+    await deny('batches', 'adoptPlan', '', { ids: [own.id, other.id], metric: 'km' })
+    await deny('batches', 'assignMany', '', { assignments: [{ id: own.id, plate: foreignTruck.plate }] })
+    await deny('batches', 'rebook', own.id, { destination: other.destination, slot: own.slot, note: '改约' })
+    await deny('batches', 'receive', own.id, {})
+    await deny('vehicles', 'save', foreignTruck.id, { volume: 1 })
+    await deny('vehicles', 'save', local.data.vehicles[0].id, { driver: foreignTruck.driver })
+    assert.equal((await request('state')).version, state.version)
+  }
   assert.deepEqual(proposal.plans.map((p) => p.metric), ['km', 'mins', 'balanced'])
   assert.ok(proposal.plans[0].km <= proposal.plans[1].km)
   assert.ok(proposal.plans[1].mins <= proposal.plans[0].mins)
@@ -214,7 +323,7 @@ try {
     receiver = '处置员'
   await act('adoptPlan', 'batches', '', { ids, metric: 'km' }, company, 403)
   await act('adoptPlan', 'batches', '', { ids: [ids[0], ids[0]], metric: 'km' }, dispatch, 400)
-  assert.deepEqual(state.forecast, initial)
+  assert.deepEqual(state.forecast,await forecast())
   const unauth = {
     version: state.version,
     key: 'batches',
@@ -256,6 +365,10 @@ try {
       company,
     )
     const id = state.data.batches.find((b) => b.manifest === manifest).id
+    assert.equal(state.data.batches.find(b=>b.id===id).status,'待定性暂存/核查')
+    await batch('approve',id,{},'审批员',409)
+    await batch('reconcile',id,{note:'禁止提前'},receiver,409)
+    await classify(id)
     await batch('approve', id, { note: '审核通过' }, '审批员')
     await batch(
       'book',
@@ -263,6 +376,7 @@ try {
       { slot, destination: city ? '东莞东部处理中心（模拟）' : '东部资源再生中心', ...extra },
       company,
     )
+    await permit(id)
     return id
   }
   const slot = '2026-12-18 10:00–12:00'
@@ -286,25 +400,31 @@ try {
   const vehicles = await request('models/dispatch?manual=true&ids=' + id, undefined, 200, dispatch)
   assert.equal(vehicles.version, state.version)
   assert.deepEqual(vehicles.choices[vehicles.recommended].order, [id])
-  await batch('adoptPlan', '', { ids: [id], metric: 'mins' }, dispatch)
+  const plans=await optimize([id])
+  const best=plans.plans.filter(p=>p.feasible).sort((a,b)=>b.score-a.score)[0]
+  const alternative=plans.plans.find(p=>p.metric!==best.metric)
+  await batch('adoptPlan','',{ids:[id],metric:alternative.metric},dispatch,400)
+  await batch('adoptPlan', '', { ids: [id], metric: 'mins', note:'演示选择用时方案' }, dispatch)
   let chain = await trace('LD-LAB')
   assert.equal(chain.weeklyPlan.id, decision.id)
   assert.equal(chain.weeklyPlan.result.week, prediction.week)
-  await request('trace?ref=LD-LAB', undefined, 404, null)
+  assert.equal(await request('trace?ref=LD-LAB', undefined, 401, null), null)
   await request('trace?ref=LD-LAB', undefined, 404, company)
   await request('models/dispatch?ids=' + id, undefined, 404, company)
   const limited = await request('models/forecast', undefined, 200, company)
   assert.ok(limited.rows.length && limited.rows.every((s) => s.company !== site.company))
-  assert.deepEqual(await request('models/forecast', undefined, 200, null), initial)
+  assert.equal(await request('models/forecast', undefined, 401, null), null)
   assert.equal(chain.batch.dispatchDecision.metric, 'mins')
   const task = chain.task
   assert.equal((await trace(task)).batch.id, id)
   await batch('handover', id, { handover: 2 }, driver, 409)
   await batch('driverNode', id, { node: '接单' }, driver)
   await batch('driverNode', id, { node: '到达' }, driver)
+  await batch('handover', id, { handover: 2 }, driver,409)
+  await photo(id)
   await batch('handover', id, { handover: 2 }, driver)
   await batch('receive', id, { received: 2 }, receiver, 409)
-  await batch('driverNode', id, { node: '离开' }, driver)
+  await batch('driverNode', id, { node: '离开' }, driver,409)
   assert.equal((await trace(id)).batch.handoverSource, '未登记')
   const at = (await trace(id)).batch.handoverAt
   const collect = (kind, source, recordId, extra, role = '运维员', status = 200) =>
@@ -328,6 +448,7 @@ try {
   assert.equal((await trace(id)).evidence.closed, false)
   await collect('level', 'LEVEL-METER', 'V1', flow)
   await collect('duration', 'TIMER', 'D1', { ...quality, task, minutes: 10 })
+  await batch('driverNode', id, { node: '离开' }, driver)
   await collect(
     'ledger',
     'ERP',
@@ -350,13 +471,14 @@ try {
   await batch('dispose', id, { disposed: 2, receipt: 'HZ-LAB', method: '示例处置' }, receiver, 400)
   assert.equal((await trace('HZ-LAB')).invalidReference, true)
   await batch('dispose', id, { disposed: 2, receipt: 'HZ-NEW', method: '示例处置' }, receiver)
+  await batch('link',id,{manifest:'LD-LAB',manifestStatus:'已确认',manifestWeight:2},company)
   for (const party of [company, driver, receiver])
     await collect('confirm', 'MANIFEST', party, { party, manifest: 'LD-LAB', receipt: 'HZ-NEW' }, party)
   await batch(
     'upload',
     id,
     {
-      name: 'demo.png',
+      purpose:'处置凭证', name: 'demo.png',
       note: '演练凭证',
       dataURL:
         'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=',
@@ -364,16 +486,22 @@ try {
     receiver,
   )
   assert.equal((await trace(id)).closed, false)
+  await batch('reconcile',id,{note:'复核前不可结算'},receiver,409)
   await act('inspect', 'alerts', alert, { owner: '演示人员', note: '补交有效回执' }, '核查员')
   await act('close', 'alerts', alert, { note: '复核当前签收与回执' }, '复核员')
   chain = await trace(alert)
-  assert.equal(chain.complete, 12)
+  assert.equal(chain.complete, 15, JSON.stringify(chain.evidence))
   assert.equal(chain.closed, true)
   assert.equal(chain.evidence.validSources, 5)
   assert.equal(chain.evidence.calibrated, true)
   assert.deepEqual(state.data.batches.find((b) => b.id === id).evidence, chain.evidence)
   assert.notEqual((await forecast()).rows.find((x) => x.siteId === site.id).week, prediction.week)
-  await batch('link', id, { manifest: 'LD-LAB', manifestStatus: '已确认', manifestWeight: 2 }, company)
+  await batch('settle',id,{note:'禁止跳步'},company,409)
+  await batch('reconcile',id,{note:'清单复核'},receiver)
+  await batch('settle',id,{note:'数量一致'},company)
+  await batch('settle',id,{note:'禁止重复'},company,409)
+  await batch('link', id, { manifest: 'LD-LAB', manifestStatus: '已办结', manifestWeight: 2 }, company)
+  assert.equal(state.data.batches.find(b=>b.id===id).billing,'待更正')
   const changed = await trace(id)
   assert.equal(changed.batch.manifestWeight, 2)
   assert.deepEqual(changed.confirmed, [])
@@ -382,7 +510,7 @@ try {
   assert.equal((await trace(id)).evidence.conflict, true)
   assert.equal(state.data.batches.find((b) => b.id === id).evidence.closed, false)
   assert.equal((await trace(id)).openCases, 1)
-  await batch('adoptPlan', '', { ids, metric: 'km' }, dispatch)
+  await batch('adoptPlan', '', { ids, metric: 'km', note:'合并里程方案' }, dispatch)
   assert.ok(ids.every((id) => state.data.batches.find((b) => b.id === id).status === '已派车'))
   const shared = proposal.plans[0].groups.find((g) => g.order.length > 1)
   const [start, second] = shared.order
@@ -392,7 +520,13 @@ try {
   await batch('driverNode', start, { node: '接单' }, driver)
   await batch('driverNode', start, { node: '到达' }, driver)
   await batch('setRoute', second, { metric: 'mins' }, dispatch, 409)
+  await photo(start)
+  await batch('link',start,{manifest:'LD-SHARED',manifestStatus:'办理中'},company)
   await batch('handover', start, { handover: member(start).amount }, driver)
+  const sharedTask=(await trace(start)).task
+  for(const kind of ['flow','scale','level','duration']) await batch('collect',start,
+    {...flow,task:sharedTask,kind,source:'SHARED-'+kind,recordId:start,at:member(start).handoverAt,
+      value:member(start).amount,unit:kind==='scale'?'t':'m3',minutes:12},'运维员')
   await batch('driverNode', start, { node: '离开' }, driver)
   assert.equal(member(start).tripWait, '待同车取运完成')
   await batch('receive', start, { received: member(start).handover }, receiver, 409)
@@ -457,6 +591,7 @@ try {
   assert.ok(tenantBatch && created.data.batches.every((r) => r.company === own.company))
   state = await request('state')
   await act('save', 'dossiers', '', { ...weekly, decision: '不采纳' }, dispatch)
+  await classify(tenantBatch.id)
   await batch('approve', tenantBatch.id, {}, '审批员')
   await batch(
     'book',
@@ -485,7 +620,7 @@ try {
   await act('save', 'vehicles', available.id, { availableFrom: '10:00', availableTo: '12:00' }, dispatch)
   const exactFit = await optimize([volume])
   assert.ok(exactFit.plans.every((p) => p.feasible && p.groups[0].volumeChecked))
-  await batch('adoptPlan', '', { ids: [volume], metric: 'km' }, dispatch)
+  await batch('adoptPlan', '', { ids: [volume], metric: 'km', note:'演示选择里程' }, dispatch)
   assert.equal((await trace(volume)).batch.plate, available.plate)
   await act(
     'save',
@@ -509,19 +644,37 @@ try {
     const pickup = state.data.dossiers.find((d) => d.kind === 'pickup' && d.status === '草稿')
     const fields = { actualDay: state.today, actual: 2, sourceLabel: '东莞测试计量' }
     await act('receive', 'dossiers', pickup.id, fields, receiver, 400)
+    await act('requestCheck', 'dossiers', pickup.id, {}, company)
+    await classify(pickup.id,'dossiers',{objectClass:'零散工业废水',route:'零散工业废水',note:'演示转移依据'})
+    await permit(pickup.id,'dossiers')
     await act('submit', 'dossiers', pickup.id, {}, company)
     await act(
       'approve',
       'dossiers',
       pickup.id,
-      { carrier: pickup.destination, plate: '粤S·T0001', driver: '王磊', licence: 'DG-001' },
+      { carrier: pickup.destination, plate: '粤S·T0001', driver: '王磊', licence: 'DG-001', note:'按收水合同指定承运人' },
       receiver,
     )
+    await act('collect','dossiers',pickup.id,fields,driver,409)
+    await photo(pickup.id,'dossiers')
     await act('collect', 'dossiers', pickup.id, fields, driver)
     await act('receive', 'dossiers', pickup.id, { ...fields, actual: 1.85 }, receiver)
     assert.equal(state.data.dossiers.find((d) => d.id === pickup.id).status, '已接收')
     assert.ok(state.data.alerts.some((a) => a.source === pickup.id && a.type === '收水联单量差'))
     await act('receive', 'dossiers', pickup.id, fields, receiver, 400)
+  }
+  if (ports) {
+    const extra = await create('LD-LOCAL', 1, '2026-12-21 09:00–15:00')
+    const plan = await request('models/dispatch?ids=' + extra, undefined, 200, 'local')
+    assert.ok(plan.plans.some(p => p.feasible))
+    const assigned = await request('action', {
+      version: state.version, key: 'batches', action: 'adoptPlan', id: '',
+      fields: { ids: [extra], metric: 'km', note: '本单位车辆派车' },
+    }, 200, 'local')
+    const task = assigned.data.batches.find(b => b.id === extra)
+    assert.equal(task.status, '已派车')
+    assert.ok(assigned.data.vehicles.some(v => v.plate === task.plate && v.driver === task.driver))
+    console.log('四端账号、分局辖区、处置单位车辆与调度、跨单位拒绝验证通过')
   }
   console.log(
     JSON.stringify({

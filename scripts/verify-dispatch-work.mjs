@@ -81,6 +81,23 @@ try {
     assert.equal((await response).status(), 200)
     await ui('.ds-sync button:enabled').waitFor()
   }
+  // Prepare genuine admission records in this private database. The UI must not bypass missing records.
+  async function register(id,action,fields) {
+    const current=await read()
+    const res=await page.request.post(base+'action',{data:{account,role:actor.role,version:current.version,
+      action,key:'batches',id,fields}})
+    const result=await res.json()
+    assert.equal(res.status(),200,result.message)
+    return result.data
+  }
+  const candidate=(await read()).data.batches.find(r=>r.status==='待派车')
+  await register(candidate.id,'classify',{objectClass:'实验室废液',route:'液态危险废物',note:'试点判定表'})
+  await register(candidate.id,'verifyPermit',{scope:candidate.code,destination:candidate.destination,
+    expiry:'2028-01-01',note:'核对许可'})
+  const valid={calibratedUntil:'2029-01-01',online:true,pumpInterrupted:false,stable:true,postureOk:true,
+    uncertaintyT:0.01,uncertaintyBasis:'示例标定'}
+  await register(candidate.id,'collect',{...valid,kind:'monitor',at:'2026-01-01T08:00:00',source:'PRE',recordId:'M1',levelPct:50})
+  await register(candidate.id,'link',{manifest:'UI-LD-01',manifestStatus:'办理中'})
   await page.goto(url)
   await ui('.dw-stages').waitFor()
   await field('模块设置').click()
@@ -217,6 +234,17 @@ try {
   ]
   let state = result
   for (const [button, event, status, key, value] of actions) {
+    if(button==='现场交接'){
+      state=await register(first.id,'upload',{purpose:'现场影像',name:'test.png',
+        dataURL:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='})
+      await refresh()
+    }
+    if(button==='离开'){
+      for(const kind of ['scale','level','flow','duration'])state=await register(first.id,'collect',{...valid,
+        kind,source:'TARGET-'+kind,recordId:first.id,at:task(state).handoverAt,task:task(state).task,minutes:12,
+        value:handover,unit:kind==='scale'?'t':'m3',densityKgM3:1000,basis:'样本密度'})
+      await refresh()
+    }
     await ui('.tc-action').getByText(button, { exact: true }).click()
     if (key) {
       await ui('.ds-inline select[name=weightSource]').selectOption('过磅单')
