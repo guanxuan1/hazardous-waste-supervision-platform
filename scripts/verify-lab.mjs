@@ -642,7 +642,7 @@ try {
   assert.equal(unknown.frequency, null)
   if (city) {
     const pickup = state.data.dossiers.find((d) => d.kind === 'pickup' && d.status === '草稿')
-    const fields = { actualDay: state.today, actual: 2, sourceLabel: '东莞测试计量' }
+    const fields = { actualDay: state.today, actualType: pickup.waterType, actual: 2, sourceLabel: '东莞测试计量' }
     await act('receive', 'dossiers', pickup.id, fields, receiver, 400)
     await act('requestCheck', 'dossiers', pickup.id, {}, company)
     await classify(pickup.id,'dossiers',{objectClass:'零散工业废水',route:'零散工业废水',note:'演示转移依据'})
@@ -655,6 +655,8 @@ try {
       { carrier: pickup.destination, plate: '粤S·T0001', driver: '王磊', licence: 'DG-001', note:'按收水合同指定承运人' },
       receiver,
     )
+    await act('acceptPickup', 'dossiers', pickup.id, {}, driver)
+    await act('arrivePickup', 'dossiers', pickup.id, {}, driver)
     await act('collect','dossiers',pickup.id,fields,driver,409)
     await photo(pickup.id,'dossiers')
     await act('collect', 'dossiers', pickup.id, fields, driver)
