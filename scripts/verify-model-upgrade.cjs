@@ -15,6 +15,7 @@ async function main() {
     if (process.env.WASTE_CAPTURE) await page.screenshot({path: 'logs/model-' + name + '.png'})
   }
   try {
+    await require('./fixtures/sign-in.cjs')(page, base)
     const state = (await (await page.request.get(base + '/api/v1/state')).json()).data
     await go('cockpit/screen')
     await ui('.dw-evidence button').last().click()

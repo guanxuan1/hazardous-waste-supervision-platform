@@ -9,6 +9,7 @@ async function verify() {
   const errors = []
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 960 }, reducedMotion: 'reduce' })
+    await require('./fixtures/sign-in.cjs')(page, base)
     page.setDefaultTimeout(12000)
     page.on('pageerror', (error) => errors.push(error.message))
     page.on('response', (res) => {
