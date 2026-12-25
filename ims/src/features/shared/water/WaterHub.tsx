@@ -129,7 +129,7 @@ export default function WaterHub({ context: c, target, pick, close, login }: Pro
           <button onClick={() => pick({ kind: 'inbox' })}>← 返回收件箱</button>
           <span>当前单据　{id}</span>
         </div>}
-        {kind === 'inbox' ? <WaterInbox context={{ ...c, data: { ...c.data, dossiers: tasks } }} />
+        {kind === 'inbox' ? <WaterInbox initialKind={target.group} context={{ ...c, data: { ...c.data, dossiers: tasks } }} />
           : kind === 'messages' ? <OperationPage context={c} render={waterNotices} />
           : kind === 'registration' ? (review ? <RegistrationReview focusId={id} /> : <p role="status">仅审批岗位可办理入驻审核。</p>)
           : evidence ? <section className="gov ledger"><Task r={evidence} c={c} focus /></section>

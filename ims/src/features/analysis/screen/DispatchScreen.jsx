@@ -125,10 +125,10 @@ export function DispatchScreen({ snapshot, current, entry, renderNavigation, ine
   function openTasks(taskCenter = {}, nextZone = zone) {
     scene.enter('center', { taskCenter, zone: nextZone })
   }
-  function openWater(kind, id) {
+  function openWater(kind, id, group) {
     setTour(false)
     setDrawer('')
-    openWaterHub(kind, id)
+    openWaterHub(kind, id, group)
   }
   function openRisk(issue) {
     scene.enter(
@@ -575,7 +575,7 @@ export function DispatchScreen({ snapshot, current, entry, renderNavigation, ine
         ) : (
           <>
             {!pure && !forecasting && !selection?.work && (
-              dashboard ? <CockpitSummary items={kpis} model={model} openWater={openWater} /> : <DispatchKpis items={kpis} />
+              dashboard ? <CockpitSummary items={kpis} model={model} current={current} openWater={openWater} /> : <DispatchKpis items={kpis} />
             )}
             <div className="ds-main">
               {showLeft && (

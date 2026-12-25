@@ -1,28 +1,35 @@
 import { Icon } from '../../../components/icons/Icon'
 
-export function CockpitSummary({ items, model, openWater }) {
+export function CockpitSummary({ items, model, current, openWater }) {
   const { awaitingAcceptance, zone } = model
-  const next = awaitingAcceptance[0]
+  const role = current?.role
+  const driver = role === '驾驶员'
+  const operator = role === '处置员'
+  const personal = driver || operator || (role === '调度员' && current.companyId)
+  const queue = personal ? model.tickets.filter(row => row.mine) : awaitingAcceptance
+  const next = queue[0]
+  const label = driver ? '我的收水' : operator ? '收水办理' : '拉水申请'
+  const action = personal ? next?.taskLabel || '查看任务' : '受理调度'
   return (
     <div className="dw-cockpit-summary">
       <DispatchKpis items={items} />
       <nav className="dw-water-actions" aria-label="废水收运">
         <button
           className="dw-water-pickup"
-          onClick={() => openWater('pickup')}
+          onClick={() => personal ? openWater('inbox', undefined, 'pickup') : openWater('pickup')}
           aria-haspopup="dialog"
-          title={(zone || '全部园区') + ' · 已提交处理中心，等待回复或派车的拉水申请'}
+          title={(zone || '全部园区') + (personal ? ' · 本人待办的收水联单' : ' · 已提交处理中心，等待回复或派车的拉水申请')}
         >
-          <span><Icon name="Droplets" size={15} />拉水申请</span>
-          <span>待受理 <b>{awaitingAcceptance.length}</b> 单</span>
+          <span><Icon name="Droplets" size={15} />{label}</span>
+          <span>{personal ? '待办' : '待受理'} <b>{queue.length}</b> 单</span>
         </button>
         <button
           className="dw-water-dispatch"
           onClick={() => openWater('pickup', next?.id)}
           aria-haspopup="dialog"
-          title={next ? '先查看最早提交的申请 · ' + next.id + ' · ' + next.company : '当前无待受理申请，查看拉水申请列表'}
+          title={next ? action + ' · ' + next.id + ' · ' + next.company : '当前无待办，查看拉水申请列表'}
         >
-          受理调度 <Icon name="ArrowRight" size={13} />
+          {action.length > 5 ? '去办理' : action} <Icon name="ArrowRight" size={13} />
         </button>
         <button className="dw-water-manifest" onClick={() => openWater('manifest')} aria-haspopup="dialog">
           <Icon name="FileCheck2" size={13} /> 查看联单

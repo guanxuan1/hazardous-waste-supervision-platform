@@ -2,6 +2,6 @@
 export const waterHubEvent = 'workspace:water'
 export type WaterTarget = { kind: string; id?: string; group?: string }
 
-export function openWaterHub(kind: string, id?: string) {
-  window.dispatchEvent(new CustomEvent<WaterTarget>(waterHubEvent, { detail: { kind, id } }))
+export function openWaterHub(kind: string, id?: string, group?: string) {
+  window.dispatchEvent(new CustomEvent<WaterTarget>(waterHubEvent, { detail: { kind, id, group } }))
 }

@@ -10,14 +10,14 @@ import './water-inbox.css'
 
 const pageSize = 8
 
-export function WaterInbox({ context: c }: View) {
+export function WaterInbox({ context: c, initialKind = '' }: View & { initialKind?: string }) {
   const actor = c.current ?? c.role
   const kinds = waterKinds(actor).filter(k => Object.hasOwn(applicationTypes, k))
   const enterprise = c.role === '企业经办人'
   const supervisor = !c.current || c.can('运维员')
   const [filter, choose] = useState(!c.current ? '全部单据' : supervisor ? '待办理' : '待我办理')
   const [query, search] = useState('')
-  const [kind, select] = useState('')
+  const [kind, select] = useState(kinds.includes(initialKind) ? initialKind : '')
   const [page, turn] = useState(0)
   const groups: Record<string, (r: Application) => boolean> = {
     [supervisor ? '待办理' : '待我办理']: supervisor ? pendingTask : r => r.mine === true,
