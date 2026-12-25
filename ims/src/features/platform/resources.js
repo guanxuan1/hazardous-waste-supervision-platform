@@ -46,20 +46,28 @@ export const interfaces = {
 export const models = {
   key: 'models',
   title: '模型',
-  editors: ['运维员'],
-  statuses: ['启用', '停用', '未接入'],
+  // The overview drawer is read-only. Registration and review use dedicated commands.
   fields: [
     { key: 'name', label: '模型名称' },
-    suggested('type', '类型', ({ models }) => models.map((r) => r.type)),
+    { key: 'type', label: '模型类型' },
     { key: 'version', label: '模型版本' },
-    { key: 'note', label: '用途', type: 'textarea', required: false },
+    { key: 'purpose', label: '用途' },
+    { key: 'input', label: '输入' },
+    { key: 'output', label: '输出' },
+    { key: 'trainingData', label: '训练数据' },
+    { key: 'validationData', label: '验证数据' },
+    { key: 'performance', label: '性能指标' },
+    { key: 'boundary', label: '适用边界' },
+    { key: 'prohibited', label: '禁用场景' },
+    { key: 'monitoring', label: '监控指标' },
+    { key: 'exitCriteria', label: '退出条件' },
   ],
 }
 
 export const rules = {
   key: 'rules',
   title: '规则',
-  editors: ['运维员'],
+  // The platform overview is read-only. #rules owns the reviewed release workflow.
   statuses: ['启用', '停用', '待配置'],
   fields: [
     { key: 'name', label: '规则名称' },
@@ -69,6 +77,8 @@ export const rules = {
       required: false,
     }),
     { key: 'version', label: '版本' },
+    { key: 'flowState', label: '变更进度' },
+    { key: 'validUntil', label: '有效期至' },
   ],
 }
 

@@ -34,6 +34,16 @@ describe('按登录身份生成业务导航', () => {
     expect(canVisit('未知岗位', '#platform')).toBe(false)
     expect(modulesFor('未知岗位')).toEqual([])
   })
+  it.each(['审批员', '核查员', '复核员'])('%s 能进入分局的校验规则与模型页面，分类矩阵仍限中心端', (role) => {
+    const modules = modulesFor(role)
+    for (const path of ['#rules', '#models']) {
+      expect(canVisit(role, path)).toBe(true)
+      expect(activeModule(modules, path).name).toBe('智能校验与监管')
+      expect(canVisit('企业经办人', path)).toBe(false)
+      expect(canVisit('处置员', path)).toBe(false)
+    }
+    expect(canVisit(role, '#governance/matrix')).toBe(false)
+  })
   it.each(['访客', '未知岗位'])('%s 无工作台模块或可访问的业务链接', (role) => {
     expect(modulesFor(role)).toEqual([])
     for (const path of ['workbench', 'registry', 'notices', 'trace/PC-2612-086', 'cockpit/screen', 'water/pickup', 'supervision', 'analysis']) {

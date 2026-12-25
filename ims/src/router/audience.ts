@@ -47,7 +47,7 @@ const branch = [
     ['water/pickup', '收水核查'], ['governance/gate', '准入核查']),
   group('源头溯源', 'ScanLine', ...trace.filter(id => !['approval','water'].includes(id)), ['water/manifest', '收水联单']),
   group('收运监管', 'Truck', ['cockpit/screen', '收运监控'], ['outfall/pickup', '收水记录'], ...disposal, ['outfall/outlet', '排放记录']),
-  group('智能校验与监管', 'ShieldCheck', ...supervision, 'messages'),
+  group('智能校验与监管', 'ShieldCheck', ...supervision, 'rules', 'models', 'messages'),
   group('统计分析', 'ChartNoAxesCombined', ...analysis, ['water/monthly', '储水能耗']),
 ]
 const center = [
