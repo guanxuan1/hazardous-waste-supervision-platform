@@ -87,7 +87,7 @@ public final class BatchTrace {
         return map("closed", missing.isEmpty(), "complete", complete, "openCases", open,
                 "total",stages.size(),"meterReady", evidence.count()==5 && evidence.calibrated && !evidence.conflict,
                 "manifestReady",!missing.contains("联单确认"),"missing", missing, "validSources", evidence.count(), "conflict", evidence.conflict,
-                "calibrated", evidence.calibrated, "model", TraceChecks.VERSION);
+                "calibrated", evidence.calibrated, "intensity", IntensityCheck.range(b), "model", TraceChecks.VERSION);
     }
 
     private static Map<String,Object> stage(String name, boolean done, Object detail) {

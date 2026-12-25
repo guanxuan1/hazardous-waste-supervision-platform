@@ -200,7 +200,7 @@ try {
   for(const a of state.data.alerts.filter(a=>ids.includes(a.batch)&&a.status==='待核查')){
     await inspectionArea(a.zone)
     await act('inspect','alerts',a.id,{owner:'样本现场核查',note:'逐项核对'},'核查员')
-    await act('close','alerts',a.id,{note:'试点复核完成'},admin)
+    await act('close','alerts',a.id,{basis:'逐项核对现场记录与申报材料',conclusion:'试点复核完成'},admin)
   }
   await inspectionArea(zone)
   const proposal = await optimize(ids)
@@ -466,7 +466,7 @@ try {
   assert.equal(chain.openCases, 1)
   const alert = chain.issues[0].id
   await act('inspect', 'alerts', alert, { owner: '演示人员', note: '核对磅单' }, '核查员')
-  await act('return', 'alerts', alert, { note: '补交新回执' }, '复核员')
+  await act('return', 'alerts', alert, { basis: '签收与磅单差额', conclusion: '补交新回执' }, '复核员')
   await batch('correct', id, { received: 2, note: '核准签收' }, receiver)
   await batch('dispose', id, { disposed: 2, receipt: 'HZ-LAB', method: '示例处置' }, receiver, 400)
   assert.equal((await trace('HZ-LAB')).invalidReference, true)
@@ -488,9 +488,11 @@ try {
   assert.equal((await trace(id)).closed, false)
   await batch('reconcile',id,{note:'复核前不可结算'},receiver,409)
   await act('inspect', 'alerts', alert, { owner: '演示人员', note: '补交有效回执' }, '核查员')
-  await act('close', 'alerts', alert, { note: '复核当前签收与回执' }, '复核员')
+  await act('close', 'alerts', alert, { basis: '核对 HZ-NEW 与当前签收', conclusion: '记录一致' }, '复核员')
   chain = await trace(alert)
   assert.equal(chain.complete, 15, JSON.stringify(chain.evidence))
+  assert.equal(chain.issues[0].reviews.length, 2)
+  assert.match(chain.issues[0].reviews.at(-1).receipt, /HZ-NEW/)
   assert.equal(chain.closed, true)
   assert.equal(chain.evidence.validSources, 5)
   assert.equal(chain.evidence.calibrated, true)
