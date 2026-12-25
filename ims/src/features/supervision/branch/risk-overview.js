@@ -26,7 +26,7 @@ function waterReviews(c) {
     '</section>'
 }
 
-export default function SupervisionPage(c) {
+export default function renderOverview(c) {
   const { alerts, checks, batches } = c.data
   const open = alerts.filter((r) => r.status !== '已办结')
   const measured = batches.filter((r) => delta(r) != null)
