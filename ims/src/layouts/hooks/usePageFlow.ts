@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { titles, type RouteInfo } from '../../router/navigation'
 import { workbenchTitle } from '../../router/audience'
 import { useWorkspace } from '../../features/supervision/stores/workspace'
+import { workspaceNumber } from '../../../../frontend/src/components/account/loginWindows'
 
 // Lazily retain visited views, including each port's deep links, in the current account only.
 const initial: Record<string, RouteInfo> = {}
@@ -140,7 +141,9 @@ export function usePageFlow(request: RouteInfo) {
 
   useLayoutEffect(() => {
     const title = active === 'workbench' && user ? workbenchTitle(user) : titles[active]
-    document.title = title + ' · 危废监管平台'
+    const number = workspaceNumber()
+    const prefix = number && user ? '窗口 ' + number + ' · ' + user.role + ' · ' : ''
+    document.title = prefix + title + ' · 危废监管平台'
   }, [active, user])
   return { main, pages: Object.values(pages), active: pages[active] }
 }

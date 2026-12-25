@@ -114,7 +114,7 @@ export function FacilityScene() {
       last = 0,
       stepped = -Infinity
     const restore = () => {
-      if (location.hash === '#flow' || location.hash === '#login') return
+      if (location.hash === '#flow' || location.hash === '#login' || location.hash === '#collaboration') return
       const next = initialChapter()
       if (next === gallery) move(initial() - position.current)
       select(next, true)

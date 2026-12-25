@@ -2,10 +2,12 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { AccountDialog } from '../account/AccountDialog'
 import { getProfile, identityChanged, type AccountUser } from '../account/api'
 import { Icon } from '../Icon'
+import { workspaceNumber, workspaces } from '../account/loginWindows'
 import './login.css'
 
 function useSession() {
-  const [open, setOpen] = useState(() => location.hash === '#login')
+  const [open, setOpen] = useState<boolean | 'windows'>(() =>
+    location.hash === '#collaboration' ? 'windows' : location.hash === '#login')
   const [user, setUser] = useState<AccountUser | null>(null)
   const request = useRef<AbortController | null>(null)
   const sync = useCallback((next: AccountUser | null) => {
@@ -15,9 +17,9 @@ function useSession() {
 
   useEffect(() => {
     const login = () => {
-      if (location.hash !== '#login') return
+      if (location.hash !== '#login' && location.hash !== '#collaboration') return
+      setOpen(location.hash === '#collaboration' ? 'windows' : true)
       history.replaceState(history.state, '', location.pathname + location.search)
-      setOpen(true)
     }
     const refresh = () => {
       request.current?.abort()
@@ -43,7 +45,7 @@ function useSession() {
       setOpen(false)
       refresh()
     }
-    if (location.hash === '#login') login()
+    if (location.hash === '#login' || location.hash === '#collaboration') login()
     else refresh()
     window.addEventListener('hashchange', login)
     window.addEventListener('pageshow', restore)
@@ -74,6 +76,10 @@ export function usePortalSession() {
 
 export function Login() {
   const { user, open, setOpen, sync } = usePortalSession()
+  useEffect(() => {
+    const number = workspaceNumber()
+    if (number) document.title = '窗口 ' + number + ' · ' + (user?.role ?? workspaces[number - 1].name) + ' · 危废监管平台'
+  }, [user])
   return (
     <>
       <button
@@ -87,7 +93,7 @@ export function Login() {
         <Icon name="account" />
         <span>{user ? user.name : '登录'}</span>
       </button>
-      {open && <AccountDialog sync={sync} close={() => setOpen(false)} portal />}
+      {open && <AccountDialog key={String(open)} sync={sync} close={() => setOpen(false)} portal showWindows={open === 'windows'} />}
     </>
   )
 }
