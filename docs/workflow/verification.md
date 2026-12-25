@@ -1,5 +1,21 @@
 # 工程整理验收记录
 
+## 2026-12-25 批次校验与人工复核
+
+基于协作主线 `2dafdb9`，使用 Windows、JDK 21、Node.js 24、Edge 和独立临时 SQLite。页面索引核对了 8 组菜单、59 个页面和 11 个门户目标。`node scripts/workspace.mjs check` 完成门户、工作台和 Java 构建。在 ims 单独运行 `npm test`，9 个文件共 49 项通过。此次检出缺少门户及 Java 单测源码，服务端通过真实 HTTP 请求验证。
+
+| 在项目根用 node 执行 | 已验证内容 |
+| --- | --- |
+| `scripts/verify-rule-governance.mjs --browser` | 规则审批、试算、发布、回滚、旧版保护、越权及手机历史 |
+| `scripts/verify-model-registry.mjs --browser` | 模型卡登记、异人复核、拒绝、退役、版本与审计 |
+| `scripts/verify-trace-controls.mjs --browser` | 参数适用性及版本隔离、10% 和 30% 边界、零基数、三批历史趋势、风险与不确定度调节、五源冲突工单和证据 |
+| `scripts/verify-alert-review.mjs --browser` | 预警复核必填、账号防伪造、申诉、模拟移送、补证反馈及授权脱敏 |
+| `scripts/verify-lab.mjs --ports` 和追加 `--dongguan` | 默认及东莞库分别通过 362 和 387 次请求，15 节点闭环 |
+
+东莞初始临时库通过冒烟、监管、58 个普通工作台路由及调度大屏、地图和模块组合检查。6 批未完成准入时，`verify-dongguan-ui.cjs` 验证服务端阻止预演。在临时库按 `verify-lab.mjs` 的步骤补齐分类、许可、监测及工单复核后，`verify-model-upgrade.cjs`、`verify-dispatch-entries.cjs` 和 `verify-dispatch-screen.cjs` 核对现场时长、入口、授权方案与六种视口。另用隔离库验证派车至签收审计。
+
+四端菜单的普通及演示登录模式、企业入驻、分类矩阵、废水业务及 `verify-water-chain.mjs --browser` 六窗口收水交接均通过。上述结果不包含真实设备标定、线上流量灰度或外部执法系统对接。
+
 ## 四个演示入口与同端一致性 · 2026-12-25
 
 - 东莞独立临时库运行 `verify-account-menus.mjs` 的演示和普通模式，各 12 个账号。演示登录只提供四个入口。旧中文名仍能手工登录，未经授权的自动填密返回空。核对同端首页、菜单、常用业务、改密、触摸、键盘、退出及重载。服务端先计算在册企业档案缺项，运维员、平台调度员和管理员对相同档案的缺项判断一致。
