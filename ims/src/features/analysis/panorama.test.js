@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { flowLayout, splitRows } from './panorama'
-import { recorded, report } from './metrics'
+import { recorded, report, summary } from './metrics'
 
 const batches = [
   { zone: '东', destination: 'A', waste: '废液', amount: 6, received: 5 },
@@ -48,4 +48,25 @@ test('zone and date scope exclude returns, zero readings stay distinct from miss
   expect(flowLayout(recorded(batches, 'received'), 'received').right.map((n) => n.name)).toEqual(['A', 'B'])
   expect(flowLayout([rows[1]], 'received').links).toEqual([])
   expect(flowLayout([], 'amount')).toEqual({ left: [], right: [], links: [] })
+})
+
+test('operating totals include in-progress batches even when no evidence has closed', () => {
+  const scope = { zone: '东', span: 1, date: '2026-12-17' }
+  const base = { zone: '东', company: '甲', date: scope.date, amount: 3 }
+  const data = {
+    alerts: [],
+    companies: [],
+    batches: [
+      { ...base, status: '待审核' },
+      { ...base, status: '运输中', handover: 2 },
+      { ...base, status: '已处置', handover: 3, received: 3, disposed: 3, evidence: { closed: false } },
+      { ...base, status: '已退回' },
+      { ...base, status: '已签收', handover: 2, received: 2, date: '2026-12-16' },
+    ],
+  }
+  const { history, previous, ranking } = report(data, scope, 'amount')
+  expect(history[0]).toMatchObject({ amount: 9, handover: 5, received: 3, disposed: 3 })
+  expect(previous[0]).toMatchObject({ amount: 3, received: 2 })
+  expect(ranking[0]).toMatchObject({ name: '甲', amount: 9, disposed: 3 })
+  expect(summary(data, scope).values).toEqual([0, 9, 5, 3, 0])
 })
