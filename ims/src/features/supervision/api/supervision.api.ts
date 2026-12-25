@@ -38,6 +38,16 @@ interface UserRow extends Row {
   role: string
 }
 export interface Company extends Row {
+  registration?: {
+    id: string
+    kind: '新企业注册'
+    status: '通过审核'
+    company: string
+    companyId: string
+    zone: string
+    submittedAt: string
+    reviewedAt: string
+  }
   archiveMissing?: string[]
   scenario?: string
   type: string
