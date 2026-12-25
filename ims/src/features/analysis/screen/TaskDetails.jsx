@@ -171,6 +171,7 @@ function WorkflowAction({ row, c, openBatch }) {
   return (
     <>
       <strong>{title}</strong>
+      {active && <a href={'#governance/'+row.id}>{row.evidence?.photo?'补录计量与联单':'上传现场影像与核对联单'} →</a>}
       {previous && (
         <p>
           {previous.action} · {previous.time}
@@ -227,7 +228,12 @@ function CurrentAction({ row, c, startPlan, openBatch, openRisk }) {
         </button>
       )}
       {row.status === '待派车' ? (
-        <DispatchAction {...{ row, c, startPlan }} />
+        row.evidence?.preflight?.length ? <>
+          <strong>准入待补</strong>
+          <p>{row.evidence.preflight.join(' · ')}</p>
+          <a href={'#governance/'+row.id}>核对缺件与办理岗位 →</a>
+          {canBook(c)&&<button onClick={()=>c.next('rebook',row.id)}>调整预约</button>}
+        </> : <DispatchAction {...{ row, c, startPlan }} />
       ) : (
         <WorkflowAction {...{ row, c, openBatch }} />
       )}
@@ -362,13 +368,15 @@ function EvidenceStatus({ row, expanded }) {
   return (
     <details className="tc-evidence" open={expanded || outstanding || proof.conflict} key={row.id}>
       <summary>
-        <b>批次证据 · {proof.complete}/12</b>
+        <b>批次证据 · {proof.complete}/{proof.total}</b>
         <span className={outstanding || proof.conflict ? 'tc-warn' : ''}>{evidenceLabel(row)}</span>
       </summary>
       <p>
         有效来源 {proof.validSources}/5 · {proof.calibrated ? '有标定依据' : '不确定度待标定'} ·{' '}
         {proof.openCases} 单未结
       </p>
+      {proof.preflight?.length>0 && ['待派车','已派车'].includes(row.status) && <p className="tc-warn">暂停派车 · {proof.preflight.join('、')}</p>}
+      <a href={'#governance/' + row.id}>办理定性、资质和现场补证 →</a>
       {proof.missing.length > 0 && <p>尚未满足　{proof.missing.join('、')}</p>}
       <p>
         {proof.model} · {proof.closed ? '可计入闭环统计' : '暂不计入闭环统计'}。

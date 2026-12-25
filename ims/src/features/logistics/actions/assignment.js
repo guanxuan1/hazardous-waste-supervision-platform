@@ -42,6 +42,8 @@ function conflicts(blocked, canAssign) {
 }
 
 export async function offerAssignment(r, c, reassign = false) {
+  if(r.evidence?.preflight?.length) return c.modal('暂不可派车 · '+r.id,
+    '<p>'+esc(r.evidence.preflight.join('、'))+'</p><a class="btn primary" href="#governance/'+encodeURIComponent(r.id)+'">核对准入条件</a>')
   if (!c.can('调度员')) return c.toast('请由调度员办理')
   const label = reassign ? '改派' : '派车'
   const title = label + ' · ' + r.id
