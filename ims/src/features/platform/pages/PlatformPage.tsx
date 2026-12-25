@@ -9,6 +9,7 @@ import { ServiceArt } from '../ServiceArt'
 import { MetricArt } from '../MetricArt'
 import { Records, services, type Selection } from '../Records'
 import { atStage, batchPeriod, breakdown, countStatus } from '../overview'
+import { applications, overdue, pendingTask } from '../../workspace/water-tasks'
 
 const lastTime = (alert: Alert) => alert.events?.at(-1)?.time || alert.date
 const tone = ['blue', 'aqua', 'purple', 'gold', 'red']
@@ -32,6 +33,9 @@ export default function PlatformPage({ context: c }: View) {
   const devices = data.devices.filter(match)
   const online = countStatus(devices, '在线')
   const batches = batchPeriod(data.batches.filter(match), c.today, days)
+  const requests = batchPeriod(applications(data.dossiers).filter(match),c.today,days)
+  const pendingRequests = requests.filter(pendingTask)
+  const late = requests.filter(overdue)
   const ranking = breakdown(batches, 'company').slice(0, 5)
   const alerts = data.alerts.filter(match).sort((a, b) => lastTime(b).localeCompare(lastTime(a)))
   const period = days ? '近 ' + days + ' 天' : '全部批次'
@@ -73,6 +77,7 @@ export default function PlatformPage({ context: c }: View) {
     },
   ] as const
   function records(s: Selection) {
+    if (s.key==='dossiers') return s.queue==='late' ? late : s.queue==='pending' ? pendingRequests : requests
     if (s.key === 'batches' && s.stage) return atStage(batches, s.stage)
     if (s.key === 'batches')
       return batches.filter((row) => !s.group || (row[s.group] || '未分类') === s.value)
@@ -103,10 +108,10 @@ export default function PlatformPage({ context: c }: View) {
           </label>
           <label>
             <select aria-label="批次统计周期" value={days} onChange={(e) => setDays(Number(e.target.value))}>
-              <option value={0}>全部批次</option>
+              <option value={0}>全部时间</option>
               {[7, 14, 30].map((d) => (
                 <option key={d} value={d}>
-                  近 {d} 天批次
+                  近 {d} 天
                 </option>
               ))}
             </select>
@@ -140,6 +145,16 @@ export default function PlatformPage({ context: c }: View) {
             <MetricArt kind={m.key} />
           </button>
         ))}
+        <section className="pm-metric pm-aqua pm-water" aria-label="废水申请概览">
+          <MetricArt kind="water"/>
+          <button onClick={()=>open({key:'dossiers',title:'企业废水申请'})}>
+            <span>企业废水申请</span><strong>{requests.length}<small> 单</small></strong>
+          </button>
+          <div>
+            <button onClick={()=>open({key:'dossiers',title:'废水待办',queue:'pending'})}>待办 {pendingRequests.length}</button>
+            <button onClick={()=>open({key:'dossiers',title:'废水超时',queue:'late'})}>超时 {late.length}</button>
+          </div>
+        </section>
       </div>
       <div className="pm-grid">
         <Monitor sites={sites} open={open} />
@@ -229,7 +244,7 @@ export default function PlatformPage({ context: c }: View) {
           context={c}
           selection={selection}
           rows={records(selection)}
-          scope={(region || '全部园区') + (selection.key === 'batches' ? ' · ' + period : '')}
+          scope={(region || '全部园区') + (selection.key === 'batches' ? ' · ' + period : selection.key==='dossiers' ? ' · '+(days?'近 '+days+' 天':'全部时间') : '')}
           onClose={() => open(null)}
         />
       )}

@@ -189,8 +189,15 @@
   min-width: 0;
 }
 .pm-metrics {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
 }
+.pm-board .pm-metric.pm-water { align-items: stretch; gap: .25em }
+.pm-water > button { display:grid; justify-items: start; gap: .2em }
+.pm-water > div { display:flex; flex-wrap:wrap; column-gap:1em; font-size:.92em }
+.pm-water > div button:first-child,.pm-source-link { color:#6deaff }
+.pm-water > div button:last-child { color:#ffbb81 }
+.pm-water button:hover { text-decoration:underline }
+.pm-board .pm-water button:focus-visible { outline-offset:1px }
 .pm-grid {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.74fr) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1.08fr) minmax(0, 1fr);
@@ -1110,9 +1117,6 @@ body.ims dialog.pm-drawer::backdrop {
   .pm-board .pm-metric {
     grid-column: span 2;
   }
-  .pm-board .pm-metric:nth-child(n + 4) {
-    grid-column: span 3;
-  }
   .pm-metric em {
     font-size: 0.92em;
   }
@@ -1169,9 +1173,6 @@ body.ims dialog.pm-drawer::backdrop {
   }
   .pm-board .pm-metric:nth-child(n) {
     grid-column: auto;
-  }
-  .pm-board .pm-metric:last-child {
-    grid-column: span 2;
   }
   .pm-metric strong {
     font-size: 25px;

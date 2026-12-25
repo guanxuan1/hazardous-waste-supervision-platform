@@ -1,6 +1,6 @@
 import { useId } from 'react'
 
-// Separate facets keep the five illustrations crisp at any pixel density.
+// Separate facets keep the illustrations crisp at any pixel density.
 export function MetricArt({ kind }: { kind: string }) {
   const id = useId().replaceAll(':', '')
   const face = 'url(#' + id + 'face)'
@@ -72,6 +72,14 @@ export function MetricArt({ kind }: { kind: string }) {
         <circle cx="40" cy="26" r="1.3" />
       </g>
       <g className="pm-float">
+        {kind === 'water' && (
+          <g stroke="#cdfbff" strokeWidth="1.2">
+            <path d="M70 6C62 22 41 39 41 53a29 29 0 0 0 58 0C99 39 78 22 70 6Z" fill={face} />
+            <path d="M43 49q13-8 27 0t27 0A27 27 0 1 1 43 49Z" fill={side} />
+            <path d="M71 11c1 18 17 23 22 37q-7 5-17 2Z" fill={top} opacity=".65" stroke="none" />
+            <path d="M51 54q1 13 14 17m-10-35l-3 6" fill="none" stroke="white" strokeLinecap="round" strokeWidth="3.6"/>
+          </g>
+        )}
         {kind === 'companies' && (
           <>
             {tower(37, 43, 24)}

@@ -7,7 +7,7 @@ export function atStage(rows: Batch[], stage: Stage) {
   return rows.filter((row) => row[stage] != null)
 }
 
-export function batchPeriod(rows: Batch[], today: string, days: number) {
+export function batchPeriod<T extends Row>(rows: T[], today: string, days: number) {
   if (!days) return rows
   const start = new Date(today + 'T00:00:00Z')
   start.setUTCDate(start.getUTCDate() + 1 - days)
