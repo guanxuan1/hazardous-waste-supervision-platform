@@ -18,6 +18,10 @@ public record ReadRegistry(RegistryRepository repository) {
         return repository.read();
     }
 
+    public Registry state(Actor actor) {
+        return repository.readForState(actor);
+    }
+
     private Registry visible(Actor actor) {
         return AccessPolicy.view(state(), actor);
     }

@@ -49,8 +49,8 @@ public class WasteApplication {
     }
 
     @Bean
-    SqliteRegistry repository(Settings settings, ObjectMapper mapper) {
-        return new SqliteRegistry(settings.db(), mapper);
+    SqliteRegistry repository(Settings settings, ObjectMapper mapper, Environment env) {
+        return new SqliteRegistry(settings.db(), mapper, localDemo(env));
     }
 
     @Bean
@@ -72,11 +72,14 @@ public class WasteApplication {
     BootstrapPasswords initialPasswords(SqliteRegistry repository, Settings settings, Environment env) {
         String base = System.getenv().getOrDefault("LOCALAPPDATA", System.getProperty("user.home"));
         Path dir = Path.of(env.getProperty("waste.initial-dir", Path.of(base, "WasteSupervision").toString()));
-        boolean localDemo = env.getProperty("waste.demo-logins", Boolean.class, false)
+        return new LocalInitialPasswords(repository, dir, instance(settings), localDemo(env));
+    }
+
+    private static boolean localDemo(Environment env) {
+        return env.getProperty("waste.demo-logins", Boolean.class, false)
                 && "dongguan".equals(System.getenv("WASTE_SCENARIO"))
                 && "127.0.0.1".equals(env.getProperty("server.address", "127.0.0.1"))
                 && !env.getProperty("waste.container", Boolean.class, false);
-        return new LocalInitialPasswords(repository, dir, instance(settings), localDemo);
     }
 
     @Bean
