@@ -1,6 +1,55 @@
 html:has(.account-dialog[open]) {
   overflow: hidden;
 }
+dialog.account-dialog.is-enrollment {
+  width: min(620px, 94vw);
+}
+.account-dialog .account-entry-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  border-top: 1px solid var(--at-line);
+  padding-top: 6px;
+}
+.account-dialog .account-entry-links button {
+  color: var(--at-accent);
+  padding: 0;
+}
+.account-dialog .account-entry-links button:hover {
+  text-decoration: underline;
+}
+.account-dialog .account-enroll fieldset {
+  gap: 13px;
+}
+.account-dialog .verify-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 10px;
+}
+.account-dialog .verify-line button {
+  padding-inline: 14px;
+  height: 46px;
+}
+.account-dialog .enroll-terms summary {
+  color: var(--at-accent);
+  cursor: pointer;
+  margin-bottom: 5px;
+}
+.account-dialog label.terms-confirm {
+  display: flex;
+  align-items: center;
+}
+.account-dialog .terms-confirm input {
+  accent-color: var(--at-accent);
+  margin: 0;
+  padding: 0;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  appearance: auto;
+}
 dialog.account-dialog {
   --inset: clamp(18px, 5vw, 30px);
   color-scheme: dark;
@@ -146,6 +195,58 @@ dialog.account-dialog::backdrop {
 .account-dialog select option {
   color: var(--at-ink);
   background: var(--at-panel);
+}
+.account-login-field {
+  display: grid;
+  gap: 7px;
+  font-size: 14px;
+}
+.account-ends {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.account-dialog .account-ends button {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 clamp(8px, 3vw, 16px);
+  color: var(--at-ink);
+  background: #10242c;
+  border: 1px solid #36535c;
+  border-radius: 11px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.account-ends .icon {
+  width: 19px;
+  height: 19px;
+  flex: none;
+  fill: none;
+  stroke: var(--at-accent);
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.account-dialog .account-ends button:is(:hover, :focus-visible, [aria-pressed=true]) {
+  border-color: var(--at-accent);
+  color: var(--at-accent);
+}
+.account-dialog .account-ends button[aria-pressed=true] {
+  background: #163e41;
+  box-shadow: inset 4px 0 0 var(--at-accent);
+}
+.account-ends + .account-note {
+  margin-top: -5px;
+  line-height: 1.45;
+}
+@media (max-width: 454px) {
+  .account-ends + .account-note { min-height: 2.9em; }
+}
+@media (max-width: 380px) {
+  .account-dialog .account-ends button { gap: 6px; padding-inline: 7px; font-size: 13px; }
 }
 .account-dialog input::placeholder {
   color: var(--at-muted);

@@ -15,6 +15,7 @@ export interface AccountProfile {
   user: AccountUser | null
   employees: AccountUser[]
   roles: string[]
+  demoLogins?: Record<string, string>
 }
 
 export type AccountAction =
@@ -42,6 +43,8 @@ function isProfile(value: unknown): value is AccountProfile {
   return (
     record(value) &&
     (value.user === null || isAccountUser(value.user)) &&
+    (value.demoLogins === undefined ||
+      (record(value.demoLogins) && Object.values(value.demoLogins).every(name => typeof name === 'string'))) &&
     Array.isArray(value.employees) &&
     value.employees.every(isAccountUser) &&
     Array.isArray(value.roles) &&
@@ -58,7 +61,7 @@ export class AccountError extends Error {
   }
 }
 
-async function request(path: string, body?: object, signal?: AbortSignal): Promise<AccountProfile> {
+async function requestData(path: string, body?: object, signal?: AbortSignal): Promise<unknown> {
   let response: Response
   let result: unknown
   try {
@@ -83,8 +86,20 @@ async function request(path: string, body?: object, signal?: AbortSignal): Promi
       response.status,
     )
   }
-  if (!isProfile(result.data)) throw Error('无法识别个人账号信息，请重新加载。')
   return result.data
+}
+
+async function request(path: string, body?: object, signal?: AbortSignal): Promise<AccountProfile> {
+  const profile = await requestData(path, body, signal)
+  if (!isProfile(profile)) throw Error('无法识别个人账号信息，请重新加载。')
+  return profile
+}
+
+export async function getDemoPin(account: string, signal: AbortSignal) {
+  const pin = await requestData('/demo-pin', { account }, signal)
+  if (pin === null) return null
+  if (typeof pin !== 'string' || !/^\d{6}$/.test(pin)) throw Error('演示密码格式有误。')
+  return pin
 }
 
 export function getProfile(signal?: AbortSignal) {

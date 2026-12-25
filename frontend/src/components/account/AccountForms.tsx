@@ -1,22 +1,95 @@
-import { useState } from 'react'
-import type { AccountAction, AccountUser } from './api'
+import { useEffect, useId, useRef, useState } from 'react'
+import { Icon } from '../Icon'
+import { getDemoPin, type AccountAction, type AccountUser } from './api'
 
-export function LoginFields() {
+const demoEnds = [
+  ['产废企业端', 'factory', 'demo01'],
+  ['处置企业端', 'recovery', 'demo05'],
+  ['环境分局端', 'shield', 'demo02'],
+  ['产业中心端', 'center', 'demo08'],
+] as const
+
+export function LoginFields({ demoLogins = {} }: { demoLogins?: Record<string, string> }) {
+  const id = useId()
+  const account = useRef<HTMLInputElement>(null)
+  const password = useRef<HTMLInputElement>(null)
+  // An already-running local preview may still supply its legacy position names.
+  const ends = demoEnds.filter(([, , id]) => demoLogins[id])
+  const [selected, select] = useState('')
+  const [hint, setHint] = useState('')
+  const pendingPin = useRef<AbortController | null>(null)
+
+  useEffect(() => () => pendingPin.current?.abort(), [])
+
+  function cancelFill() {
+    pendingPin.current?.abort()
+    pendingPin.current = null
+    setHint('')
+  }
+
+  async function choose(name: string) {
+    if (!account.current || !password.current) return
+    cancelFill()
+    account.current.value = name
+    password.current.value = ''
+    select(name)
+    if (!name) return account.current.focus()
+
+    // Leave focus on the selected end so switching works by keyboard without opening the phone keyboard.
+    const controller = new AbortController()
+    pendingPin.current = controller
+    setHint('正在填写演示密码…')
+    try {
+      const pin = await getDemoPin(name, controller.signal)
+      if (controller.signal.aborted || account.current?.value !== name || !password.current) return
+      if (pin) {
+        password.current.value = pin
+        setHint('已自动填写演示密码，点击“登录”即可。')
+      } else {
+        setHint('请输入该账号当前使用的密码。')
+      }
+    } catch {
+      if (!controller.signal.aborted) setHint('自动填写失败，请重试或手动输入密码。')
+    }
+  }
+
   return (
     <>
-      <p className="account-note">
-        企业首次登录时，账号为企业名称，密码为认证联系电话。员工账号由企业分配，平台账号请向管理员索取。
+      {ends.length > 0 && (
+        <div className="account-ends" role="group" aria-label="选择演示端">
+          {ends.map(([name, icon, key]) => (
+            <button key={name} type="button" aria-pressed={selected === demoLogins[key]}
+              onClick={() => choose(demoLogins[key] === selected ? '' : demoLogins[key])}>
+              <Icon name={icon} />
+              {name}
+            </button>
+          ))}
+        </div>
+      )}
+      <p className="account-note" aria-live="polite">
+        {hint || (ends.length
+          ? '选择演示端自动填写账号和密码，也可直接输入个人账号。'
+          : '注册核验通过后使用信用代码登录。已建档企业首次登录使用企业全称及认证联系电话。员工和平台岗位使用分配的账号。')}
       </p>
-      <label>
-        登录账号
-        <input name="account" autoComplete="username" placeholder="企业名称或登录账号" required />
-      </label>
+      <div className="account-login-field">
+        <label htmlFor={id}>登录账号</label>
+        <input id={id} ref={account} name="account" autoComplete="username" placeholder="信用代码、企业全称或登录账号"
+          onInput={event => {
+            if (selected && selected !== event.currentTarget.value) {
+              cancelFill()
+              if (password.current) password.current.value = ''
+              select('')
+            }
+          }} required />
+      </div>
       <label>
         登录密码
         <input
           type="password"
           name="password"
-          autoComplete="current-password"
+          ref={password}
+          autoComplete={selected ? 'off' : 'current-password'}
+          onInput={cancelFill}
           placeholder="请输入密码"
           required
         />
