@@ -1,6 +1,6 @@
-import { Activity, memo, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
-import { landings, menus, type RouteInfo } from '../router/navigation'
-import { Icon } from '../components/icons/Icon'
+import { Activity, memo, useMemo, useReducer } from 'react'
+import { type RouteInfo } from '../router/navigation'
+import { SectionBar } from './components/SectionBar'
 import { FeaturePage, PageBoundary } from '../router/FeaturePage'
 import { useWorkspace } from '../features/supervision/stores/workspace'
 import type { Snapshot, Account } from '../features/supervision/api/supervision.api'
@@ -16,6 +16,7 @@ import DispatchPage from '../features/logistics/pages/DispatchPage'
 import { WorkspaceHeader } from './components/WorkspaceHeader'
 import { Refresh } from './components/ScopeControls'
 import { AnalysisHeader } from '../features/analysis/components/AnalysisHeader'
+import { WaterHubHost } from '../features/shared/water/WaterHubHost'
 
 interface Props {
   route: RouteInfo
@@ -28,8 +29,7 @@ const BusinessSection = memo(function BusinessSection({
   state,
   current,
   hidden,
-  openMenu,
-}: Props & { hidden: boolean; openMenu?: () => void }) {
+}: Props & { hidden: boolean }) {
   const { page, feature } = route
   const [revision, refresh] = useReducer((x: number) => x + 1, 0)
   const context = useMemo(() => operations(state, current, route, refresh), [state, current, route, revision])
@@ -41,23 +41,13 @@ const BusinessSection = memo(function BusinessSection({
         <AnalysisHeader context={context} />
       ) : gallery || page === 'traceability' || page === 'platform' ? (
         <h1 className="archive-sr">{context.titles[page]}</h1>
-      ) : (
+      ) : archive ? (
         <div className="fleet-desk-heading">
-          {archive ? <ArchiveHeading page={page} /> : <h1>{context.titles[page]}</h1>}
-          <div className="fleet-actions">
-            {openMenu && (
-              <button
-                type="button"
-                className="ib page-menu"
-                aria-label={'打开' + menus[route.section][0] + '菜单'}
-                onClick={openMenu}
-              >
-                <Icon name="PanelLeftOpen" size={18} />
-              </button>
-            )}
-            <Refresh />
-          </div>
+          <ArchiveHeading page={page} />
+          <div className="fleet-actions"><Refresh /></div>
         </div>
+      ) : (
+        <SectionBar context={context} />
       )}
       <div className="workspace">
         <FeaturePage context={context} />
@@ -99,53 +89,8 @@ type LayoutProps = Props &
 function WorkspaceLayout({ route, state, current, entry, flow }: LayoutProps) {
   const error = useWorkspace((s) => s.error)
   const { panel, open, drawer, setDrawer } = useWorkspacePanel(route)
-  const [collapsed, setCollapsed] = useState(false)
-  const menuFocus = useRef<'page' | 'rail' | null>(null)
-  useLayoutEffect(() => setCollapsed(false), [route.section])
-  useLayoutEffect(() => {
-    if (drawer !== null || !menuFocus.current) return
-    const target =
-      menuFocus.current === 'rail' ? '#rail [aria-current]' : '.fleet-shell:not([hidden]) .page-menu'
-    document.querySelector<HTMLElement>(target)?.focus({ preventScroll: true })
-    menuFocus.current = null
-  }, [drawer, collapsed])
-  const section = drawer ?? route.section
-  const dispatchMenu = landings[section] === 'dispatch'
-  const platformHome = route.page === 'platform'
-  const showRail =
-    section >= 0 &&
-    !['registry', 'analysis'].includes(landings[section]) &&
-    (drawer !== null || (!collapsed && route.page !== 'traceability' && !dispatchMenu && !platformHome))
   const [revision, refresh] = useReducer((x: number) => x + 1, 0)
   const context = useMemo(() => operations(state, current, route, refresh), [state, current, route, revision])
-  // These pages have a secondary menu but no top-level drawer trigger.
-  const pageMenu =
-    route.feature === 'disposal' || (route.feature === 'traceability' && route.page !== 'traceability')
-  function openPageMenu() {
-    const mobile = matchMedia('(max-width: 960px)').matches
-    menuFocus.current = mobile ? 'page' : 'rail'
-    if (mobile) setDrawer(route.section)
-    else setCollapsed(false)
-  }
-  function navigation(page: string, onView?: (view: string) => void) {
-    return (
-      showRail && (
-        <Navigation
-          section={section}
-          page={page}
-          onView={onView}
-          collapse={() => {
-            if (drawer !== null) setDrawer(null)
-            else {
-              setCollapsed(true)
-              if (pageMenu) menuFocus.current = 'page'
-              else document.getElementById('module-' + section)?.focus({ preventScroll: true })
-            }
-          }}
-        />
-      )
-    )
-  }
   return (
     <>
       <WorkspaceHeader
@@ -154,10 +99,7 @@ function WorkspaceLayout({ route, state, current, entry, flow }: LayoutProps) {
         open={open}
         drawer={drawer}
         setDrawer={setDrawer}
-        collapsed={collapsed}
-        expand={() => setCollapsed(false)}
       />
-      {!dispatchMenu && navigation(route.page)}
       {error && flow && (
         <div className="hint warning flow-warning" role="alert">
           {error} <Refresh />
@@ -170,7 +112,6 @@ function WorkspaceLayout({ route, state, current, entry, flow }: LayoutProps) {
               key={view.page}
               route={view}
               hidden={view.page !== route.page}
-              openMenu={view.page === route.page && pageMenu ? openPageMenu : undefined}
               state={state}
               current={current}
             />
@@ -185,17 +126,15 @@ function WorkspaceLayout({ route, state, current, entry, flow }: LayoutProps) {
               entry={entry}
               inert={drawer !== null}
               showNavigation={() => setDrawer(route.section)}
-              renderNavigation={(view: string, pick: (key: string) => void) =>
-                dispatchMenu &&
-                navigation(view, (key) => {
-                  pick(key)
-                  setDrawer(null)
-                })
-              }
+              renderNavigation={(view: string, pick: (key: string) => void) => drawer !== null && (
+                <Navigation current={current} page={view} collapse={() => setDrawer(null)}
+                  onView={key => { pick(key); setDrawer(null) }} />
+              )}
             />
           </PageBoundary>
         </div>
       )}
+      <WaterHubHost key={current.id + ':' + current.role + ':' + route.page} context={context} login={() => open('account')} />
       {panel && <ShellDialogs panel={panel} context={context} close={() => open(null)} />}
     </>
   )
