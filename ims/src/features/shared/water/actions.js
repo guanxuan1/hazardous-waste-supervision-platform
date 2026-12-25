@@ -53,6 +53,7 @@ export function actions(c, r, profile, manifest) {
   if (r.status === '待转移' && c.can('驾驶员') && r.taskRole !== '审批员') {
     if (r.pickupStage === '待接单') act('acceptPickup', '确认接单', 'primary')
     else if (r.pickupStage === '已接单') act('arrivePickup', '确认到达', 'primary')
+    else if (r.pickupFlowVersion === 2 && r.pickupStage === '已到达') act('verifyPickup', '核验类别与水量', 'primary')
     else {
       add('上传现场影像', () => evidenceFile(c, r, '现场影像'), r.evidence?.photo ? '' : 'primary')
       if (r.evidence?.photo) act('collect', '确认收水', 'primary')

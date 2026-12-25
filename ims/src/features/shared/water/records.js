@@ -86,6 +86,8 @@ export function nextStep(r) {
   if (r.status === '待转移') {
     if (r.pickupStage === '待接单') return '等待驾驶员接单'
     if (r.pickupStage === '已接单') return '驾驶员已接单，待确认到达'
+    if (r.pickupFlowVersion === 2 && r.pickupStage === '已到达') return '驾驶员核验类别与水量'
+    if (r.pickupStage === '已核验' && r.evidence?.photo) return '驾驶员按现场核验记录确认收水'
     return r.evidence?.photo ? '驾驶员核对废水类别和实收量' : '驾驶员上传现场影像'
   }
   if (r.status === '已接收') {
