@@ -8008,6 +8008,26 @@
       "role": "核查员",
       "account": "demo09",
       "company": "园区监管中心"
+    },
+    {
+      "id": "YH-2612-011",
+      "name": "西部分局审批员（模拟）",
+      "zone": "西部园区",
+      "status": "启用",
+      "date": "2026-12-17",
+      "role": "审批员",
+      "account": "demo10",
+      "company": "西部分局"
+    },
+    {
+      "id": "YH-2612-012",
+      "name": "北部分局审批员（模拟）",
+      "zone": "北部园区",
+      "status": "启用",
+      "date": "2026-12-17",
+      "role": "审批员",
+      "account": "demo11",
+      "company": "北部分局"
     }
   ],
   "logs": [
