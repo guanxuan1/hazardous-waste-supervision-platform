@@ -1,4 +1,4 @@
-// Run against either local demo scenario. Guest reads only, no business operations.
+// Run against either local demo scenario. No business commands.
 const { chromium } = require('playwright')
 const assert = require('node:assert/strict')
 const origin = 'http://127.0.0.1:' + Number(process.env.WASTE_PORT || 18850)
@@ -6,6 +6,7 @@ async function main() {
   const browser = await chromium.launch({ channel: process.env.WASTE_BROWSER || 'chrome', headless: true })
   try {
     const page = await browser.newPage({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce' })
+    await require('./fixtures/sign-in.cjs')(page, origin)
     const errors = []
     page.setDefaultTimeout(7500)
     page.on('pageerror', (e) => errors.push(e.message))
@@ -41,8 +42,10 @@ async function main() {
     await page.goto(origin + '/ims/#workbench')
     const nav = ui('.moduleNav a[href="#cockpit/screen"]')
     await nav.focus()
+    const navBox = await nav.boundingBox()
     await page.keyboard.press('Enter')
     await ui('.dw-stages').waitFor()
+    assert.deepEqual(await nav.boundingBox(), navBox, '进入收运调度时顶栏入口应保持原位')
     assert.equal(await ui('.dw-spaces button').count(), 4)
     assert.equal(await ui('.dw-ticket').count(), active + count('待派车', '已批准'))
     assert.equal(await nav.getAttribute('aria-current'), 'location')

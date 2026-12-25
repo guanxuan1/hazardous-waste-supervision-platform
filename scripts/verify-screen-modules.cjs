@@ -1,5 +1,5 @@
 // Run against an initial local Dongguan instance with Chrome and Playwright.
-// Only isolated browser profiles are modified. All server requests are read-only.
+// Use an isolated browser profile and test account. No business commands.
 const { chromium } = require('playwright')
 const assert = require('node:assert/strict')
 const url = 'http://127.0.0.1:' + Number(process.env.WASTE_PORT || 18850) + '/ims/#cockpit/screen'
@@ -11,6 +11,7 @@ async function main() {
   const errors = []
   try {
     const page = await browser.newPage({ viewport: { width: 2560, height: 1389 }, reducedMotion: 'reduce' })
+    await require('./fixtures/sign-in.cjs')(page, url)
     page.setDefaultTimeout(5000)
     page.on('pageerror', (e) => errors.push(e.message))
     page.on('response', (r) => {

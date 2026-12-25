@@ -25,6 +25,7 @@ async function main() {
   })
   page.setDefaultTimeout(8000)
   try {
+    await require('./fixtures/sign-in.cjs')(page, root)
     await page.goto(root + 'cockpit')
     await ui('.dg-board .dg-launch').click()
     await ui('.ds-screen').waitFor()

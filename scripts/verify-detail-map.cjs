@@ -53,6 +53,7 @@ async function main() {
     )
   }
   try {
+    await require('./fixtures/sign-in.cjs')(page, base)
     await page.goto(base + 'cockpit/screen')
     const truck = el('.ds-truck')
     await truck.waitFor()
