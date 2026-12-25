@@ -1,10 +1,11 @@
 import {useState} from 'react'
 import {canVisit} from '../../../router/audience'
 import {openWaterHub} from '../../shared/water/hub'
+import {processSheet} from '../../shared/water/forms.js'
 import type {Operations, View} from '../../supervision/operations'
 import {csv} from '../../../components/operations/ui.js'
 import {traceModel} from '../../traceability/trace-model.js'
-import {amount,billable,entries,manualReviews,measure,needsCheck,pending,status,title,type Entry,type Matrix} from '../ledger'
+import {amount,billable,entries,manualReviews,measure,needsCheck,pending,pickupAction,status,title,type Entry,type Matrix} from '../ledger'
 import {classify,permit,publish,columns,waterReceipt,reconcile,evidenceFile} from '../regulation.js'
 import '../governance.css'
 
@@ -66,15 +67,21 @@ function Reviews({items}:{items:Entry[]}){
 function Actions({c,r}:{c:Operations;r:Entry}){
   const e=r.evidence
   const water=r.kind==='pickup'
+  const step=pickupAction(r)
+  const photo=water
+    ? r.status==='待转移'&&r.pickupStage ? step==='upload' : ['待转移','转移中','已接收'].includes(r.status)
+    : r.driverNode==='到达'||r.handover!=null
   return <nav>
     {water?<button onClick={()=>openWaterHub('pickup',r.id)}>收水联单</button>:<><button onClick={()=>c.detail(r.id)}>办理记录</button>
       <button onClick={()=>traceModel(c,r.id).catch(err=>c.toast(err.message))}>补录计量与确认</button></>}
+    {step&&step!=='upload'&&r.taskLabel&&
+      <button onClick={()=>processSheet(c,r,step,r.taskLabel)}>{r.taskLabel}</button>}
     {e.determined && c.can('企业经办人','审批员','核查员')&&<button onClick={()=>c.form('转待定性暂存/核查 · '+r.id,
       [{key:'note',type:'textarea',label:'争议或重新鉴别依据',required:true,hint:'提交后暂停常规派车和对账，保留原判定与在途记录。'}],
       (v:Record<string,unknown>)=>c.act('dispute',water?'dossiers':'batches',r.id,v),'转核查')}>提出属性争议</button>}
     {!e.determined && c.can('审批员')&&<button onClick={()=>classify(c,r)}>核查定性</button>}
     {e.determined&&r.destination&&!e.permitted&&c.can('审批员')&&<button onClick={()=>permit(c,r)}>核验资质</button>}
-    {((water&&['待转移','转移中','已接收'].includes(r.status))||r.driverNode==='到达'||r.handover!=null)&&!e.photo&&
+    {photo&&!e.photo&&
       c.can('驾驶员','企业经办人','处置员')&&<button onClick={()=>evidenceFile(c,r,'现场影像')}>上传现场影像</button>}
     {water&&r.received!=null&&!r.receipt&&c.can('处置员')&&<button onClick={()=>waterReceipt(c,r)}>登记处理回执</button>}
     {r.receipt&&!e.proofAt&&c.can('处置员')&&<button onClick={()=>evidenceFile(c,r,'处置凭证')}>回传处置凭证</button>}
@@ -98,7 +105,9 @@ export function Task({r,c,focus}:{r:Entry;c:Operations;focus:boolean}){
       <Actions r={r} c={c}/>
       <p>下一步　{!e.determined?'审批员核对定性依据':r.destination&&!e.permitted?'审批员核验接收资质':
        pending(r)&&e.preflight.length?'按缺项补充监测记录或复核工单':r.disposed!=null?billable(r)?r.billing==='已确认'?'对账已完成':r.billing==='待企业确认'?'产废企业核对数量':'处置企业发起对账':'按全程待核清单补证或复核':
-       water?'进入收水联单办理':'进入办理记录核对下一环节'}</p>
+       water?r.taskLabel||'进入收水联单办理':'进入办理记录核对下一环节'}</p>
+      {water&&<p>收运　{r.collected==null?r.pickupStage||'待收水':(r.collectType||r.waterType)+' · '+r.collected+' 吨'}　
+        接收　{r.received==null?'待接收':(r.receiveType||r.waterType)+' · '+r.received+' 吨'}</p>}
       <p>申报　{r.declarationBasis||r.certainty||'历史资料待核'}　判定　{r.determinationBasis||'待核查'}</p>
       <p>接收　{r.destination||'待预约'}　{r.permitCheck?r.permitCheck.basis+' · 有效至 '+r.permitCheck.expiry:'待核验资质'}</p>
       <p>影像　{e.photo?'已上传':'缺件'}　联单　{r.manifest||r.kind&&r.id||'待关联'}　回执　{r.receipt||'待回传'}　{e.proofAt}</p>
