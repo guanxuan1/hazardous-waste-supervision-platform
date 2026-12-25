@@ -1,0 +1,28 @@
+.fleet-shell .fleet-desk .sv-water {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px 7px 17px;
+  border: 1px solid #315561;
+  background: linear-gradient(105deg, #13353e, #0d202c);
+  border-radius: 13px;
+  flex-wrap: wrap;
+  strong, .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+  }
+  strong { font-size: 15px; margin-right: auto; }
+  svg { color: #73e6d9; }
+  .btn { border: 1px solid transparent; background: transparent; color: #c9e6ed; min-height: 34px; padding: 5px 11px; font-size: 14px; }
+  .sv-water-inbox, .btn:hover { border-color: #33756f; background: #124244; color: #93f7e6; }
+  b { border-left: 1px solid #57938c; padding-left: 9px; font-size: 13px; }
+}
+@container desk (max-width: 685px) {
+  .fleet-shell .fleet-desk .sv-water {
+    padding: 10px;
+    strong { flex: 1 0 100%; }
+    .btn { flex: auto; font-size: 13px; padding-inline: 6px; }
+  }
+}

@@ -5,6 +5,7 @@ import type { View } from '../../supervision/operations'
 import { batchScope } from '../batch-table.js'
 import renderList from '../trace-list.js'
 import { TraceJourney } from '../TraceJourney'
+import { TraceWater } from '../TraceWater'
 import { stages, type Order } from '../trace-stages'
 import '../trace-graph.css'
 
@@ -108,6 +109,7 @@ export default function TraceabilityPage({ context: c }: View) {
             </div>
           </>
         )}
+        <TraceWater context={c} />
         <div className="tg-actions">
           <button title="刷新" onClick={() => void c.reload()}>
             <Icon name="RefreshCw" size={16} />

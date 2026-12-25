@@ -1,10 +1,30 @@
-import { delta, kpis } from '../../../components/operations/ui.js'
+import { btn, delta, icon, kpis } from '../../../components/operations/ui.js'
+import { applications, pendingTask } from '../../workspace/water-tasks'
+import { openWaterHub } from '../../shared/water/hub'
 import { workArea } from '../../logistics/components/shared.js'
 import { alertTable } from '../alert-table.js'
 import { registerAlertButton } from '../alert-actions.js'
 import { bindRiskFilters, riskOverview, riskOrder } from '../risk-overview.js'
 import { verificationFlow } from '../verification-flow.js'
 import '../supervision.css'
+import '../water-reviews.css'
+import { waterKinds } from '../../shared/water/sections'
+
+function waterReviews(c) {
+  const kinds = waterKinds(c.current ?? c.role)
+  const rows = applications(c.data.dossiers).filter(row => kinds.includes(row.kind))
+  const enterprise = c.role === '企业经办人'
+  const overview = !c.current || c.can('运维员')
+  const count = rows.filter(overview ? pendingTask : (r) => r.mine).length
+  const title = enterprise ? '我的废水台账' : '废水收件箱'
+  return '<section class="sv-water" aria-label="零散废水监管">' +
+    '<strong>' + icon('Droplets', 18) + '零散工业废水</strong>' +
+    btn(title + '<b>' + (overview ? '待办 ' : '待我办理 ') + count + '</b>', () => openWaterHub('inbox'), 'sv-water-inbox') +
+    (c.can('审批员') ? btn('入驻审核', () => openWaterHub('registration'), 'sv-water-registration') : '') +
+    btn(enterprise ? '拉水申请' : '收水核查', () => openWaterHub('pickup'), 'sv-water-inspect') +
+    (kinds.includes('quality') ? btn(enterprise ? '污染物检测报告' : '检测备案', () => openWaterHub('quality'), 'sv-water-quality') : '') +
+    '</section>'
+}
 
 export default function SupervisionPage(c) {
   const { alerts, checks, batches } = c.data
@@ -44,6 +64,7 @@ export default function SupervisionPage(c) {
     ['alerts/open', 'review/reviewing', 'variance/gap', 'checks/queued'],
   )
   return workArea(
+    waterReviews(c),
     verificationFlow(c),
     head,
     riskOverview(alerts),
