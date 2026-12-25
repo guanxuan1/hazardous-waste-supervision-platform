@@ -1,8 +1,9 @@
-import { esc, icon, tag } from '../../components/operations/ui.js'
+import { esc, event, icon, tag } from '../../components/operations/ui.js'
 
 // Use the booking table's existing search, pagination, view preference and CSV path.
 export function deck(c, label, glyph, card) {
   return {
+    presentation: 'record',
     label,
     icon: glyph,
     key: 'record-view:' + c.page,
@@ -25,10 +26,13 @@ export function ribbon(items) {
 export function card(
   c,
   row,
-  { title, sub, body, status = row.status, tone = 'blue', foot = '', actions = '' },
+  { title, sub, body, status = row.status, tone = 'blue', foot = '', actions = '', onOpen },
 ) {
+  const id = onOpen
+    ? `<button type="button" class="lg-id" ${event(onOpen)}>${esc(row.id)}</button>`
+    : `<span class="lg-id">${esc(row.id)}</span>`
   return `<article class="batch-card record-card" data-tone="${tone}" ${c.pageId === row.id ? 'aria-current="true"' : ''}>
-    <div class="batch-top"><span class="lg-id">${esc(row.id)}</span>${tag(status)}</div>
+    <div class="batch-top">${id}${tag(status)}</div>
     <h3>${esc(title)}</h3>
     <div class="batch-sub">${esc(sub)}</div>
     ${body}

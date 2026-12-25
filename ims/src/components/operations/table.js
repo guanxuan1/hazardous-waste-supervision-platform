@@ -35,6 +35,9 @@ export function table({
   visual,
   bindFilters,
 }) {
+  // Preserve specialised views (archive carousel, risk board). Ordinary business records
+  // always open as rows, including when a previous session had selected the card grid.
+  if (visual?.presentation === 'record' && !visual.carousel) visual = undefined
   const id = 'list-' + ++sequence
   const metric = takeMetric(rows)
   if (metric) rows = metric.rows
@@ -58,17 +61,17 @@ export function table({
       /* Storage may be disabled. */
     }
     const preferCarousel = !mode && !visual.focus && !matchMedia('(prefers-reduced-motion: reduce)').matches
-    cache.mode = mode === 'table' ? 'table' : 'graphic'
+    cache.mode = mode === 'table' || visual.carousel ? 'table' : 'graphic'
     if (visual.carousel && (mode === 'carousel' || preferCarousel)) cache.mode = 'carousel'
   }
   const variant = visual
     ? `<div class="view-switch" role="group" aria-label="展示方式">
     ${visual.carousel ? `<button type="button" aria-pressed="${cache.mode === 'carousel'}" data-view="carousel">${icon('ScanLine', 15)}环览</button>` : ''}
-    <button type="button" aria-pressed="${cache.mode === 'graphic'}" data-view="graphic">${icon(visual.icon || 'Layers', 15)}${esc(visual.label)}</button>
+    ${visual.carousel ? '' : `<button type="button" aria-pressed="${cache.mode === 'graphic'}" data-view="graphic">${icon(visual.icon || 'Layers', 15)}${esc(visual.label)}</button>`}
     <button type="button" aria-pressed="${cache.mode === 'table'}" data-view="table"><svg width="15" height="15" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="1.5" y="2" width="15" height="14" rx="2"/><path d="M2 7h14M2 11.5h14M7 7v9"/></svg>表格</button>
   </div>`
     : ''
-  const options = filters
+  const controls = filters
     .map(([k, h, spec]) => {
       const locked = metric?.filter?.[k]
       if (locked)
@@ -77,7 +80,9 @@ export function table({
       if (!vals.some((v) => String(v) === cache.filter[k])) delete cache.filter[k]
       return `<select aria-label="${esc(h)}" data-filter="${k}"><option value="">${esc(h)}</option>${vals.map((v) => `<option ${String(v) === cache.filter[k] ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>`
     })
-    .join('')
+  const options = controls.length <= 2 ? controls.join('') :
+    controls[0] + `<details class="more-filters"><summary>更多筛选 <span></span>${icon('ChevronDown', 14)}</summary>
+      <div>${controls.slice(1).join('')}</div></details>`
   const matchers = new Map(filters.map(([key, , spec]) => [key, spec?.match]))
   function filtered(except) {
     const q = cache.q.toLowerCase().trim()
@@ -176,6 +181,24 @@ export function table({
       update()
     }
     const selects = node.querySelectorAll('[data-filter]:not(:disabled)')
+    const advanced = $('.more-filters', node)
+    function countFilters() {
+      if (!advanced) return
+      const count = [...advanced.querySelectorAll('select')].filter(el => el.value).length
+      $('summary span', advanced).textContent = count ? String(count) : ''
+    }
+    countFilters()
+    if (advanced) {
+      advanced.onkeydown = event => {
+        if (event.key === 'Escape') {
+          advanced.open = false
+          $('summary', advanced).focus()
+        }
+      }
+      advanced.onfocusout = event => {
+        if (!advanced.contains(event.relatedTarget)) advanced.open = false
+      }
+    }
     function applyFilters(patch) {
       for (const select of selects) {
         const key = select.dataset.filter
@@ -184,6 +207,7 @@ export function table({
         cache.filter[key] = select.value
       }
       cache.p = 1
+      countFilters()
       update()
     }
     for (const select of selects)
@@ -208,6 +232,8 @@ export function table({
        .getElementById(id)
        ?.querySelectorAll('.filters input,.filters select')
        .forEach((el) => (el.value = ''))
+     const count = document.querySelector('#' + id + ' .more-filters summary span')
+     if (count) count.textContent = ''
      update()
    },
    'ghost',
