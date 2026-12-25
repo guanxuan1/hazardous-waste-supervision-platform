@@ -1,11 +1,15 @@
 package cn.waste.bootstrap;
 
+import cn.waste.regulation.application.AccountSessions;
 import cn.waste.regulation.domain.RuleViolation;
+import cn.waste.regulation.interfaces.controller.AccountController;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.core.env.Environment;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
+import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -26,8 +30,10 @@ final class PreviewController {
             Map.entry("raw","application/octet-stream"), Map.entry("html","text/html;charset=UTF-8"), Map.entry("txt","text/plain;charset=UTF-8"));
     private final Path portal;
     private final Path ims;
+    private final AccountSessions sessions;
 
-    PreviewController(Environment env, WasteApplication.Settings settings) throws IOException {
+    PreviewController(Environment env, WasteApplication.Settings settings, AccountSessions sessions) throws IOException {
+        this.sessions = sessions;
         portal = distribution(env.getProperty("waste.portal"), settings);
         ims = distribution(env.getProperty("waste.ims"), settings);
     }
@@ -49,19 +55,20 @@ final class PreviewController {
         return new RuleViolation(404, "未启用此预览或找不到页面资源");
     }
 
-    @GetMapping("/ims")
-    ResponseEntity<Void> redirect() {
-        if (ims == null) throw missing();
-        return ResponseEntity.status(302).header("Location", "/ims/").build();
-    }
-
-    @GetMapping({"/", "/index.html", "/app.html", "/assets/**", "/ims/",
+    @GetMapping({"/", "/index.html", "/app.html", "/assets/**", "/ims", "/ims/",
             "/ims/index.html", "/ims/assets/**", "/ims/lucide-LICENSE.txt"})
-    ResponseEntity<Resource> preview(HttpServletRequest request) throws IOException {
+    ResponseEntity<Resource> preview(HttpServletRequest request,
+            @CookieValue(value=AccountController.COOKIE, required=false) String token) throws IOException {
         String path = request.getServletPath();
-        boolean workspace = path.startsWith("/ims/");
+        boolean workspace = path.equals("/ims") || path.startsWith("/ims/");
         Path root = workspace ? ims : portal;
         if (root == null) throw missing();
+        if (path.equals("/ims") || path.equals("/ims/") || path.equals("/ims/index.html") || path.equals("/app.html")) {
+            if (sessions.find(token) == null)
+                return ResponseEntity.status(302).cacheControl(CacheControl.noStore()).header("Location", "/#login").build();
+            if (path.equals("/ims"))
+                return ResponseEntity.status(302).cacheControl(CacheControl.noStore()).header("Location", "/ims/").build();
+        }
         String relative = path.substring(workspace ? 5 : 1);
         if (relative.isEmpty()) relative = "index.html";
         if (!relative.matches("[A-Za-z0-9_./-]+") || relative.contains("..")) throw missing();
@@ -71,6 +78,8 @@ final class PreviewController {
         if (relative.startsWith("assets/") && (ext.equals("html") || ext.equals("txt"))) throw missing();
         Path file = root.resolve(relative).normalize();
         if (!file.startsWith(root) || !Files.isRegularFile(file) || !file.toRealPath().startsWith(root)) throw missing();
-        return ResponseEntity.ok().header("Content-Type", TYPES.get(ext)).body(new FileSystemResource(file));
+        var response = ResponseEntity.ok().header("Content-Type", TYPES.get(ext));
+        if (ext.equals("html")) response.cacheControl(CacheControl.noStore());
+        return response.body(new FileSystemResource(file));
     }
 }

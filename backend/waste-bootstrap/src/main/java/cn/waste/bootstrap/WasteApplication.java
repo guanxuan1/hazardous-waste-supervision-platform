@@ -3,6 +3,8 @@ package cn.waste.bootstrap;
 import cn.waste.regulation.application.command.ExecuteAction;
 import cn.waste.regulation.application.AccountService;
 import cn.waste.regulation.application.AccountSessions;
+import cn.waste.regulation.application.RegistrationService;
+import cn.waste.regulation.interfaces.controller.RegistrationController;
 import cn.waste.regulation.application.BootstrapPasswords;
 import cn.waste.regulation.interfaces.controller.AccountController;
 import cn.waste.regulation.application.query.ReadRegistry;
@@ -70,7 +72,11 @@ public class WasteApplication {
     BootstrapPasswords initialPasswords(SqliteRegistry repository, Settings settings, Environment env) {
         String base = System.getenv().getOrDefault("LOCALAPPDATA", System.getProperty("user.home"));
         Path dir = Path.of(env.getProperty("waste.initial-dir", Path.of(base, "WasteSupervision").toString()));
-        return new LocalInitialPasswords(repository, dir, instance(settings));
+        boolean localDemo = env.getProperty("waste.demo-logins", Boolean.class, false)
+                && "dongguan".equals(System.getenv("WASTE_SCENARIO"))
+                && "127.0.0.1".equals(env.getProperty("server.address", "127.0.0.1"))
+                && !env.getProperty("waste.container", Boolean.class, false);
+        return new LocalInitialPasswords(repository, dir, instance(settings), localDemo);
     }
 
     @Bean
@@ -86,6 +92,11 @@ public class WasteApplication {
     @Bean
     AccountController accountController(AccountService accounts, AccountSessions sessions) {
         return new AccountController(accounts, sessions);
+    }
+
+    @Bean
+    RegistrationController registrationController(SqliteRegistry repository, AccountSessions sessions) {
+        return new RegistrationController(new RegistrationService(repository), sessions);
     }
 
     @Bean

@@ -8,10 +8,14 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $root
+$useDemoLogins = $false
 $landingPath = if ($Landing -eq 'screen') { 'ims/#cockpit/screen' } else { 'ims/#cockpit' }
 if ($Landing -in 'dongguan','screen') {
     $env:WASTE_SCENARIO = 'dongguan'
-    if (!$Database) { $Database = Join-Path $root 'data\dongguan.sqlite3' }
+    if (!$Database) {
+        $Database = Join-Path $root 'data\dongguan.sqlite3'
+        $useDemoLogins = $true
+    }
 }
 if (!$Database) { $Database = Join-Path $root 'data\supervision.sqlite3' }
 $db = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Database)
@@ -41,7 +45,7 @@ function Show-WastePortal {
         $folder = if ($env:WASTE_INITIAL_DIR) { $env:WASTE_INITIAL_DIR } else { Join-Path $env:LOCALAPPDATA 'WasteSupervision' }
         Write-Host ("Local role passwords: " + (Join-Path $folder ("platform-" + $instance.Substring(0,12) + ".txt")))
     } else { Write-Host ("Workspace " + $base + "ims/") }
-    $url = if ($Landing -in 'dongguan','screen') { $base + $landingPath } elseif ($Landing -eq 'forecast') { $base + 'ims/#forecast' } else { $base }
+    $url = if ($Landing -eq 'screen') { $base + $landingPath } elseif ($Landing -eq 'forecast') { $base + 'ims/#forecast' } else { $base }
     if (!$NoBrowser) { Start-Process -FilePath $url }
 }
 
@@ -57,6 +61,7 @@ $runtimeJar = Join-Path $runtime "preview-$Port.jar"
 Copy-Item -LiteralPath $jar -Destination $runtimeJar -Force
 $arguments = @('-jar', ('"' + $runtimeJar + '"'), "--server.port=$Port",
     ('"--waste.db=' + $db + '"'), ('"--waste.portal=' + $portal + '"'), ('"--waste.ims=' + $ims + '"'))
+if ($useDemoLogins) { $arguments += '--waste.demo-logins=true' }
 $log = $runtime
 $process = Start-Process -FilePath $java -ArgumentList $arguments -WorkingDirectory $root -PassThru -WindowStyle Hidden -RedirectStandardOutput "$log\preview-$Port.log" -RedirectStandardError "$log\preview-$Port.err"
 try {

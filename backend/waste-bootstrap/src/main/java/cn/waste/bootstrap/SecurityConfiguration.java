@@ -1,6 +1,9 @@
 package cn.waste.bootstrap;
 
 import cn.waste.contracts.api.Result;
+import cn.waste.regulation.application.AccountSessions;
+import cn.waste.regulation.application.BootstrapPasswords;
+import cn.waste.regulation.interfaces.controller.AccountController;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -11,30 +14,52 @@ import java.util.regex.Pattern;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
+import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.WebUtils;
 import tools.jackson.databind.ObjectMapper;
 
 @Configuration(proxyBeanMethods = false)
 class SecurityConfiguration {
     private static final String ACTION = "/api/v1/action";
-    private static final String[] COMMANDS = {ACTION, "/api/v1/account/login", "/api/v1/account/logout",
-            "/api/v1/account/update", "/api/v1/account/employees"};
-    private static final String[] QUERIES = {"/api/v1/state", "/api/v1/health", "/api/v1/file/*", "/api/v1/account",
-            "/api/v1/trace", "/api/v1/models/forecast", "/api/v1/models/dispatch"};
+    private static final String[] PUBLIC_COMMANDS = {"/api/v1/account/login", "/api/v1/account/logout",
+            "/api/v1/account/sms", "/api/v1/account/register", "/api/v1/account/recover", "/api/v1/account/progress"};
+    private static final String[] PUBLIC_QUERIES = {"/api/v1/health", "/api/v1/account", "/api/v1/account/zones"};
+    private static final String[] COMMANDS = {ACTION, "/api/v1/account/update", "/api/v1/account/employees",
+            "/api/v1/account/review"};
+    private static final String[] QUERIES = {"/api/v1/state", "/api/v1/file/*", "/api/v1/trace",
+            "/api/v1/models/forecast", "/api/v1/models/dispatch", "/api/v1/account/registrations"};
     private static final Pattern HOST = Pattern.compile("(?i)(?:127\\.0\\.0\\.1|localhost)(?::\\d{1,5})?");
     private static final Pattern ORIGIN = Pattern.compile("(?i)https?://" + HOST.pattern());
 
     @Bean
-    SecurityFilterChain localApi(HttpSecurity http, ObjectMapper json) {
+    SecurityFilterChain localApi(HttpSecurity http, ObjectMapper json, AccountSessions sessions,
+                                 BootstrapPasswords passwords) {
+        // Authenticate before MVC binds request fields. Only a server-resolved actor reaches business handlers.
+        AuthorizationManager<RequestAuthorizationContext> signedIn = (auth, context) -> {
+            var request = context.getRequest();
+            var cookie = WebUtils.getCookie(request, AccountController.COOKIE);
+            var actor = cookie == null ? null : sessions.find(cookie.getValue());
+            if (actor != null) request.setAttribute(AccountController.ACTOR, actor);
+            return new AuthorizationDecision(actor != null);
+        };
         http.authorizeHttpRequests(rules -> rules
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                .requestMatchers(HttpMethod.GET, QUERIES).permitAll()
-                .requestMatchers(HttpMethod.HEAD, QUERIES).permitAll()
-                .requestMatchers(HttpMethod.POST, COMMANDS).permitAll()
+                .requestMatchers(HttpMethod.GET, PUBLIC_QUERIES).permitAll()
+                .requestMatchers(HttpMethod.HEAD, PUBLIC_QUERIES).permitAll()
+                .requestMatchers(HttpMethod.POST, PUBLIC_COMMANDS).permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/account/demo-pin").access((auth, context) ->
+                        new AuthorizationDecision(!passwords.demoLogins().isEmpty()
+                                && context.getRequest().getHeader("Origin") != null))
+                .requestMatchers(HttpMethod.GET, QUERIES).access(signedIn)
+                .requestMatchers(HttpMethod.HEAD, QUERIES).access(signedIn)
+                .requestMatchers(HttpMethod.POST, COMMANDS).access(signedIn)
                 .requestMatchers(HttpMethod.GET, PreviewController.ROUTES).permitAll()
                 .requestMatchers(HttpMethod.HEAD, PreviewController.ROUTES).permitAll()
                 .anyRequest().denyAll())
@@ -50,8 +75,13 @@ class SecurityConfiguration {
 
     private static void deny(HttpServletRequest req, HttpServletResponse res, ObjectMapper json) throws IOException {
         String path = req.getServletPath();
-        boolean write = java.util.Arrays.asList(COMMANDS).contains(path);
-        if (write || java.util.Arrays.asList(QUERIES).contains(path) || path.startsWith("/api/v1/file/")) {
+        boolean write = java.util.Arrays.asList(COMMANDS).contains(path) || java.util.Arrays.asList(PUBLIC_COMMANDS).contains(path);
+        if (write || java.util.Arrays.asList(QUERIES).contains(path) || java.util.Arrays.asList(PUBLIC_QUERIES).contains(path)
+                || path.startsWith("/api/v1/file/")) {
+            if (write ? "POST".equals(req.getMethod()) : "GET".equals(req.getMethod()) || "HEAD".equals(req.getMethod())) {
+                error(res, json, 401, "UNAUTHENTICATED", "请先登录，或重新登录已过期的账号");
+                return;
+            }
             res.setHeader("Allow", write ? "POST" : "GET, HEAD");
             error(res, json, 405, "METHOD_NOT_ALLOWED", "请求方法不正确");
         } else {
