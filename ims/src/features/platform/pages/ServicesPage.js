@@ -1,17 +1,20 @@
-import { esc, icon, kpis, link, table } from '../../../components/operations/ui.js'
+import { btn, esc, icon, kpis, link, table } from '../../../components/operations/ui.js'
 import { workArea, info } from '../../logistics/components/shared.js'
 import { deck } from '../../shared/record-cards.js'
+import { applications } from '../../workspace/water-tasks'
+import { openWaterHub } from '../../shared/water/hub'
 import '../../shared/extensions.css'
 
 export default function ServicesPage(c) {
-  const d = c.data.dossiers
+  const d = applications(c.data.dossiers)
+  const assigned = (r,role)=>r.taskRole===role && (c.role==='演示管理员' || r.mine)
   const routes = [
     [
       '企业端',
       'Building2',
       '企业经办人',
       '企业报备、合同、年度计划与月报',
-      ['water/filing', 'water/agreement', 'water/annual', 'water/monthly', 'water/pickup'],
+      ['water/filing', 'water/change', 'water/agreement', 'water/annual', 'water/monthly', 'water/pickup', 'water/manifest', 'outfall/quality'],
       ['草稿', '退回修改'],
     ],
     [
@@ -27,7 +30,7 @@ export default function ServicesPage(c) {
       'ShieldCheck',
       '审批员',
       '审核企业报备、年度转移计划',
-      ['water/filing', 'water/annual', 'signals', 'review'],
+      ['water/filing', 'water/change', 'water/annual','water/pickup','outfall/quality', 'signals', 'review'],
       ['审核中'],
     ],
     [
@@ -43,6 +46,8 @@ export default function ServicesPage(c) {
   ]
   const names = {
     filing: '企业报备',
+    change: '信息变更',
+    manifest: '联单查询',
     agreement: '废水合同',
     annual: '年度计划',
     monthly: '储水能耗',
@@ -57,12 +62,16 @@ export default function ServicesPage(c) {
     summary,
     paths,
     states,
-    count: states.length ? d.filter((r) => states.includes(r.status)).length : null,
+    count: states.length ? d.filter((r) => assigned(r,role)).length : null,
   }))
   const actions = (r) =>
     r.paths
-      .map((path) =>
-        link(
+      .map((path) => {
+        const [page, kind] = path.split('/')
+        if (page === 'water' || page === 'outfall') {
+          return btn(esc(names[kind] || c.titles[page]), () => openWaterHub(kind || 'inbox'), 'compact')
+        }
+        return link(
           esc(
             names[path.split('/')[1]] ||
               { driver: '司机任务反馈', weekly: '收运周计划', campus: '园区调度沙盘' }[path] ||
@@ -70,8 +79,8 @@ export default function ServicesPage(c) {
           ),
           path,
           'compact',
-        ),
-      )
+        )
+      })
       .join('')
   const items = [
     ['企业待提交', rows[0].count, '单', 'Building2'],
@@ -86,9 +95,8 @@ export default function ServicesPage(c) {
   const selected = [0, 1, 2, 4][items.findIndex(([label]) => c.metric === label)]
   if (selected !== undefined) {
     const role = rows[selected]
-    const tasks = d.filter((r) => role.states.includes(r.status))
-    const path = (r) => (r.kind === 'pickup' && selected !== 0 ? 'outfall/' : 'water/') + r.id
-    const open = (r) => link('查看单据', path(r), 'primary compact')
+    const tasks = d.filter((r) => assigned(r,role.role))
+    const open = (r) => btn('查看单据', () => openWaterHub(r.kind, r.id), 'primary compact')
     return workArea(
       head,
       table({
