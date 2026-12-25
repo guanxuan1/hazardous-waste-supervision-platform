@@ -49,4 +49,22 @@
   .timeline {
     margin-block: 0;
   }
+  .sv-evidence {
+    min-width: 0;
+    padding: 12px 14px;
+    border: 1px solid #517e844d;
+    border-radius: 10px;
+    line-height: 1.6;
+    summary {
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .kv, article, ul, p, details {
+      margin: 10px 0 0;
+    }
+    ul {
+      padding-left: 1.25em;
+      list-style: disc;
+    }
+  }
 }

@@ -2,6 +2,7 @@ import { esc, icon, kv, tag } from '../../components/operations/ui.js'
 import { ghost, listHistory } from '../shared/record-controls.js'
 import { attachments, quantities } from '../traceability/batch-evidence.js'
 import { reviewActions } from './alert-actions.js'
+import { evidenceSummary, reviewHistory } from './alert-evidence.js'
 import './alert-detail.css'
 
 export function alertDetail(r, c) {
@@ -28,14 +29,18 @@ export function alertDetail(r, c) {
       <div class="sv-trigger" data-risk="${esc(r.level)}">
         <div class="bar"><h3>${icon('ShieldAlert')}${esc(r.type)}</h3><div class="flex">${tag(r.level)}${tag(r.status)}</div></div>
         <p>${esc(r.reason)}</p>
+        <p>AI提示，仅供复核。${r.referralPending ? '已登记模拟移送，须核对反馈，当前工单仍未办结。' : ''}</p>
       </div>
       ${kv(fields)}
+      ${evidenceSummary(r.evidencePack)}
+      ${(r.evidenceHistory || []).map((pack, i) => evidenceSummary(pack, '历史证据包 ' + (i + 1))).join('')}
       ${
         b
           ? `<h3>批次计量</h3>${quantities(b)}
          <div class="bar">处置回执　${esc(b.receipt || '尚未登记')}${ghost('查看原始记录', () => c.detail(b.id))}</div>${attachments(b)}`
           : ''
       }
+      ${reviewHistory(r)}
       <h3>办理记录 <small>${history.length} 条</small></h3>
       ${history.length ? listHistory(history) : '<p>暂无办理记录</p>'}
       ${actions ? `<div class="flex end">${actions}</div>` : ''}

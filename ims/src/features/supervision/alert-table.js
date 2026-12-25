@@ -21,6 +21,8 @@ export function alertTable(c, { title, rows, actions, bindFilters }) {
   const open = (r) => {
     const reviewing = r.status === '复核中'
     const canAct = r.status !== '已办结' && c.can(reviewing ? '复核员' : '核查员')
+    if (c.role === '企业经办人' && c.actorCompany === r.company)
+      return ghost(r.status === '已办结' || r.referralPending ? '查看并申诉' : '查看并说明', () => c.alert(r))
     return ghost(canAct ? (reviewing ? '进入复核' : '进入核查') : '查看记录', () => c.alert(r))
   }
   return table({
