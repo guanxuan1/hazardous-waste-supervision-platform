@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { Icon } from '../../../components/icons/Icon'
-import { useWorkspace } from '../../supervision/stores/workspace'
+import { useWorkspace, workspaceRefreshMs } from '../../supervision/stores/workspace'
 import { ModuleMenu } from './ModuleMenu'
 import { businessEnd } from '../../../router/audience'
 
@@ -54,20 +54,13 @@ export function DispatchHeader({
     const root = host.current.closest('.ds-screen')
     const sync = () => setFull(document.fullscreenElement === root)
     document.addEventListener('fullscreenchange', sync)
-    function refresh() {
-      if (!document.hidden && !useWorkspace.getState().loading) void load()
-    }
-    const timer = setInterval(refresh, 30000)
-    document.addEventListener('visibilitychange', refresh)
     const old = document.title
     document.title = title
     return () => {
-      clearInterval(timer)
       document.title = old
-      document.removeEventListener('visibilitychange', refresh)
       document.removeEventListener('fullscreenchange', sync)
     }
-  }, [load, title])
+  }, [title])
   async function toggle() {
     try {
       warn('')
@@ -129,7 +122,7 @@ export function DispatchHeader({
           disabled={loading}
           onClick={() => load()}
           aria-label="刷新数据"
-          title={updated + ' 更新 · 每 30 秒同步'}
+          title={updated + ' 更新 · 每 ' + workspaceRefreshMs / 1000 + ' 秒同步'}
         >
           <Icon name="RefreshCw" size={14} />
         </button>
