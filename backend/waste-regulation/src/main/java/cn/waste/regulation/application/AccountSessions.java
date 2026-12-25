@@ -66,7 +66,7 @@ public final class AccountSessions {
     }
 
     // Reserve an attempt before checking a password so parallel requests count, too.
-    public Actor attempt(String account, Supplier<Actor> operation) {
+    public <T> T attempt(String account, Supplier<T> operation) {
         if (account == null || account.isBlank() || account.length() > 120)
             throw new RuleViolation(400, "请输入有效账号");
         String key = Normalizer.normalize(account.strip(), Normalizer.Form.NFKC).toLowerCase(Locale.ROOT);
@@ -77,7 +77,7 @@ public final class AccountSessions {
             if (last.count() >= 10) throw new RuleViolation(429, "尝试次数过多，请稍后再试");
             return new Failures(last.until(), last.count() + 1);
         });
-        Actor actor = operation.get();
+        T actor = operation.get();
         failures.remove(key);
         return actor;
     }

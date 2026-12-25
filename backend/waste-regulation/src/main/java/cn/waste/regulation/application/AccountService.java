@@ -16,6 +16,15 @@ public record AccountService(AccountRepository repository, BootstrapPasswords bo
         return repository.configuredPlatforms();
     }
 
+    // Resolve before rate limiting so a local demo name and its original login share the same limit.
+    public String canonicalLogin(String account) {
+        String name = key(account);
+        for (var item : bootstrap.loginAliases().entrySet()) {
+            if (name.equals(key(item.getKey())) && repository.findLogin(name) == null) return item.getValue();
+        }
+        return account;
+    }
+
     public Actor login(String account, String password) {
         LoginAccount entry = repository.findLogin(key(account));
         require(entry != null && matches(entry, password), INVALID, 401);
@@ -100,7 +109,7 @@ public record AccountService(AccountRepository repository, BootstrapPasswords bo
         return account;
     }
 
-    private static void checkPassword(String password, String phone) {
+    static void checkPassword(String password, String phone) {
         require(password != null && !password.isBlank(), "请填写密码");
         int size = password.codePointCount(0, password.length());
         require(size >= 8 && size <= 72, "密码长度应为8至72个字符");
