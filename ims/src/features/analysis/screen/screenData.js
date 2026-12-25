@@ -82,6 +82,10 @@ export function buildModel(snapshot, zone) {
     })
     .sort((a, b) => b.percent - a.percent)
   const pickups = dossiers.filter((r) => r.kind === 'pickup' && inZone(r))
+  // A dispatched pickup and an in-transit ticket have already passed center acceptance.
+  const awaitingAcceptance = pickups
+    .filter((t) => t.status === '处理中心确认' && t.taskRole === '处置员')
+    .sort((a, b) => (a.submittedAt || a.date || '').localeCompare(b.submittedAt || b.date || '') || a.id.localeCompare(b.id))
   const waiting = pickups.filter((r) => r.status === '转移中' && r.received == null)
   const gaps = pickups.filter(mismatch)
   const tickets = [...waiting, ...gaps, ...pickups.filter((r) => !waiting.includes(r) && !gaps.includes(r))]
@@ -113,7 +117,7 @@ export function buildModel(snapshot, zone) {
       c.industry,
       c.address,
       ...batch.flatMap((b) => [b.id, b.plate, b.manifest, b.receipt, b.waste, b.driver]),
-      ...docs.flatMap((w) => [w.id, w.reference, w.plate, w.waterType]),
+      ...docs.flatMap((w) => [w.id, w.manifestNo, w.reference, w.plate, w.waterType]),
       ...[...labs, ...hardware, ...alarms, ...agreements].flatMap((x) => [x.name, x.id]),
     ]
       .join(' ')
@@ -171,6 +175,7 @@ export function buildModel(snapshot, zone) {
     running,
     fleet,
     tickets,
+    awaitingAcceptance,
     waiting,
     gaps,
     hardware,
@@ -201,6 +206,7 @@ export function waterTotals(tickets, month) {
     received: total(received, 'received'),
     waiting: collected.filter((t) => t.received == null),
     gaps: received.filter(mismatch),
+    matched: received.filter((t) => t.received != null && t.collected != null && !mismatch(t)),
   }
 }
 
