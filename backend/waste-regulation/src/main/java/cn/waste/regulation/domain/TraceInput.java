@@ -59,16 +59,19 @@ final class TraceInput {
                     o.put(key, quantity(f.get(key), "批次库存及发生量（吨）", 0, 100000000));
                 }
                 o.put("transferredT", b.get("handover"));
+                uncertainty(c, o, "ledgerUncertaintyT", "账实差额合成标准不确定度（吨）");
             }
             default -> throw new RuleViolation(400, "不支持的证据类型");
         }
         if (FiveSources.KINDS.contains(kind)) o.put("quality", FiveSources.quality(o));
         history(b, "observations").add(o);
-        if (METERS.contains(kind) || "ledger".equals(kind)) {
+        if (FiveSources.KINDS.contains(kind) || "ledger".equals(kind)) {
             TraceChecks.evaluate(c, b, kind, o);
         }
         String measured = METERS.contains(kind) ? " · " + measure(o.get("tonnes")) + " 吨" : "";
-        c.event(b, "登记链路证据", kind + " · " + source + " / " + record + measured);
+        String applied = o.get("check") instanceof Map<?,?> x
+                ? " · " + x.get("model") + " · " + x.get("rule") + " / " + x.get("version") : "";
+        c.event(b, "登记链路证据", kind + " · " + source + " / " + record + measured + applied);
     }
 
     private static void reagent(Change c, Map<String,Object> b, Map<String,Object> o) {
@@ -84,6 +87,15 @@ final class TraceInput {
         require(assigned.add(usage).compareTo(decimal(r.get("usage"))) <= 0, "累计分摊超过试剂台账消耗量", 409);
         o.putAll(map("reagentId", r.get("id"), "reagent", r.get("name"), "usageKg", usage,
                 "factor", r.get("factor"), "day", r.get("date")));
+        IntensityCheck.allocate(c, b, o);
+    }
+
+    private static void uncertainty(Change c, Map<String,Object> o, String key, String label) {
+        if (c.fields.get(key) == null && text(c.fields.get("uncertaintyBasis")).isEmpty()) return;
+        var value = quantity(c.fields.get(key), label, 0, 100000000);
+        require(value.signum() > 0, label + "必须大于零");
+        o.put(key, value);
+        o.put("uncertaintyBasis", mandatory(c.fields.get("uncertaintyBasis"), "标准不确定度标定依据"));
     }
 
     private static void quality(Change c, Map<String,Object> o, LocalDateTime at) {
@@ -115,6 +127,7 @@ final class TraceInput {
             quality(c, o, at);
         }
         if ("gps".equals(kind)) {
+            if (f.containsKey("uncertaintyM")) uncertainty(c, o, "uncertaintyM", "定位标准不确定度（米）");
             require(!at.isBefore(start) && (b.get("received") == null ||
                     !at.isAfter(time(eventTime(b, "receivedAt", "末端签收")))), "定位不在本次运输时段");
             o.put("lat", quantity(c.fields.get("lat"), "纬度", -90, 90));
@@ -127,6 +140,7 @@ final class TraceInput {
         }
         if (!"scale".equals(kind)) checkFlag(o, f, "pumpInterrupted", false, "泵送中断");
         if ("duration".equals(kind)) {
+            if (f.containsKey("uncertaintyMinutes")) uncertainty(c, o, "uncertaintyMinutes", "时长标准不确定度（分钟）");
             var duration = quantity(f.get("minutes"), "现场作业时长（分钟）", 0, 1440);
             require(duration.signum() > 0, "作业时长必须大于零");
             o.put("minutes", duration);
@@ -134,12 +148,7 @@ final class TraceInput {
         }
         checkFlag(o, f, "stable", true, "读数窗口不稳定");
         if ("level".equals(kind)) checkFlag(o, f, "postureOk", true, "车辆姿态异常");
-        if (f.get("uncertaintyT") != null || !text(f.get("uncertaintyBasis")).isEmpty()) {
-            var uncertainty = quantity(f.get("uncertaintyT"), "标准不确定度（吨）", 0, 100000000);
-            require(uncertainty.signum() > 0, "标准不确定度必须大于零");
-            o.put("uncertaintyT", uncertainty);
-            o.put("uncertaintyBasis", mandatory(f.get("uncertaintyBasis"), "标准不确定度标定依据"));
-        }
+        uncertainty(c, o, "uncertaintyT", "标准不确定度（吨）");
         String unit = mandatory(f.get("unit"), "计量单位");
         require("scale".equals(kind) ? Set.of("kg", "t").contains(unit) : "m3".equals(unit),
                 "称重只收 kg 或 t，流量与已标定液位差只收 m3");
