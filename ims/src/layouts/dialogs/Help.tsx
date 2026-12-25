@@ -1,4 +1,6 @@
 import { Icon } from '../../components/icons/Icon'
+import { canVisit } from '../../router/audience'
+import { useWorkspace } from '../../features/supervision/stores/workspace'
 const guide = [
   ['approval', '提交产废申报并审批'],
   ['cockpit/screen?view=booking', '选择处置单位和预约时间'],
@@ -9,14 +11,15 @@ const guide = [
   ['review', '核查差异并复核归档'],
 ]
 export function Help({ today }: { today: string }) {
+  const current = useWorkspace(s => s.current)
   return (
     <>
       <p>
         按 <kbd>/</kbd> 搜索功能或凭证编号，按 Esc
-        关闭弹窗。访客浏览脱敏演示样本。企业首次登录请使用企业全称和档案登记的认证联系电话。点击右上角姓名可查看个人资料、修改密码或退出登录。企业主账号改密后可新增员工。
+        关闭弹窗。请从门户登录后查看业务详情。点击右上角姓名可查看个人资料、修改密码或退出登录。企业主账号改密后可新增员工。
       </p>
       <div className="guide">
-        {guide.map(([page, text], i) => (
+        {guide.filter(([page]) => current && canVisit(current, page)).map(([page, text], i) => (
           <a key={page} href={'#' + page} className="btn ghost">
             0{i + 1}　{text}
             <Icon name="ArrowRight" />

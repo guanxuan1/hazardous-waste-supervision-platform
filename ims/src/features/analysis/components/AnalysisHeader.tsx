@@ -4,6 +4,7 @@ import { Refresh, ScopeControls } from '../../../layouts/components/ScopeControl
 import type { View } from '../../supervision/operations'
 import menu from '../menu.json'
 import '../styles/panorama.css'
+import { canVisit } from '../../../router/audience'
 
 export function AnalysisHeader({ context }: View) {
   const topics = useRef<HTMLDetailsElement>(null)
@@ -63,13 +64,13 @@ export function AnalysisHeader({ context }: View) {
         {overview && !context.current?.account && <small>演示数据</small>}
       </h1>
       <nav aria-label="运营分析视图">
-        {!overview && <a href="#analysis">返回总览</a>}
+        {!overview && canVisit(context.current ?? context.role, 'analysis') && <a href="#analysis">返回总览</a>}
         <details ref={topics}>
           <summary>
             专题分析 <Icon name="ChevronDown" size={15} />
           </summary>
           <div>
-            {menu.pages.slice(1).map((p) => (
+            {menu.pages.slice(1).filter(p => canVisit(context.current ?? context.role, p.id)).map((p) => (
               <a
                 key={p.id}
                 href={'#' + p.id}
