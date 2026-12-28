@@ -127,10 +127,7 @@ dialog.account-dialog::backdrop {
   backdrop-filter: blur(15px);
 }
 .account-head img {
-  border-radius: 12px;
-  padding: 7px;
-  background: #1c3940;
-  box-shadow: inset 0 0 0 1px #96fcfa42;
+  filter: drop-shadow(0 0 9px #699cff47);
 }
 .account-head h2 {
   margin: 0;
@@ -138,6 +135,9 @@ dialog.account-dialog::backdrop {
   font-size: clamp(18px, 5vw, 22px);
   letter-spacing: 0;
   outline: none;
+}
+.account-head .login-title {
+  font-size: clamp(15px, 4.5vw, 19px);
 }
 .account-head button {
   flex: 0 0 44px;

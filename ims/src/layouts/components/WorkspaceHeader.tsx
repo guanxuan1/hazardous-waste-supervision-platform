@@ -1,4 +1,5 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
+import { systemLogo, systemName, systemSubtitle } from '../../../../frontend/src/components/brand'
 import { Icon } from '../../components/icons/Icon'
 import type { Operations } from '../../features/supervision/operations'
 import type { Account } from '../../features/supervision/api/supervision.api'
@@ -42,9 +43,9 @@ export function WorkspaceHeader({
   return (
     <>
       <header className="top" data-end={end}>
-        <a className="brand" aria-label="危废监管平台，返回门户首页" href={portal}>
-          <img width={41} alt="" src="/assets/logo.svg" />
-          <div>危废监管平台<small>WASTE SUPERVISION</small></div>
+        <a className="brand" aria-label={systemName + '，返回门户首页'} href={portal}>
+          <img width={41} alt="" src={systemLogo} />
+          <div>{systemName}<small lang="en">{systemSubtitle}</small></div>
         </a>
         <a className="deskHome" href="#workbench" aria-current={page === 'workbench' ? 'page' : undefined}
           aria-label={desk} title={desk}>

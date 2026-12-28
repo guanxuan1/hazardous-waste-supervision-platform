@@ -44,15 +44,15 @@ body.ims:before {
 }
 .top {
   color: var(--at-ink);
-  background: #081318;
-  border-bottom-color: #bddff627;
+  background: #111214;
+  border-bottom-color: #ffffff38;
   box-shadow: 0 6px 30px #01090923;
 }
 .top .brand img {
   background: transparent;
   border-radius: 0;
   padding: 2px;
-  filter: drop-shadow(0 0 9px #6af3dc47);
+  filter: drop-shadow(0 0 9px #699cff47);
 }
 .top .brand small {
   font: 400 9px var(--at-mono);

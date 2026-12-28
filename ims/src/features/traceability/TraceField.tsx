@@ -13,7 +13,7 @@ function clouds(scene: Scene) {
   }
   const stars = scene.stars.map((s) => project(s.x, s.y, s.group.color, s.size, 1))
   const dust: Particle[] = []
-  const count = Math.min(320, Math.ceil(12000 / stars.length))
+  const count = Math.min(240, Math.ceil(7200 / stars.length))
   for (const a of stars) {
     for (let j = 0; j < count; j++) {
       const angle = rand() * Math.PI * 2,
@@ -23,9 +23,9 @@ function clouds(scene: Scene) {
         project(
           a.x + Math.sin(angle) * d,
           a.y + Math.cos(angle) * d,
-          w < 0.29 ? '#f1f6ff' : w < 0.39 ? '#ffbad0' : a.color,
-          0.65 + rand() ** 5 * 2.35,
-          0.25 + rand() * 0.74,
+          w < 0.2 ? '#e0f5f1' : a.color,
+          0.65 + rand() ** 4 * 1.3,
+          0.2 + rand() * 0.55,
         ),
       )
     }
@@ -41,7 +41,7 @@ function clouds(scene: Scene) {
       u: Math.sin(t) * ring,
       v,
       z: Math.cos(t) * ring,
-      color: '#a1c9ea',
+      color: '#9ed9cf',
       radius: 0.5 + rand() ** 3 * 1.05,
       alpha: 0.15 + rand() * 0.5,
     })
@@ -166,12 +166,13 @@ export function TraceField({
         if (t > 0) {
           ctx.globalAlpha = t
           const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius * 1.13)
-          grad.addColorStop(0, '#071122')
-          grad.addColorStop(0.75, '#0c182d')
-          grad.addColorStop(0.865, '#132a47')
-          grad.addColorStop(0.884, '#235678')
-          grad.addColorStop(0.887, '#2d6c9040')
-          grad.addColorStop(1, '#10326800')
+          grad.addColorStop(0, '#010d12')
+          grad.addColorStop(0.75, '#03161b')
+          grad.addColorStop(0.86, '#08282b')
+          grad.addColorStop(0.881, '#10383a')
+          grad.addColorStop(0.885, '#427474')
+          grad.addColorStop(0.887, '#23545740')
+          grad.addColorStop(1, '#0f494900')
           ctx.fillStyle = grad
           ctx.fillRect(0, 0, w, h)
         }
@@ -203,10 +204,10 @@ export function TraceField({
             node.style.setProperty('--number', z > 0.48 ? '1' : '0')
           }
           if (x > -100 && x < w + 100 && y > -100 && y < h + 100) {
-            const r = 48 * zoom
+            const r = (38 - 8 * t) * zoom
             const halo = ctx.createRadialGradient(x, y, 0, x, y, r)
-            halo.addColorStop(0, p.color + '80')
-            halo.addColorStop(0.33, p.color + '24')
+            halo.addColorStop(0, p.color + '56')
+            halo.addColorStop(0.33, p.color + '14')
             halo.addColorStop(1, p.color + '00')
             ctx.fillStyle = halo
             ctx.globalAlpha = (1 - t + t * opacity) * 0.61
@@ -231,7 +232,7 @@ export function TraceField({
       fx.clearRect(0, 0, w, h)
       if (selected != null) {
         const { x, y } = points[selected]
-        const r = 80 * zoom
+        const r = 54 * zoom
         const halo = fx.createRadialGradient(x, y, 0, x, y, r)
         halo.addColorStop(0, highlight.group.color + '40')
         halo.addColorStop(0.33, highlight.group.color + '20')

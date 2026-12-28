@@ -226,12 +226,16 @@
   left: 50%;
   transform: translate(-50%, -50%);
   border-radius: 50%;
-  padding: 2%;
+  padding: min(4.2vw, 2.8vh);
   border: 1px solid #a2ffff99;
   background: radial-gradient(circle at 65% 20%, #b5feff22, transparent);
   box-shadow:
     0 0 70px #48dff430,
     inset 0 0 34px #8eefff26;
+}
+.opening-mark img {
+  display: block;
+  width: 100%;
 }
 .portal-gallery[data-chapter='1'] .opening-mark {
   opacity: 0.14;

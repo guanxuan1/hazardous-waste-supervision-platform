@@ -1,4 +1,4 @@
-import { memo, useState } from 'react'
+import { memo, useState, type ReactNode } from 'react'
 import { Icon } from '../../../components/icons/Icon'
 import { fmt } from '../../../components/operations/ui.js'
 import { recorded, total } from '../metrics'
@@ -27,11 +27,12 @@ const Tide = memo(function Tide() {
 type Props = {
   result: ReportResult
   measure: (typeof measures)[number]
-  detail: (view: 'report' | 'daily' | 'companies') => void
+  ranking: ReactNode
+  detail: (view: 'report' | 'daily') => void
   open: (id: string) => void
 }
 
-export function Panorama({ result, measure, detail, open }: Props) {
+export function Panorama({ result, measure, detail, open, ranking }: Props) {
   const [dimension, setDimension] = useState<'waste' | 'zone'>('waste')
   const [focus, highlight] = useState('')
   const { field, label } = measure
@@ -41,8 +42,6 @@ export function Panorama({ result, measure, detail, open }: Props) {
   )
   const groups = splitRows(rows, dimension, field)
   const sum = total(rows, field)
-  const ranking = result.ranking.filter((r) => r.list.some((b) => b[field] != null)).slice(0, 5)
-  const peak = ranking[0]?.[field] || 1
   const percent = (v: number) => (sum ? ((100 * v) / sum).toFixed(1) + '%' : '—')
   const arrow = <Icon name="ArrowUpRight" size={15} />
   return (
@@ -117,30 +116,7 @@ export function Panorama({ result, measure, detail, open }: Props) {
           </button>
         </div>
       </section>
-      <section className="op-panel op-ranks">
-        <PlotTitle title={'企业' + label + '排行'}>
-          <button onClick={() => detail('companies')}>全部企业 {arrow}</button>
-        </PlotTitle>
-        {!ranking.length ? (
-          <p className="op-empty">暂无企业记录</p>
-        ) : (
-          <div className="op-bars">
-            {ranking.map((r, i) => (
-              <button
-                key={r.name}
-                onClick={() => result.show({ name: r.name, list: recorded(r.list, field) })}
-              >
-                <b>0{i + 1}</b>
-                <span>{r.name}</span>
-                <strong>{fmt(r[field])} 吨</strong>
-                <i>
-                  <i style={{ width: (100 * r[field]) / peak + '%' }} />
-                </i>
-              </button>
-            ))}
-          </div>
-        )}
-      </section>
+      {ranking}
       <section className="op-panel op-transfer">
         <TransferFlow rows={rows} field={field} show={result.show} />
       </section>

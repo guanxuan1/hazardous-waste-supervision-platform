@@ -1,0 +1,74 @@
+/* 图例和订单继续共用 --star，复核和证据状态沿用各自的警示色。 */
+.fleet-desk .tg-root:not(.tg-list) {
+  --border: var(--at-line);
+  --aqua: var(--at-accent);
+  --muted: var(--at-muted);
+
+  .tg-tools {
+    background: #17181a;
+    :is(select, .tg-search, .tg-actions button, .tg-water, .tg-picker nav, .tg-water-lookup) {
+      background: var(--silver-control);
+      border-color: var(--silver-edge);
+      color: var(--at-ink);
+    }
+    .tg-search { background: #101113; color: var(--muted); }
+    :is(select, .tg-search, .tg-actions button):is(:hover, :focus-within) { border-color: #fff9; }
+    .tg-picker nav a { color: #ddd; }
+    .tg-water > span { border-color: var(--silver-edge); }
+    .tg-water button:is(:hover, :focus-visible, [aria-expanded=true]),
+    .tg-picker nav a:is(:hover, :focus-visible, [aria-current]) { background: #ffffff1c; color: white; }
+    .tg-trust-filters select:has(option:checked:not([value=""])) {
+      background: var(--silver-active);
+      border-color: #ffffff8c;
+      color: white;
+    }
+  }
+  .tg-map { background: radial-gradient(ellipse at center, #10191a, #07090a 73%); }
+  .tg-counter, .tg-key, .tg-hint, .tg-legend .tg-shared { color: var(--muted); }
+  .tg-legend .tg-shared[aria-pressed=false]::after {
+    background: radial-gradient(circle at 8px, #c3c4c6 5px, transparent 6px), #37383b;
+  }
+  .tg-mode, .tg-zoom, .tg-switch, .tg-tooltip, .tg-return {
+    background: #161719f2;
+    border-color: var(--silver-edge);
+    color: #dedfe1;
+  }
+  .tg-mode button, .tg-switch button { color: var(--muted); }
+  :is(.tg-mode, .tg-switch) button[aria-pressed=true] {
+    background: var(--silver-active);
+    color: white;
+    box-shadow: var(--silver-inset);
+  }
+  .tg-zoom::before, .tg-zoom button:hover { background: var(--silver-edge); }
+  .tg-tooltip b, .tg-order .tg-no { color: var(--at-ink); }
+  .tg-order:is(.picked, .hot, :focus-visible) .tg-no { background: #08090ae6; }
+  .tg-group {
+    background: linear-gradient(110deg, color-mix(in srgb, var(--star) 8%, #151618), #0e0f11f5);
+    box-shadow: 0 6px 24px #0007, 0 0 18px color-mix(in srgb, var(--star) 14%, transparent);
+  }
+  .tg-journey {
+    background: #111214;
+    header { background: linear-gradient(135deg, #222326, #18191b); }
+    .tg-company, .tg-trust button span + span { color: var(--muted); }
+    .tg-weights b:not(.tg-waiting) { color: white; }
+    .tg-ident span { background: #ffffff12; color: #ddd; }
+    .tg-trust button:not(.tg-reason) {
+      background: #ffffff08;
+      border-color: var(--border);
+      color: var(--at-ink);
+      &:hover { border-color: #fff8; }
+    }
+  }
+  .tg-rail { scrollbar-color: #505154 transparent; }
+  .tg-item {
+    &.record, &.other { --tint: #e4e5e7; }
+    &.pending { --tint: #a2a5aa; }
+    &.related { --tint: #96dccb; }
+    &:hover { background: #ffffff0a; }
+    &.tg-expanded { background: #ffffff0f; box-shadow: inset 0 0 0 1px var(--silver-edge); }
+    &:not(:last-child)::before { background: #ffffff42; }
+    &.pending::before { background: repeating-linear-gradient(#ffffff42 0 3px, transparent 3px 6px); }
+    small, .tg-check div { color: var(--muted); }
+    .tg-check, .tg-info { border-color: var(--border); color: #dedfe1; }
+  }
+}

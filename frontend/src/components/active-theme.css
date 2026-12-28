@@ -25,8 +25,17 @@
   --at-violet: #b8adff;
   --at-warn: #ffc183;
   --at-danger: #ff928e;
-  --at-mono: NB, 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  --at-cjk: 'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', 'Noto Sans CJK SC', 'Source Han Sans SC';
+  --at-sans: 'Segoe UI', var(--at-cjk), sans-serif;
+  --at-mono: NB, var(--at-sans);
+  --at-code: Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', var(--at-cjk), monospace;
   --at-ease: cubic-bezier(0.17, 0.4, 0.02, 0.99);
+}
+:where(input, select, textarea, button) {
+  font-family: inherit;
+}
+:where(code, kbd, pre, samp) {
+  font-family: var(--at-code);
 }
 ::selection {
   background: #88fff5;

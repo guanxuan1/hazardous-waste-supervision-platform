@@ -1,4 +1,4 @@
-# 危废监管平台 · hazardous-waste-supervision-platform
+# D-1零散工业废水 · hazardous-waste-supervision-platform
 
 本仓库包含公众门户、七模块监管工作台与 Spring Boot 服务。当前是可在本机运行的业务演示环境，使用虚构企业和样本，不接收真实凭证或个人信息。
 

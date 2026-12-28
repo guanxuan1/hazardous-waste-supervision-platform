@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import { systemName } from '../../../../../frontend/src/components/brand'
 import { Icon } from '../../../components/icons/Icon'
 import { useWorkspace, workspaceRefreshMs } from '../../supervision/stores/workspace'
 import { ModuleMenu } from './ModuleMenu'
@@ -55,9 +56,10 @@ export function DispatchHeader({
     const sync = () => setFull(document.fullscreenElement === root)
     document.addEventListener('fullscreenchange', sync)
     const old = document.title
-    document.title = title
+    const screenTitle = title + ' · ' + systemName
+    document.title = screenTitle
     return () => {
-      document.title = old
+      if (document.title === screenTitle) document.title = old
       document.removeEventListener('fullscreenchange', sync)
     }
   }, [title])

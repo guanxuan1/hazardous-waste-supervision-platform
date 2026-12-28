@@ -97,7 +97,14 @@ export type Dataset = {
   batches: Batch[]
   alerts: Alert[]
 }
+export interface MonthlyGeneration {
+  company: string
+  zone: string
+  period: string
+  generated: number
+}
 export interface Snapshot {
+  waterGeneration?: MonthlyGeneration[]
   matrix?: import('../../workspace/ledger').Matrix[]
   asOf?: string
   current: AccountUser
@@ -181,6 +188,11 @@ export function isSnapshot(input: unknown): input is Snapshot {
     !record(input) ||
     !isAccountUser(input.current) || !input.current.id || !input.current.account ||
     !Number.isSafeInteger(input.version) ||
+    (input.waterGeneration !== undefined &&
+      (!Array.isArray(input.waterGeneration) ||
+        !input.waterGeneration.every((r) => record(r) && typeof r.company === 'string' &&
+          typeof r.zone === 'string' && typeof r.period === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(r.period) &&
+          typeof r.generated === 'number' && Number.isFinite(r.generated) && r.generated >= 0))) ||
     (input.waterOutlook !== undefined &&
      (!record(input.waterOutlook) || input.waterOutlook.version !== input.version ||
       input.waterOutlook.asOf !== input.today || !Array.isArray(input.waterOutlook.rows) ||

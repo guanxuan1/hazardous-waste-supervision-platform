@@ -11,9 +11,7 @@
   scrollbar-color: #486679 transparent;
   padding: 1.12em 1.2em;
   color: #bbd2e1;
-  font:
-    400 clamp(13px, 0.86vw, 22px) / 1.55 'Microsoft YaHei',
-    sans-serif;
+  font: 400 clamp(13px, 0.86vw, 22px) / 1.55 var(--at-cjk), sans-serif;
   font-variant-numeric: tabular-nums;
   background: linear-gradient(140deg, #112d40, #081a2a 65%);
   border: 1px solid #426781;

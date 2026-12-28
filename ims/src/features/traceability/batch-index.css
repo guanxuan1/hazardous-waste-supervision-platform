@@ -32,9 +32,7 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .batch-index code {
-  font:
-    12px/1.45 Consolas,
-    monospace;
+  font: 12px/1.45 var(--at-code);
   user-select: all;
 }
 .batch-index .bi-number {
@@ -75,14 +73,12 @@
   display: block;
   overflow-wrap: anywhere;
   white-space: normal;
-  font-family: Consolas, monospace;
+  font-family: var(--at-code);
 }
 .bi-cell {
   display: block;
   width: 23ch;
-  font:
-    12px/1.5 Consolas,
-    monospace;
+  font: 12px/1.5 var(--at-code);
   white-space: normal;
   overflow-wrap: anywhere;
 }

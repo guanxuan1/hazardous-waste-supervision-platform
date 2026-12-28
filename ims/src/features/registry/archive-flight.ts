@@ -17,7 +17,7 @@ export function decodeTitle(node: HTMLElement, title: string, delay = 0) {
         return
       }
       const code = document.createElement('span')
-      code.style.color = '#c07cff'
+      code.className = 'archive-code'
       code.textContent = Array.from({ length: Math.min(5, (title.length - done) * 2) },
         (_, i) => symbols[(step * 7 + i * 5) % symbols.length]).join('')
       node.replaceChildren(title.slice(0, done), code)

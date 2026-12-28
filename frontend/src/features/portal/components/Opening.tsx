@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { systemName, systemSubtitle } from '../../../components/brand'
 import { Icon } from '../../../components/Icon'
 import './opening.css'
 
@@ -63,8 +64,8 @@ export function Opening({ about, first, select }: Props) {
       <section aria-label={about ? '平台介绍' : '开场动画'} className="portal-intro">
         {!about ? (
           <div className="opening-title">
-            <p lang="en">WASTE SUPERVISION</p>
-            <h2>危废全程监管</h2>
+            <p lang="en">{systemSubtitle}</p>
+            <h2>{systemName}</h2>
           </div>
         ) : (
           <div className="opening-story">

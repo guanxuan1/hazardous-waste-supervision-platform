@@ -119,37 +119,38 @@ function trails() {
   return lines
 }
 
-// Bevel the three silhouettes of /assets/logo.svg. Keep the open gaps between the leaf and arcs.
+// Match both paths in the 100 × 100 viewBox of /assets/logo.svg.
 function leafGeometry() {
-  const upper = new T.Shape()
-  upper.moveTo(4, 34)
-  upper.bezierCurveTo(-1, 15, 15, 0, 35, 6)
-  upper.lineTo(31, 12)
-  upper.bezierCurveTo(19, 8, 7, 18, 10, 29)
-  upper.closePath()
-  const lower = new T.Shape()
-  lower.moveTo(16, 45)
-  lower.bezierCurveTo(34, 53, 51, 39, 48, 21)
-  lower.lineTo(41, 25)
-  lower.bezierCurveTo(39, 36, 31, 42, 21, 39)
-  lower.closePath()
   const leaf = new T.Shape()
-  leaf.moveTo(5, 46)
-  leaf.bezierCurveTo(18, 32, 7, 13, 49, 9)
-  leaf.bezierCurveTo(47, 22, 39, 36, 20, 34)
-  leaf.bezierCurveTo(23, 28, 30, 23, 37, 18)
-  leaf.bezierCurveTo(24, 23, 18, 32, 13, 42)
+  leaf.moveTo(9, 73)
+  leaf.bezierCurveTo(-8, 41, 15, 3, 50, 3)
+  leaf.bezierCurveTo(60, 3, 69, 6, 76, 11)
+  leaf.quadraticCurveTo(79, 13, 75, 14)
+  leaf.bezierCurveTo(48, 18, 27, 33, 19, 55)
+  leaf.bezierCurveTo(36, 29, 67, 29, 92, 15)
+  leaf.quadraticCurveTo(96, 13, 96, 18)
+  leaf.bezierCurveTo(95, 49, 74, 69, 40, 68)
+  leaf.bezierCurveTo(50, 57, 64, 49, 77, 36)
+  leaf.bezierCurveTo(47, 50, 34, 68, 14, 75)
+  leaf.quadraticCurveTo(11, 77, 9, 73)
   leaf.closePath()
-  const shape = new T.ExtrudeGeometry([upper, lower, leaf], {
-    depth: 3,
+  const wave = new T.Shape()
+  wave.moveTo(16, 84)
+  wave.bezierCurveTo(39, 70, 67, 86, 94, 50)
+  wave.quadraticCurveTo(98, 45, 97, 52)
+  wave.bezierCurveTo(95, 93, 47, 111, 16, 86)
+  wave.quadraticCurveTo(15, 85, 16, 84)
+  wave.closePath()
+  const shape = new T.ExtrudeGeometry([leaf, wave], {
+    depth: 6,
     curveSegments: 20,
     bevelEnabled: true,
     bevelSegments: 5,
-    bevelSize: 0.62,
-    bevelThickness: 0.85,
+    bevelSize: 0.9,
+    bevelThickness: 1.5,
   })
   shape.center()
-  shape.scale(0.034, 0.034, 0.034)
+  shape.scale(0.015, 0.015, 0.015)
   shape.rotateX(Math.PI)
   return shape
 }

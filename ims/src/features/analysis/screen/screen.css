@@ -52,10 +52,7 @@ body:has(.ds-screen) {
   color: var(--bright);
   background: radial-gradient(ellipse 53% 78% at 50% 57%, #0c2c3c 0%, #091c29 50%, #06121d 93%);
   overflow: hidden;
-  font:
-    clamp(13px, 0.895vw, 21px) / 1.45 'Segoe UI',
-    'Microsoft YaHei',
-    sans-serif;
+  font: clamp(13px, 0.895vw, 21px) / 1.45 var(--at-sans);
   letter-spacing: 0;
   font-variant-numeric: tabular-nums;
   isolation: isolate;
@@ -191,9 +188,7 @@ body:has(.ds-screen) {
   padding: 4px;
 }
 .ds-clock {
-  font:
-    500 1.55em/1.2 'Consolas',
-    monospace;
+  font: 500 1.55em/1.2 var(--at-code);
   letter-spacing: 0.03em;
   color: #d5edfa;
 }
@@ -301,13 +296,11 @@ body:has(.ds-screen) {
   font-size: 0.96em;
 }
 .ds-screen .ds-stat-body strong {
-  font:
-    600 2.12em/1.13 'Segoe UI',
-    sans-serif;
+  font: 600 2.12em/1.13 var(--at-sans);
   color: var(--c);
 }
 .ds-screen .ds-stat-body small {
-  font: 400 0.43em 'Microsoft YaHei';
+  font: 400 0.43em var(--at-cjk), sans-serif;
   margin-left: 0.45em;
   color: var(--muted);
 }
@@ -599,7 +592,7 @@ body:has(.ds-screen) {
 .ds-pair b {
   display: block;
   color: var(--cyan);
-  font: 600 1.83em/1.33 'Segoe UI';
+  font: 600 1.83em/1.33 var(--at-sans);
   text-align: left;
 }
 .ds-pair span:last-child b {
@@ -957,7 +950,7 @@ body:has(.ds-screen) {
   position: absolute;
   top: 1em;
   right: 0.9em;
-  font: 600 0.95em 'Segoe UI';
+  font: 600 0.95em var(--at-sans);
   text-align: center;
   pointer-events: none;
   color: #a7c2d0;

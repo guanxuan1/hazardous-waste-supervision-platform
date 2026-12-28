@@ -8,7 +8,7 @@
   --head: clamp(82px, 7.4vw, 117px);
   --ease: cubic-bezier(0.2, 0.72, 0.2, 1);
   --wipe: cubic-bezier(0.72, 0.04, 0.19, 1);
-  font-family: 'Segoe UI', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-family: var(--at-sans);
   color: var(--at-ink);
   background: var(--dark);
   scroll-padding-top: 68px;

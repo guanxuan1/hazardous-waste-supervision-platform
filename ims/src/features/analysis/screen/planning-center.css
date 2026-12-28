@@ -197,9 +197,7 @@
   font-weight: 650;
 }
 .pc-layout .pc-item .pc-row b {
-  font:
-    600 12px/1.4 Consolas,
-    monospace;
+  font: 600 12px/1.4 var(--at-code);
 }
 .pc-layout .pc-row input {
   width: 14px;

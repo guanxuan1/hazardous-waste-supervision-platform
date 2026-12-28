@@ -39,10 +39,7 @@
 .lg-payload-rate strong {
   display: block;
   color: var(--load-ink);
-  font:
-    540 21px/1.1 Arial,
-    'Microsoft YaHei',
-    sans-serif;
+  font: 540 21px/1.1 Arial, var(--at-cjk), sans-serif;
   letter-spacing: -0.03em;
   margin-top: 4px;
 }
@@ -141,7 +138,7 @@ dialog:has(.lg-vehicle-choice) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 14px;
-  font-family: Arial, 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  font-family: Arial, var(--at-cjk), sans-serif;
 }
 
 .lg-vehicle-choice .kv {

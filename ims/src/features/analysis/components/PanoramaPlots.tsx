@@ -221,7 +221,7 @@ export function TransferFlow({
         <p className="op-empty">暂无流向数据</p>
       ) : (
         <div className="op-flow-scroll">
-          <div className="op-flow" style={{ minHeight: Math.max(left.length, right.length) * 42 }}>
+          <div className="op-flow" style={{ '--stations': Math.max(left.length, right.length) } as CSSProperties}>
             {bank(left, false)}
             <svg
               className="op-streams"

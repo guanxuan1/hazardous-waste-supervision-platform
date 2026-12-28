@@ -14,7 +14,7 @@ export function magnify(view: Camera, factor: number, anchor: Point): Camera {
 }
 
 const kinds = ['实验室废液', '废有机溶剂', '废润滑油', '废包装物']
-const colors = ['#37dafa', '#ac87ff', '#ffb85e', '#ff729f', '#5af6bd', '#7ca8ff']
+const colors = ['#52edcf', '#ffffff', '#ffda93', '#f39b98', '#5af6bd', '#7ca8ff']
 export type Cluster = Point & { name: string; color: string; count: number; rx: number; ry: number }
 export type Star = Point & { branch: Branch; group: Cluster; size: number; seed: number }
 

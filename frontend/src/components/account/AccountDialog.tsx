@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
+import { systemLogo, systemName } from '../brand'
 import { Icon } from '../Icon'
 import { AccountError, changeProfile, getProfile, type AccountProfile, type AccountUser } from './api'
 import { EmployeeFields, LoginFields, SecurityFields, readAccountForm } from './AccountForms'
@@ -192,7 +193,7 @@ export function AccountDialog({ close, sync, blocked, portal, showWindows }: Pro
   const entry = screen === 'register' || screen === 'progress' || screen === 'recover' ? screen : null
   const windows = screen === 'windows'
   const activeWindow = workspaceNumber()
-  const title = windows ? '多端协作' : !profile ? '危废监管平台' : user ? '个人中心' : entry ? entries[entry] : '登录危废监管平台'
+  const title = windows ? '多端协作' : !profile ? systemName : user ? '个人中心' : entry ? entries[entry] : '登录' + systemName
   const editing = screen === 'invite' || screen === 'security'
   return (
     <dialog
@@ -216,8 +217,8 @@ export function AccountDialog({ close, sync, blocked, portal, showWindows }: Pro
       }}
     >
       <div className="account-head">
-        <img src="/assets/logo.svg" width="38" height="38" alt="" />
-        <h2 id="account-title" tabIndex={-1}>
+        <img src={systemLogo} width="38" height="38" alt="" />
+        <h2 id="account-title" className={!user && !entry && !windows ? 'login-title' : undefined} tabIndex={-1}>
           {title}
         </h2>
         {screen === 'profile' && supportsWorkspaces() && (

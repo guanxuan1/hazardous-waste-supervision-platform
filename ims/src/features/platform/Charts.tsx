@@ -58,19 +58,19 @@ export function Monitor({ sites, open }: { sites: Reading[]; open: Open }) {
             >
               <defs>
                 <linearGradient id="pm-volume" x1="0" y1="0" x2="0" y2="1">
-                  <stop stopColor="#c5faff" />
-                  <stop offset=".035" stopColor="#17befc" />
-                  <stop offset=".55" stopColor="#177afa" />
-                  <stop offset="1" stopColor="#165bf1" stopOpacity=".21" />
+                  <stop stopColor="#bce7f7" />
+                  <stop offset=".035" stopColor="var(--pm-water)" />
+                  <stop offset=".55" stopColor="#407ea4" />
+                  <stop offset="1" stopColor="#26648d" stopOpacity=".21" />
                 </linearGradient>
                 <linearGradient id="pm-level" x1="0" x2="0" y1="0" y2="1">
-                  <stop stopColor="#24efdb" stopOpacity=".28" />
-                  <stop offset="1" stopColor="#12b5c8" stopOpacity="0" />
+                  <stop stopColor="var(--pm-level)" stopOpacity=".28" />
+                  <stop offset="1" stopColor="#14776e" stopOpacity="0" />
                 </linearGradient>
               </defs>
-              <CartesianGrid vertical={false} strokeDasharray="4 5" stroke="#304761" />
+              <CartesianGrid vertical={false} strokeDasharray="4 5" stroke="var(--at-line)" />
               <XAxis
-                stroke="#9aafcc"
+                stroke="var(--at-muted)"
                 dataKey="label"
                 tickLine={false}
                 axisLine={false}
@@ -79,7 +79,7 @@ export function Monitor({ sites, open }: { sites: Reading[]; open: Open }) {
                 minTickGap={10}
               />
               <YAxis
-                stroke="#9aafcc"
+                stroke="var(--at-muted)"
                 yAxisId="water"
                 width={38}
                 tickLine={false}
@@ -88,7 +88,7 @@ export function Monitor({ sites, open }: { sites: Reading[]; open: Open }) {
                 hide={!water}
               />
               <YAxis
-                stroke="#9aafcc"
+                stroke="var(--at-muted)"
                 yAxisId="level"
                 orientation="right"
                 domain={[0, 100]}
@@ -101,7 +101,7 @@ export function Monitor({ sites, open }: { sites: Reading[]; open: Open }) {
               />
               <Tooltip
                 isAnimationActive={false}
-                cursor={{ fill: '#5ac9ff12' }}
+                cursor={{ fill: '#88fff513' }}
                 content={({ active, payload }) => {
                   const site = payload?.[0]?.payload as Reading | undefined
                   return active && site ? (
@@ -131,7 +131,7 @@ export function Monitor({ sites, open }: { sites: Reading[]; open: Open }) {
                 yAxisId="level"
                 type="monotone"
                 fill="url(#pm-level)"
-                stroke="#45f5d0"
+                stroke="var(--pm-level)"
                 strokeWidth={2.6}
                 label={
                   points.length <= 14
@@ -148,18 +148,18 @@ export function Monitor({ sites, open }: { sites: Reading[]; open: Open }) {
                               width="38"
                               height="19"
                               rx="3"
-                              fill="#063646"
-                              stroke="#1bbca9"
+                              fill="var(--pm-hover)"
+                              stroke="#28847d"
                             />
-                            <text y="4" textAnchor="middle" fill="#61ffe0" fontSize="11" fontWeight="600">
+                            <text y="4" textAnchor="middle" fill="var(--at-accent)" fontSize="11" fontWeight="600">
                               {value}%
                             </text>
                           </g>
                         ) : null
                     : false
                 }
-                dot={{ r: 3.8, fill: '#112638', strokeWidth: 2 }}
-                activeDot={{ r: 6, fill: '#47f8d7' }}
+                dot={{ r: 3.8, fill: 'var(--at-panel)', strokeWidth: 2 }}
+                activeDot={{ r: 6, fill: 'var(--pm-level)' }}
                 isAnimationActive={false}
               />
             </ComposedChart>
@@ -176,9 +176,9 @@ export function SampleChart({ samples }: { samples: { time: string; level: numbe
       <b>液位变化 (%)</b>
       <ResponsiveContainer width="100%" height={158} minWidth={0}>
         <ComposedChart data={samples} margin={{ top: 12, right: 22 }}>
-          <CartesianGrid vertical={false} strokeDasharray="4 5" stroke="#304761" />
+          <CartesianGrid vertical={false} strokeDasharray="4 5" stroke="var(--at-line)" />
           <XAxis
-            stroke="#9aafcc"
+            stroke="var(--at-muted)"
             dataKey="time"
             tickFormatter={(t) => t.slice(11, 16)}
             axisLine={false}
@@ -186,7 +186,7 @@ export function SampleChart({ samples }: { samples: { time: string; level: numbe
             minTickGap={10}
           />
           <YAxis
-            stroke="#9aafcc"
+            stroke="var(--at-muted)"
             domain={[0, 100]}
             ticks={[0, 25, 50, 75, 100]}
             axisLine={false}
@@ -208,11 +208,11 @@ export function SampleChart({ samples }: { samples: { time: string; level: numbe
           />
           <Area
             dataKey="level"
-            stroke="#45f5d0"
+            stroke="var(--pm-level)"
             strokeWidth={2.5}
-            fill="#26d2bb"
+            fill="var(--pm-level)"
             fillOpacity={0.15}
-            dot={{ r: 3, fill: '#14243b', strokeWidth: 2 }}
+            dot={{ r: 3, fill: 'var(--at-panel)', strokeWidth: 2 }}
             isAnimationActive={false}
           />
         </ComposedChart>
@@ -279,7 +279,7 @@ export function Progress({ batches, open }: { batches: Batch[]; open: Open }) {
                     pathLength="100"
                     strokeDasharray=".22 1.03"
                     strokeWidth="3"
-                    stroke="#6aa7d2"
+                    stroke="#71959f"
                   />
                   <g mask={'url(#' + gradient + 'ticks)'}>
                     <circle
@@ -289,7 +289,7 @@ export function Progress({ batches, open }: { batches: Batch[]; open: Open }) {
                       pathLength="100"
                       strokeDasharray="75 25"
                       strokeWidth="16"
-                      stroke="#1b3d65"
+                      stroke="#233e47"
                     />
                     <circle
                       className="pm-meter"
@@ -334,7 +334,7 @@ export function Progress({ batches, open }: { batches: Batch[]; open: Open }) {
                   {batches.length ? (ratio * 100).toFixed(1) : '—'}
                   <tspan fontSize="16">%</tspan>
                 </text>
-                <text x="90" y="119" textAnchor="middle" fontSize="16" fill="#d2e6ff">
+                <text x="90" y="119" textAnchor="middle" fontSize="16" fill="var(--at-ink)">
                   {name}率
                 </text>
               </svg>
@@ -349,7 +349,7 @@ export function Progress({ batches, open }: { batches: Batch[]; open: Open }) {
   )
 }
 
-const colors = ['#239bff', '#20edcd', '#967eff', '#ffb651', '#ff7399', '#68dfff']
+const colors = ['var(--pm-level)', 'var(--at-warn)', 'var(--pm-water)', 'var(--at-violet)', 'var(--at-danger)', '#a3e685']
 export function Mix({ batches, open }: { batches: Batch[]; open: Open }) {
   const groups = breakdown(batches, 'waste')
   const [hover, setHover] = useState('')
@@ -376,13 +376,13 @@ export function Mix({ batches, open }: { batches: Batch[]; open: Open }) {
                 cy="100"
                 r="96"
                 fill="none"
-                stroke="#506e90"
+                stroke="#52767e"
                 strokeWidth="4"
                 strokeDasharray="1 4.027"
               />
-              <circle cx="100" cy="100" r="90" stroke="#368acb" fill="none" strokeDasharray="32 4 3 4" />
-              <circle cx="100" cy="100" r="60" stroke="#388ddd" fill="#071f42" strokeDasharray="2 4" />
-              <circle cx="100" cy="100" r="55" stroke="#1965ac" fill="none" strokeDasharray="80 6" />
+              <circle cx="100" cy="100" r="90" stroke="#3e7276" fill="none" strokeDasharray="32 4 3 4" />
+              <circle cx="100" cy="100" r="60" stroke="#467378" fill="var(--pm-surface)" strokeDasharray="2 4" />
+              <circle cx="100" cy="100" r="55" stroke="#305659" fill="none" strokeDasharray="80 6" />
               {groups.map((g, i) => {
                 const start = offset
                 const pct = (g.count / batches.length) * 100

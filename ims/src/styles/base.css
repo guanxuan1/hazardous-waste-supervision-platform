@@ -9,11 +9,7 @@
   --side: clamp(218px, 15.5vw, 248px);
   --top: 66px;
   --x: clamp(18px, 1.6vw, 36px);
-  font:
-    15px/1.55 'Segoe UI',
-    'Noto Sans SC',
-    'Microsoft YaHei',
-    sans-serif;
+  font: 15px/1.55 var(--at-sans);
   color: var(--ink);
   background: var(--paper);
   font-variant-numeric: tabular-nums;

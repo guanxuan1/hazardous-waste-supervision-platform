@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import { systemLogo, systemName } from '../../../components/brand'
 import { Icon } from '../../../components/Icon'
 import { ImsLink, usePortalNavigation } from '../../../components/layout/ImsLink'
 import { imsHref, modules, numberLabel } from '../content/catalog'
@@ -234,7 +235,7 @@ export function FacilityScene() {
       style={{ '--tint': current.color } as CSSProperties}
       aria-label={chapter === gallery ? '业务模块' : '平台门户'}
     >
-      <h1 className="sr-only">危废监管平台</h1>
+      <h1 className="sr-only">{systemName}</h1>
       <div
         className="orbit"
         onPointerDown={down}
@@ -245,7 +246,9 @@ export function FacilityScene() {
       >
         <canvas ref={canvas} />
         {!rendered && chapter !== gallery && (
-          <img className="opening-mark" alt="" draggable="false" src="/assets/logo.svg" />
+          <div className="opening-mark">
+            <img alt="" draggable="false" src={systemLogo} />
+          </div>
         )}
         {!rendered &&
           chapter === gallery &&

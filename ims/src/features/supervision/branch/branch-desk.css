@@ -32,7 +32,7 @@
 .br-metrics button+button:before {position:absolute;content:'';left:0;top:16%;bottom:16%;border-left:1px solid #9acbcc33}
 .br-metrics span {gap:8px;font-size:14px;color:#c6dce1}
 .br-metrics button:is([aria-pressed=true],:hover) {background:#62f0db0d;box-shadow:inset 0 0 0 1px #62f0db59}
-.br-metrics strong {display:inline-block;font:650 31px/1.2 'Segoe UI',sans-serif;margin:5px 7px 0 0;color:#f0ffff}
+.br-metrics strong {display:inline-block;font:650 31px/1.2 var(--at-sans);margin:5px 7px 0 0;color:#f0ffff}
 .br-metrics small {color:var(--br-low);font-size:12px}
 .br-metrics svg,.br-metrics button:first-child strong {color:var(--br-accent)}
 .br-metrics button:nth-child(2) :is(svg,strong) {color:var(--br-orange)}
@@ -73,7 +73,7 @@
 .br-row em[data-tone=late] {color:var(--br-orange);background:#fba24b16}
 .br-row span+span {font-size:12px;margin-top:5px;color:var(--br-low);justify-content:flex-start}
 .br-row span b {font-weight:400}
-.branch-desk code {font:12px/1.4 Consolas,monospace;letter-spacing:.02em}
+.branch-desk code {font:12px/1.4 var(--at-code);letter-spacing:.02em}
 .br-row code {padding-left:8px;border-left:1px solid #3c545f;overflow:hidden;text-overflow:ellipsis}
 .br-row time,.br-switch span,.br-proofs button,.br-key {margin-left:auto}
 .br-row time {flex-shrink:0}
@@ -113,7 +113,7 @@
 .br-chain {list-style:none;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
 .br-chain li {display:flex;min-width:0}
 .br-chain button {color:var(--br-low);min-height:43px;width:100%;font-size:13px;line-height:1.35;display:flex;align-items:center;text-align:left;gap:7px;border:1px solid transparent;border-radius:7px;padding:5px 6px}
-.br-chain span {display:grid;flex:0 0 23px;width:23px;height:23px;place-items:center;color:#9fb4c4;font:600 12px/1 Consolas,monospace;border:1px solid #36515d;border-radius:50%}
+.br-chain span {display:grid;flex:0 0 23px;width:23px;height:23px;place-items:center;color:#9fb4c4;font:600 12px/1 var(--at-code);border:1px solid #36515d;border-radius:50%}
 .br-chain [data-state=done] button {color:#9ce6d3}
 .br-chain [data-state=done] span {color:#78f2ce;border:0;background:#16453f}
 .br-chain [data-state=unknown] span {border-style:dashed}

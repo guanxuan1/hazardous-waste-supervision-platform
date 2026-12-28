@@ -49,6 +49,7 @@ describe('年度计划申报表', () => {
   it('下载保留预览的合并单元格和来源，特殊字符写入为文本', () => {
     const sheet = form([plan])
     const xml = strFromU8(unzipSync(makeDocx(sheet))['word/document.xml'])
+    expect(xml.match(/w:eastAsia="Microsoft YaHei"/g)).toHaveLength(xml.match(/<w:r>/g).length)
     expect(xml).toContain(title)
     expect(xml).toContain('甲&amp;乙&lt;公司&gt;')
     expect(xml).toContain(sheet.source)

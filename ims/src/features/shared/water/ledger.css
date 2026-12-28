@@ -44,7 +44,7 @@
   border-bottom: 2px solid transparent;
 }
 .ww-desk .ww-tabs a[data-water-tab] b {
-  font: 500 13px var(--font-number, monospace);
+  font: 500 13px var(--font-number, var(--at-code));
   color: var(--ww-muted);
 }
 .ww-desk .ww-tabs a[data-water-tab]:is(:hover, [aria-current]) {

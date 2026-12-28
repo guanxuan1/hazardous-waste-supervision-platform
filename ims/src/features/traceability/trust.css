@@ -51,7 +51,7 @@
   display: grid;
   place-items: center;
   color: white;
-  font: bold 11px/1 Arial, sans-serif;
+  font: bold 11px/1 Arial, var(--at-cjk), sans-serif;
   background: #dc425c;
   box-shadow: 0 0 0 1px #ffc2c5, 0 0 8px #ec4a6e72;
   border-radius: 50%;

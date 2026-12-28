@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+import { systemName } from '../../../../frontend/src/components/brand'
 import { titles, type RouteInfo } from '../../router/navigation'
 import { workbenchTitle } from '../../router/audience'
 import { useWorkspace } from '../../features/supervision/stores/workspace'
@@ -143,7 +144,7 @@ export function usePageFlow(request: RouteInfo) {
     const title = active === 'workbench' && user ? workbenchTitle(user) : titles[active]
     const number = workspaceNumber()
     const prefix = number && user ? '窗口 ' + number + ' · ' + user.role + ' · ' : ''
-    document.title = prefix + title + ' · 危废监管平台'
+    document.title = prefix + title + ' · ' + systemName
   }, [active, user])
   return { main, pages: Object.values(pages), active: pages[active] }
 }

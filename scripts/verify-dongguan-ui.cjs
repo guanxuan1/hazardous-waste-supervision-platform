@@ -122,7 +122,7 @@ async function verifyNavigation(page) {
     assert.equal(await visible.locator('.record-deck:not(.archive-deck *)').count(), 0, id)
     assert.equal(await page.locator('#rail, .water-shortcut, [aria-label="四端工作台"]').count(), 0, id)
     const expectedTitle = id === 'workbench' ? '产业中心工作台' : title
-    assert.equal(await page.title(), expectedTitle + ' · 危废监管平台')
+    assert.equal(await page.title(), expectedTitle + ' · D-1零散工业废水')
   }
 }
 

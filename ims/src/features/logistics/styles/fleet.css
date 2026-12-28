@@ -11,7 +11,7 @@
   --lime: #d0dcf9;
   color: var(--ink);
   background: #f5f7fb;
-  font-family: Arial, 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  font-family: Arial, var(--at-cjk), sans-serif;
   font-size: 15px;
 }
 .fleet-shell :focus-visible {

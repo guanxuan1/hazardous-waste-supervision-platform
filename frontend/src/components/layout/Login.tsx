@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { systemName } from '../brand'
 import { AccountDialog } from '../account/AccountDialog'
 import { getProfile, identityChanged, type AccountUser } from '../account/api'
 import { Icon } from '../Icon'
@@ -78,7 +79,7 @@ export function Login() {
   const { user, open, setOpen, sync } = usePortalSession()
   useEffect(() => {
     const number = workspaceNumber()
-    if (number) document.title = '窗口 ' + number + ' · ' + (user?.role ?? workspaces[number - 1].name) + ' · 危废监管平台'
+    if (number) document.title = '窗口 ' + number + ' · ' + (user?.role ?? workspaces[number - 1].name) + ' · ' + systemName
   }, [user])
   return (
     <>

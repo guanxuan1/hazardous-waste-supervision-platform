@@ -112,7 +112,12 @@
 .account-dialog .account-workspaces details p {
   margin-top: 8px;
 }
-@media (max-width: 465px) {
+@media (max-width: 360px) {
+  .account-dialog .account-head .account-open-windows {
+    padding-inline: 0;
+  }
+}
+@media (max-width: 480px) {
   .account-dialog .account-head {
     gap: 6px;
     padding-inline: 12px;

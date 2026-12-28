@@ -12,7 +12,7 @@ function paragraph(text: string, size = 20, bold = false, center = false) {
     .split('\n')
     .map((v) => '<w:t xml:space="preserve">' + v + '</w:t>')
     .join('<w:br/>')
-  return `<w:p><w:pPr><w:spacing w:before="80" w:after="80" w:line="320" w:lineRule="auto"/><w:jc w:val="${center ? 'center' : 'left'}"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Calibri" w:eastAsia="宋体"/>${bold ? '<w:b/>' : ''}<w:sz w:val="${size}"/></w:rPr>${body}</w:r></w:p>`
+  return `<w:p><w:pPr><w:spacing w:before="80" w:after="80" w:line="320" w:lineRule="auto"/><w:jc w:val="${center ? 'center' : 'left'}"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Calibri" w:eastAsia="Microsoft YaHei"/>${bold ? '<w:b/>' : ''}<w:sz w:val="${size}"/></w:rPr>${body}</w:r></w:p>`
 }
 export function makeDocx({ rows, source }: { rows: Cell[][]; source: string }) {
   const borders = ['top', 'bottom', 'left', 'right', 'insideH', 'insideV']

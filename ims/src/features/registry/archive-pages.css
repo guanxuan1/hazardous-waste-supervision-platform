@@ -23,7 +23,7 @@
     min-height: 30px;
   }
   .archive-back {
-    font: 500 14px Arial, 'Microsoft YaHei', sans-serif;
+    font: 500 14px Arial, var(--at-cjk), sans-serif;
     border: 1px solid #c798ff94;
     border-radius: 24px;
     background: linear-gradient(115deg,#292043,#4c2b75);
@@ -279,7 +279,7 @@
     }
     .pager { padding-top: 6px; }
     .archive-paging .archive-toggle {
-      font: 14px Arial, sans-serif;
+      font: 14px Arial, var(--at-cjk), sans-serif;
       color: var(--folio);
       flex-shrink: 0;
     }

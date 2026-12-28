@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
+import { systemLogo } from '../../frontend/src/components/brand'
 import { identityChanged } from '../../frontend/src/components/account/api'
 import { concealWorkspace } from './api/session'
 import { dispatchTarget, identify } from './router/navigation'
@@ -58,7 +59,7 @@ export function App() {
   if (!state || !current)
     return (
       <div className="startup">
-        <img alt="" width={60} src="/assets/logo.svg" />
+        <img alt="" width={60} src={systemLogo} />
         {error ? (
           <>
             <p role="alert">{error}</p>

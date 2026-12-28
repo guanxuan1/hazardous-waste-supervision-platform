@@ -5,6 +5,15 @@ const rows = Array.from({ length: 86 }, (_, i) => ({
   order: { id: String(i), waste: ['实验室废液', '废有机溶剂', '废润滑油', '废包装物'][i % 4], amount: 2 },
 }))
 describe('连续溯源图谱', () => {
+  it('筛选和布局变化后废有机溶剂的批次及图例仍为白色', () => {
+    const solvent = rows.filter((b) => b.order.waste === '废有机溶剂')
+    for (const data of [rows, solvent]) {
+      const { groups, stars } = arrange(data, data === solvent)
+      const group = groups.find((g) => g.name === '废有机溶剂')
+      expect(group.color).toBe('#ffffff')
+      expect(stars.filter((s) => s.group === group)).toHaveLength(solvent.length)
+    }
+  })
   it('同一画布覆盖全部订单，横竖屏均不丢失编号', () => {
     for (const portrait of [true, false]) {
       const { stars, groups, w, h } = arrange(rows, portrait)

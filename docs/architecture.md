@@ -12,6 +12,8 @@
 
 `TraceInput` 接受分摊、设备及库存记录。`IntensityCheck` 校验参数适用性，`FiveSources` 筛选可信读数，`ReviewThreshold` 留存风险、历史趋势和分级参数。`TraceChecks` 将当次结果写入批次并联动异常工单。工单复核、企业说明及申诉由 `AlertWorkflow` 办理，复核人、时间、依据与结论随操作持久化。业务查询要求已认证会话，匿名访问返回 401。受限岗位经 `AccessPolicy` 过滤跨企业样本、内部版本和复核材料后再计算可见结果。
 
+`StateResponse` 为运营分析单独生成 `waterGeneration`。产业中心运维员可按可见企业获取已登记月报的企业名、辖区、月份和废水产生吨数，其他岗位按已授权月报生成汇总。原始月报仍由 `AccessPolicy` 过滤。
+
 ```mermaid
 flowchart TD
   U[同源浏览器] --> P["/ 互动门户"]
@@ -47,7 +49,7 @@ flowchart TD
 
 ## 模块画廊与构建资源
 
-`/` 从平台标志开场，`/#about` 介绍从产废申报到处置回执的业务流程。两段均可直接进入画廊，`/#modules/dispatch` 和旧地址 `/#modules/booking` 都能定位收运卡片，登录且有权限时点击进入 `/ims/#cockpit/screen`。画廊使用用户提供的 Active-Theory 源码改编，保留材质、粒子、相机与指针效果。模型、纹理和字体位于 `frontend/public/assets/active`。本地预览在门户目录仅允许读取 `spine.raw`、`chainlink.raw`、`flower.raw` 三个几何资源。`scripts/smoke.mjs` 会检查模型数据长度和字体可用性。工作区无需加载 WebGL 场景。
+门户和工作台共用 `frontend/public/assets/logo.svg`，开场立体标志按同一 SVG 的两条路径建模。`/` 从平台标志开场，`/#about` 介绍从产废申报到处置回执的业务流程。两段均可直接进入画廊，`/#modules/dispatch` 和旧地址 `/#modules/booking` 都能定位收运卡片，登录且有权限时点击进入 `/ims/#cockpit/screen`。画廊使用用户提供的 Active-Theory 源码改编，保留材质、粒子、相机与指针效果。模型、纹理和字体位于 `frontend/public/assets/active`。本地预览在门户目录仅允许读取 `spine.raw`、`chainlink.raw`、`flower.raw` 三个几何资源。`scripts/smoke.mjs` 会检查模型数据长度和字体可用性。工作区无需加载 WebGL 场景。
 
 门户开场与画廊共用一个 WebGL 上下文和动画循环。切换时才合成两个场景。对话框打开时降低背景帧率，循环按当前打开状态恢复，避免组件卸载后丢失关闭通知。
 

@@ -52,14 +52,14 @@ export function MetricArt({ kind }: { kind: string }) {
           <stop offset="1" stopColor="currentColor" />
         </linearGradient>
         <pattern id={id + 'windows'} width="5" height="6" patternUnits="userSpaceOnUse">
-          <rect width="3" height="3" fill="#091548" opacity=".64" />
+          <rect width="3" height="3" fill="#09242e" opacity=".64" />
         </pattern>
       </defs>
       <g stroke="currentColor" strokeWidth=".9" fill="none">
         <ellipse cx="70" cy="80" rx="65" ry="27" strokeDasharray="32 4 2 5" opacity=".6" />
         <ellipse cx="70" cy="80" rx="60" ry="24" strokeDasharray="1 4" strokeWidth="2.5" />
         <path d="M18 75v7a52 19 0 0 0 104 0v-7Z" fill={chrome} opacity=".65" />
-        <ellipse cx="70" cy="75" rx="52" ry="19" fill="#061833" strokeWidth="2" />
+        <ellipse cx="70" cy="75" rx="52" ry="19" fill="var(--at-bg)" strokeWidth="2" />
         <ellipse cx="70" cy="75" rx="45" ry="16" strokeDasharray="30 4 4 4" strokeWidth="1.6" />
         <ellipse cx="70" cy="74" rx="39" ry="13" fill={'url(#' + id + 'glow)'} />
         <path d="M21 66V36 M113 57V27 M37 60V22 M103 60V39" opacity=".4" />
@@ -112,7 +112,7 @@ export function MetricArt({ kind }: { kind: string }) {
                 <path d="M70 72l30 -14v10L70 82Z" fill={face} />
                 <path d="M40 58l30 -14 30 14 -30 14Z" fill={top} />
                 <path d="M46 66l9 4m4 2 3 1.5" stroke="#fff" strokeWidth="2" />
-                <path d="M80 70l14-7m-14 4 14-7" stroke="#1b3288" opacity=".8" />
+                <path d="M80 70l14-7m-14 4 14-7" stroke="var(--deep)" opacity=".8" />
               </g>
             ))}
             <path d="M53 32l17 -8 17 8 -17 8Z" fill={side} />

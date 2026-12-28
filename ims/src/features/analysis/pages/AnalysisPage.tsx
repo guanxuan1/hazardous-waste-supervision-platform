@@ -8,6 +8,7 @@ import { measures } from '../components/Measures'
 import { showReportDetail } from '../report-detail'
 import { recorded, total } from '../metrics'
 import { Panorama } from '../components/Panorama'
+import { WaterRanking } from '../components/WaterRanking'
 import { TrialBoard } from '../components/TrialBoard'
 
 function Change({ value, prior }: { value: number | null; prior: number | null }) {
@@ -31,15 +32,11 @@ export default function AnalysisPage({ context }: View) {
 
 function Overview({ context }: View) {
   const [active, select] = useState(0)
+  const [plot, setPlot] = useState('分布')
   const [detail, showDetail] = useState<'report' | 'daily' | 'companies' | null>(null)
-  const overview = useRef<HTMLDivElement>(null)
+  const content = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
-    if (!overview.current?.getClientRects().length) return
-    const target =
-      detail === 'companies'
-        ? overview.current.querySelector('.company-ranking')
-        : overview.current.closest('.fleet-shell')
-    target?.scrollIntoView({ block: 'start', behavior: 'instant' })
+    content.current?.scrollTo({ top: 0, behavior: 'instant' })
   }, [detail])
   const result = useReport(context, { ...measures[active], unit: '吨' })
   const batches = result.history.flatMap((day) => day.list)
@@ -48,20 +45,18 @@ function Overview({ context }: View) {
   const open = disposed.filter((r) => r.evidence?.closed !== true)
   const previous = result.previous.flatMap((day) => day.list)
   return (
-    <div ref={overview} className="op-overview" data-measure={result.metric.field}>
-      <section className="panel stack" aria-label="闭环运营成果">
-        <div className="bar">
-          <h3>闭环运营成果 · {closed.length} 批 · {fmt(total(closed, 'disposed'), 3)} 吨</h3>
-          <div className="flex">
-            <button className="btn compact" disabled={!closed.length}
-              onClick={() => showReportDetail(context, { name: '闭环批次', list: closed }, { field: 'disposed', label: '处置量', unit: '吨' })}>查看闭环批次</button>
-            <button className="btn compact" disabled={!open.length}
-              onClick={() => showReportDetail(context, { name: '处置后仍待核对', list: open }, { field: 'disposed', label: '处置量', unit: '吨' })}>处置后待核对 {open.length} 批</button>
-          </div>
+    <div className="op-overview" data-measure={result.metric.field}>
+      <section className="op-outcome" aria-label="闭环运营成果">
+        <h3>闭环运营成果 · {closed.length} 批 · {fmt(total(closed, 'disposed'), 3)} 吨</h3>
+        <small>按处置量统计本期申报中已处置、证据完整且工单办结的批次。下方各环节含未闭环批次。</small>
+        <div className="flex">
+          <button className="btn compact" disabled={!closed.length}
+            onClick={() => showReportDetail(context, { name: '闭环批次', list: closed }, { field: 'disposed', label: '处置量', unit: '吨' })}>查看闭环批次</button>
+          <button className="btn compact" disabled={!open.length}
+            onClick={() => showReportDetail(context, { name: '处置后仍待核对', list: open }, { field: 'disposed', label: '处置量', unit: '吨' })}>处置后待核对 {open.length} 批</button>
         </div>
-        <small>仅汇总当前申报周期内已处置、证据完整且工单办结的批次，按处置量计。下方展示各环节进度，包含未闭环批次。</small>
       </section>
-      <div className="op-metrics" role="group" aria-label="趋势与排行指标">
+      <div className="op-metrics" role="group" aria-label="批次分析指标">
         {measures.map(({ field, label, glyph }, i) => {
           const current = recorded(batches, field)
           const prior = recorded(previous, field)
@@ -87,20 +82,39 @@ function Overview({ context }: View) {
           )
         })}
       </div>
+      {!detail && (
+        <div className="op-switch" role="group" aria-label="切换图表">
+          {['分布', '趋势', '构成', '排行', '去向'].map((name) => (
+            <button key={name} aria-pressed={plot === name} onClick={() => setPlot(name)}>{name}</button>
+          ))}
+        </div>
+      )}
       <section
+        ref={content}
         id="measure-detail"
+        data-plot={plot}
         className={detail ? 'stack lg-work analysis-overview' : 'op-stage'}
-        aria-label={result.metric.label + '趋势、构成与排行'}
+        aria-label={detail === 'companies' ? '废水量排行' : result.metric.label + '趋势与构成'}
       >
         {detail ? (
           <>
             <button className="btn ghost op-back" onClick={() => showDetail(null)}>
               返回分析大屏
             </button>
-            <ReportContent result={result} onMeasure={select} initialDaily={detail === 'daily'} />
+            {detail === 'companies' ? (
+              <WaterRanking reports={context.waterGeneration} />
+            ) : (
+              <ReportContent result={result} onMeasure={select} initialDaily={detail === 'daily'} />
+            )}
           </>
         ) : (
-          <Panorama result={result} measure={measures[active]} detail={showDetail} open={context.detail} />
+          <Panorama
+            result={result}
+            measure={measures[active]}
+            detail={showDetail}
+            open={context.detail}
+            ranking={<WaterRanking reports={context.waterGeneration} expand={() => showDetail('companies')} />}
+          />
         )}
       </section>
     </div>

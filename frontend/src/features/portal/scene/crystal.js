@@ -51,8 +51,12 @@ export function crystal(geometry, assets, kind = 0, instances = 0) {
           c*=.26+.8*max(abs(n.y),abs(n.x));
           c+=prism*caustic*(.4+strip+ref.r*.75);
           c+=pow(1.-abs(dot(v,n)),4.)*vec3(.64,.72,.72);
-          // Green interference on the polished front of the platform emblem.
-          c+=vec3(.09,.43,.39)*pow(abs(n.z),5.)*(.8+.3*sin(P.y*5.+time));
+          // Project the ice-indigo gradient along the SVG axis, keeping glass reflections at the edges.
+          float tLogo=clamp(.52+dot(P.xy,vec2(.218,-.538)),0.,1.);
+          vec3 ice=mix(vec3(.957,.984,1.),vec3(.682,.91,1.),min(tLogo/.38,1.));
+          ice=mix(ice,vec3(.384,.624,.976),clamp((tLogo-.38)/.33,0.,1.));
+          ice=mix(ice,vec3(.451,.459,.937),max(0.,(tLogo-.71)/.29));
+          c+=ice*pow(abs(n.z),5.)*(.77+.07*sin(P.y*5.+time));
         }else{
           c=(vec3(.17,.38,.53)+vec3(.35,.12,.36)*dist)*(.24+tex.r+.85*strip)+.4*fres+spot;
         }

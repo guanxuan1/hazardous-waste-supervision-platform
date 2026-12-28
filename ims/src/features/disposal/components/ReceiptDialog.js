@@ -1,4 +1,5 @@
 import { btn, esc, icon, kv, saveBlob } from '../../../components/operations/ui.js'
+import { systemName } from '../../../../../frontend/src/components/brand'
 import { info, jump, tons } from '../../logistics/components/shared.js'
 import { batchIndex } from '../../traceability/batch-index.js'
 
@@ -17,7 +18,7 @@ export function receipt(r, c) {
     ['处置时间', t?.time],
   ]
   const printout = [
-    '危废监管平台　处置回执登记摘要',
+    systemName + '　处置回执登记摘要',
     '回执编号　' + r.receipt,
     '全链批次号　' + r.batchNo,
     '批次号 SHA-256　' + r.batchHash,

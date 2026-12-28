@@ -32,3 +32,6 @@
 @import '../features/logistics/styles/active-logistics.css';
 @import '../features/analysis/active-reports.css';
 @import '../layouts/styles/modules.css';
+@import './silver.css';
+@import '../features/registry/company-colors.css';
+@import '../features/traceability/graph-colors.css';

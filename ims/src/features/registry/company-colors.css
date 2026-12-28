@@ -1,0 +1,117 @@
+.workspace-flow .fleet-shell[data-feature='registry'][data-page='companies'] {
+  --at-blue: #80caff;
+  --folio: var(--at-blue);
+  --company-ok: #67e3c1;
+  --company-selection: #6abfff;
+
+  .fleet-desk-heading:has(.archive-heading) {
+    background: linear-gradient(110deg, #101113, #252629 65%, #111214);
+    border-color: var(--at-line);
+    &::before { filter: saturate(.65); }
+    h1::before { background: linear-gradient(#a1e5ff, #559dff); box-shadow: 0 0 12px #579fff4d; }
+  }
+  .archive-path {
+    color: var(--at-muted);
+    a { color: var(--at-ink); background: var(--silver-control); border-color: var(--silver-edge); }
+    .archive-back { background: var(--silver-active); }
+    a:hover { background: #48494b; border-color: #fffa; }
+  }
+  .fleet-desk :is(.btn.lime, .btn.primary) {
+    background: #96d7ff;
+    color: #081b29;
+    border-color: #addfff;
+    &:hover { background: #bde6ff; box-shadow: 0 0 15px #65b7ff36; }
+  }
+  .fleet-desk .lg-work {
+    .kpis { background: #38393b; border-color: var(--at-line); }
+    .kpis .kpi {
+      --gloss: var(--at-blue);
+      background: linear-gradient(120deg, #191a1d, #222326);
+      &:is(:hover, :focus-visible, [aria-current]) { background: #23313f; }
+    }
+    .profile-band {
+      background: var(--at-raised);
+      border-color: var(--at-line);
+      color: #dedfe1;
+      small { color: var(--at-muted); }
+      .profile-rate i { background: linear-gradient(90deg, #539cff, #82daff var(--filled), #414245 var(--filled)); }
+      button[data-state='已齐备']::before { background: var(--company-ok); }
+      button[data-state='待补录']::before { background: #ddd; }
+      .profile-open { background: #63b8ff17; }
+      button:is(:hover, [aria-pressed=true]) { background: #ffffff1c; }
+    }
+    .view-switch, .filters :is(.lookup, select, .more-filters summary, .more-filters > div),
+    :is(.bar, .filters) .btn:not(.ghost, .primary) {
+      background: var(--at-raised);
+      color: var(--at-ink);
+      border-color: var(--silver-edge);
+      &:is(:hover, :focus-within) { border-color: #ffffff80; }
+    }
+    .btn:not(.primary, .warn):hover {
+      background: #ffffff1c;
+      border-color: #fff8;
+      box-shadow: none;
+    }
+    .view-switch button[aria-pressed=true] {
+      color: #cceaff;
+      background: #23425e;
+      box-shadow: inset 0 0 0 1px #6abfff99;
+    }
+    .scroll {
+      &, tr { background: #141517; }
+      th { background: #28292c; color: #ddd; }
+      td { border-color: var(--at-line); }
+      tr:hover td { background: #212225; }
+    }
+    .archive-deck {
+      background: radial-gradient(ellipse at center bottom, #36373a, #151618 60%, #090a0b);
+      &::before {
+        border-color: #ffffffcf;
+        box-shadow: 0 2px 9px #ffffff80, 0 12px 34px #ffffff30;
+      }
+      .archive-paging:not([hidden]) {
+        color: var(--at-ink);
+        > button { background: var(--silver-control); border-color: #fff6; }
+        > button:hover { background: #454649; }
+        .record-index button:not(:hover, :focus-visible, [aria-pressed=true])::before { background: #ffffff61; }
+      }
+    }
+    .record-deck .record-card {
+      background: linear-gradient(140deg, #242528, #141517 85%);
+      border-color: #ffffff42;
+      box-shadow: inset 0 1px #ffffff12, 0 12px 24px #0004;
+      &[data-distance='0'], &:is(:hover, :focus-within, [aria-current]) {
+        background: linear-gradient(140deg, #29313b, #191a1c 80%);
+        border-color: var(--company-selection);
+        box-shadow: 0 0 18px #5daaff2b, inset 0 0 15px #6abfff0d;
+      }
+      .lg-id, .batch-sub, .record-facts dt, .record-feature small { color: var(--at-muted); }
+      &:not([data-tone='amber']) .batch-top .tag:not(.red, .amber, .blue) {
+        background: #48dbaf1a;
+        color: var(--company-ok);
+      }
+      .record-feature {
+        background: linear-gradient(115deg, #111316, #1c2935);
+        box-shadow: inset 0 0 0 1px #ffffff1a;
+        &::before { background: radial-gradient(circle, #ffffff2b .75px, transparent 1px) center / 11px 11px; }
+      }
+      .record-feature span, .company-links a, .profile-line b { color: #dedfe1; }
+      .receipt-chart > div {
+        border-color: #ffffff61;
+        background: repeating-linear-gradient(#ffffff1a 0 1px, transparent 1px 25%);
+      }
+      .receipt-chart i {
+        background: linear-gradient(#a6e7ff, #6ec4ff 18%, #377ee1);
+        box-shadow: inset 0 0 0 1px #b1e3ff52, 0 0 10px #3f93ff21;
+      }
+      .profile-line { background: #ffffff0a; color: var(--company-ok); }
+      .batch-foot { border-color: var(--at-line); }
+      .batch-foot .flex .btn:first-child {
+        color: #bce4ff;
+        background: #559fff1a;
+        border-color: #74bcff75;
+        &:hover { background: #559fff35; }
+      }
+    }
+  }
+}
