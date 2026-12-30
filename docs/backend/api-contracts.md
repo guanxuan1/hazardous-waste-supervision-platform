@@ -1,5 +1,25 @@
 # HTTP API v1
 
+## D-1 工作台请求
+
+- 工作台使用 `GET /api/v1/state?d1=true` 和 `POST /api/v1/action?d1=true`。参数指定返回视图。登录、数据范围、岗位授权、命令校验与版本冲突均由服务端独立处理。
+- 返回原快照结构。授权后筛选废水单据及关联预警。旧危废批次、废物、试剂、旧合同和独立报告等集合返回空数组。站点及车辆不回传旧危废代码。废水合同和消息取自业务单及其事件。省略演练标记和旧调度模型，实验室预测行为空。无参数时保留历史接口兼容性。
+- 本机东莞演示中，`GET /api/v1/account/zones` 返回唯一选项东莞市，`desk3.localhost` 的 `POST /api/v1/account/workspace-login` 默认使用原始审批账号 `demo02`。改密后仍校验实际密码。新注册按东莞市收件，存量认领保留档案编号和原属地，审批前再次核验。
+- D-1 快照的可选字段 `demoJurisdiction` 仅供东莞演示界面展示统一辖区。审批、核查、复核样本的 `current.zone` 显示东莞市。业务记录的 `zone` 仍为原值。普通环境、其他属地岗位不使用该标志，不能通过请求参数获得权限。
+- 司机移动端与工作台使用相同的 D-1 请求和登录会话。司机一键登录由本机专用窗口的服务端绑定决定，已有其他身份返回 409，用户选择退出后再登录。司机表单打开前重读版本，提交冲突后由本人重新核对。仅本机已绑定的产业中心调度会话在授权范围内唯一匹配在线司机车辆时，才在 D-1 快照附带 `demoDriverPlate`，该字段只用于标记选项。
+- 废水命令的资源名为 `dossiers`。收运申请按年度计划选择一个批准类别。受理后生成 `manifestNo`。调度使用 `dispatchPickup` 按车和车次派单，服务端记录 `tripNo` 和 `stopIndex`。同车多单由司机按站执行。
+- 收运核查未通过时用 `returnPickup` 提交 `note` 退回补正。保留 `firstSubmittedAt` 和 `firstSubmittedDay`，补正沿用原单。旧单 `legacyPickup` 由服务端识别。证据状态从有权查看的原单派生，附件可见性独立核对。
+- `dispatchPickup` 检查工作日、排班区间、司机和车辆时段冲突。已登记车辆容积时必填本站预计体积 `estimatedVolume`（m³）和依据 `volumeSource`。合计不可超罐容。未登记时不传这两项，返回 `volumeChecked=false`。
+- 驾驶员通过 `reportTransport` 提交当前联单的 `type`、`day`、`time`、`location` 和 `note`。产业中心凭 `canManageTransport` 显示入口，`reviewTransport` 提交 `incidentId`、`decision` 和 `note`。服务端核对岗位和关联原单，处理方式限核实办结或转环境局核查。交接异议转交后由核查员和复核员分别处理，`handoverReview` 为待中心办结时对账仍被阻止。
+- 现场核量记录类别、日期、本站吨数和计量来源。企业通过 `confirmHandover` 或 `disputeHandover` 表达意见。整车接收使用 `receive` 提交 `plate`、`manifestIds`、`actualDay`、`actual`、`sourceLabel`。清单完整后，同车各单共用 `receiveId`、`received` 和接收日期。
+- `waterReceipt` 登记处理量、日期、排放情况及去向。上传处置凭证后为该次接收出具回执。各单按本站实测量发起和确认对账。异议和核实分别使用 `disputeBill` 与 `reviewBill`。
+
+- 网格巡查使用环境局入口。辖区监管可读 `gridOfficers`。巡查按 `gridAssign / gridReport / gridSubmit / gridReturn / gridDecide` 派发、上报、回传、退回和研判。网格员仅能访问本人责任网格内自己上报或获派的记录。
+- `saveQuarter` 以企业和 `lineNo` 去重。消耗千克数除以 1000 再乘有效上下限。原号重算保留历史。
+- 新联单按 `checkSite → preWeigh → startPumping → verifyPickup` 核验。本站确认后 `departPickup` 离站，`factoryArrival` 到厂，`matchTransfer` 复查差异。接收后 `startProcessing` 开工。旧联单保留原证据和补录入口。
+- `batchReconcile` 提交 1 至 300 个 `items`，每项携带 `id, receipt, collected, cycle`。服务端逐项复查，重复选择、越权或全部失效时拒绝。仅此命令允许整批版本已变化时按原子项检查。企业对每张单独执行 `settle` 或 `disputeBill`。
+- `readNotice` 使用当前业务事件数 `count` 记录本人进度。模型注册表仅展示 `scope=D-1` 的登记项。工作台快照移除水表、用水采样和旧储水预测，保留相关计量、视频和定位设备。
+
 当前服务用于本机虚构样本演示。所有 JSON 接口返回 `{code, message, data}`，成功时 code 为字符串 `"0"`。前端仅在状态码、信封和数据结构同时符合约定后使用结果。
 
 | 方法和路径 | 调用场景 | 成功结果 |
@@ -28,21 +48,35 @@ wastes 的 objectClass 正式分类需 classBasis，未判定用“待定性暂�
 
 授权会话通过 `GET /api/v1/state` 获取 `data.data.dossiers`。工作台按 `mine` 取本人待办，按 `recipient`、`taskRole`、`taskLabel` 显示去向，按 `dueDay`、`transferDueDay` 和对应超时字段展示时限。只读权限与办理权限分开。操作后刷新其他岗位页面，读取同号状态和 `events` 的机构、时间、意见。
 
-使用 `POST /api/v1/action`，传当前 version、key 为 dossiers、原单 id、action 与 fields。新增时 id 为空，kind 为 filing、change、agreement、annual、pickup 或 quality。修改关联单据用 parent。按材料用途 upload，草稿移除用 deleteFile。submit、withdraw、approve、reject 对应提交、撤回、批准、退回。回执及版本保存在 submissionReceipt 与 submissions。
+使用 `POST /api/v1/action`，传当前 version、key 为 dossiers、原单 id、action 与 fields。新增时 id 为空，申请类 kind 为 filing、change、agreement、annual、pickup、quality、supplement 或 closure。修改关联单据用 parent。按材料用途 upload，草稿移除用 deleteFile。submit、withdraw、approve、reject 对应提交、撤回、批准、退回。回执及版本保存在 submissionReceipt 与 submissions。
 
-拉水依次使用 `requestCheck`、`classify`、`verifyPermit`、`submit`，支持 `remind`。处理中心处置员或该中心的调度员可 `reply` 回复作业时间、`approve` 派车。服务端给新派车单写入 `pickupFlowVersion=2`。驾驶员在“待转移”时依次接单、确认到达、核验类别与水量、上传现场影像、确认收水。`pickupStage` 依次为待接单、已接单、已到达、已核验、已收水。核验不计入已收运量。上传影像后 `collect` 将原核验值记为已收运量，进入“转移中”。
+拉水依次使用 `requestCheck`、`classify`、`verifyPermit`、`submit`，支持 `remind`。D-1 车次派车使用 `pickupFlowVersion=3` 和 `meteringVersion=1`。驾驶员接单并确认到达后，`checkSite`、`startPumping` 各提交 `{"measurementMode":"net"}`。`verifyPickup` 提交 `{"measurementMode":"net","actual":1.9}`，净重以吨计，大于零且最多三位小数。站点、类别、车辆、日期、驾驶员由服务端据原单和会话核对。执行站序、作业状态、年度额度、车辆载重及辅助计量比对。来源标注“驾驶员申报本站净重”。不生成地磅凭证或整车重量。
 
-处置员 `receive` 独立复核接收，`waterReceipt` 登记等量处理量与回执，上传处置凭证后 `reconcile` 发起对账，企业 `settle` 确认。已派车但未标记新流程版本的历史联单仍在上传现场影像后通过 `collect` 录入实测值。旧联单没有 `pickupStage` 时无需补录接单和到达。检测报告使用 indicators 数组，核对 cmaChecked 后返回 filingReceipt。演示日历默认周一至周五，JVM 属性 waste.water.holidays 和 waste.water.workdays 可指定假日和补班日期。
+核验后尚未计入已收运量。现场影像、企业核量和必要复核完成后，`collect` 将原核验值记为已收运量，进入“转移中”。`factoryArrival` 按车次自动带入移交清单。历史有前称的已开泵任务可直接登记净重，保留历史证据。开泵前存在失效前称时，先重新核站。原地磅差值路径保持同车、同秤及前后称校验。
+
+处置员 `receive` 独立复核接收，`waterReceipt` 登记实际处理量与回执，上传处置凭证后 `reconcile` 发起对账，企业 `settle` 确认。已派车但未标记新流程版本的历史联单仍在上传现场影像后通过 `collect` 提交同样的净重字段。旧联单没有 `pickupStage` 时无需补录接单和到达。检测报告使用 indicators 数组，核对 cmaChecked 后返回 filingReceipt。演示日历默认周一至周五，JVM 属性 waste.water.holidays 和 waste.water.workdays 可指定假日和补班日期。
+
+### 企业废水单据扩展
+
+- `filing/change` 可填成对的 longitude、latitude、products、industry 及 waterTypes[].category、remark。企业编号和状态取自授权档案。月度储水和直接排放继续用 `monthly/outlet`，企业仅能填本单位。
+- 处置企业以空 id 调用 `publishWaterTemplate`，传 company、templateTitle、terms、effectiveDay。companies[].waterTemplate 返回最新生效版本。保存 agreement 时可传 templateVersion，版本冲突返回 409。contractTemplate 保存选定版本，reference 为合同业务号。
+- `annual.planLines[]` 接收 waterType、amount、monthAmount、pollutants。每合同每年一张送审单，类别不能重复。批复量 limit、签订量 contractAmount、overLimit、overContract 和合计由后端计算。旧单行仍可读取。pickup 传 parent 和 waterType，服务端解析 planLineId 与 planAmount。重量单位为吨，签约量最多四位小数，计划及实测最多三位。
+- 通过后返回 paperNo、paperVersion、issuedAt。合同与联单备案使用 filingOffice、filingReceipt、filedAt。缺辖区显示 filingProblem。已签发原单可调用 `retryWaterFiling` 核对，已有回执按原号、原时间返回。未对接外部监管系统。
+- 派车可填 driverPhone。收运可登记 driverBasis，接收可登记 receiverPhone、supervisor、treatmentMethod。企业对已收运、未结账的 pickup 调用 `confirmHandover` 或 `disputeHandover`，必填 handoverAgent 和 note。重复核对返回 409。保留 paperHistory，异议关联 handoverAlert。账号操作记录仅作交接依据。
+- `supplement` 必填 subject、occurredDay、measures、note，可选 linkedPickup。企业主申请 `closure` 填 note，属地 approve 必填核定依据 note。有未结业务返回 409。注销和历史保留在同一事务内完成。演示管理员保留原有管理权限。
+- `quality` 可选 linkedPickup，只允许本企业已提交的原单。指标 reading 大于同单位人工对照值 limit 时返回 reviewFlags、reviewAlert。缺单位或未填任何实测时退回。此项不代替法定鉴别。
+- 批量提交逐条调用 submit。成功沿用返回的 version，失败保留草稿，账号切换、版本变化或结果不确定时停止。导出仅覆盖当前授权及筛选范围。
 
 ## 已建档账号
 
-所有写请求只接收同源 JSON。账号接口请求体上限 8192 字节。账号资料响应的 data 包含 `user`、`employees` 和 `roles`。用户字段为 id、type、account、name、phone、role、companyId、company、zone、initial。type 取 company、employee 或 platform，initial 表示仍使用初始密码。访客 user 为 null。账号资料不包含口令或摘要。
+所有写请求只接收同源 JSON。账号接口请求体上限通常为 8192 字节。入驻和补正的 `/account/register`、`/account/progress` 为 2,810,000 字节，单个原件限 1 MiB。账号资料响应的 data 包含 `user`、`employees` 和 `roles`。用户字段为 id、type、account、name、phone、role、companyId、company、zone、initial。type 取 company、employee 或 platform，initial 表示仍使用初始密码。访客 user 为 null。账号资料不包含口令或摘要。
 
-`demoLogins` 为原编号到中文登录账号的映射。默认空对象。仅本机东莞演示模式提供通过样本校验的四端入口，固定对应 demo01、demo05、demo02、demo08。其他岗位不列出。登录请求的 `account` 接受原编号、对应端名或有效的原中文岗位名，同一岗位共用登录次数限制。返回的 `user.account` 保留原编号。新密码、企业和员工账号沿用原有校验。
+`demoLogins` 为原编号到中文登录账号的映射。默认空对象。普通登录不显示演示端，也不调用 `demo-pin`。多端协作沿用独立窗口登录。仅本机东莞演示模式提供通过样本校验的四端入口，固定对应 demo01、demo05、demo02、demo08。其他岗位不列出。登录请求的 `account` 接受原编号、对应端名或有效的原中文岗位名，同一岗位共用登录次数限制。返回的 `user.account` 保留原编号。新密码、企业和员工账号沿用原有校验。
 
 | 路径 | 作用和字段 |
 | --- | --- |
 | GET `/api/v1/account` | 获取个人资料。企业主可查看可分配岗位，改初始密码后还可读取所属员工列表 |
+| POST `/api/v1/account/workspace-login` | 仅东莞本机演示，同源 Origin。传 `{}` 按 Host 登录预置岗位，同一账号复用原会话，其他已登录账号返回 409。仅限 `desk3.localhost` 已登录的环境局演示身份传 `{"position":"grid"}` 切换到网格员或传 `{"position":"regulator"}` 返回监管员。切换时服务端重建当前会话，返回新身份资料，不下发密码。未开放返回 403。账号资料 `workspaceHosts` 只列出已配置窗口 |
 | POST `/api/v1/account/demo-pin` | 仅本机东莞演示启用，要求同源 Origin。`account` 传四个演示端之一的中文全名。仅当原样本仍启用且固定示例密码可登录时返回对应 8 位数字字符串。自定义为其他密码、传原编号、岗位名、短名或未匹配的名称均返回 null。未开放演示登录时返回 403。响应禁止缓存，不创建会话 |
 | POST `/api/v1/account/login` | account、password。企业首次凭档案名称和档案联系电话登录。东莞本机演示支持四个固定样本、岗位短名及旧名，按原编号校验并限流。其他平台岗位由本机管理员分发独立临时口令 |
 | POST `/api/v1/account/logout` | 提交空对象，注销会话并清除 Cookie |
@@ -51,7 +85,7 @@ wastes 的 objectClass 正式分类需 classBasis，未判定用“待定性暂�
 
 新密码为 8–72 个字符，不能与联系电话相同。联系电话支持 7–16 位数字及常用分隔符。登录后使用 HttpOnly、SameSite=Strict 的 `WASTE_SESSION` Cookie，作用路径为 `/`，有效期最长 8 小时。账号变更重新签发会话，其他会话失效。服务重启清空会话。
 
-本机多开限定为同一服务端口的 `desk1.localhost` 至 `desk4.localhost`，沿用原本机入口和同源校验。旧窗口 5 和 6 返回 403。会话 Cookie 只属于签发它的主机。编号不参与授权，同编号标签页共享登录与退出。
+本机多开限定为同一服务端口的 `desk1.localhost` 至 `desk4.localhost` 和 `driver.localhost`，沿用原本机入口和同源校验。旧窗口 5 和 6 返回 403。会话 Cookie 只属于签发它的主机。编号不参与授权，同编号标签页共享登录与退出。
 
 业务接口在解析业务参数前验证会话，缺失或失效返回 HTTP 401、`UNAUTHENTICATED`、`data: null` 和 `Cache-Control: no-store`。健康检查、会话查询、登录退出、企业入驻及核验进度查询保留各自的公开入口。登录后的企业、员工及对应平台岗位按单位和任务范围读取记录与附件。企业和人员档案的电话掩码仅可在编辑原记录时保留原值。新增企业需提供有效档案号码。外部权威认证未接入。
 
@@ -69,11 +103,31 @@ wastes 的 objectClass 正式分类需 classBasis，未判定用“待定性暂�
 | 处置企业 | 处置员 | 本单位承接的业务、本单位人员及车辆，按原岗位办理受理、收运安排和接收 |
 | 处置企业 | 驾驶员 | 任务中的驾驶员须与本单位驾驶员档案唯一匹配，仅查看本人车辆和获派任务 |
 | 处置企业 | 已绑定处置单位的调度员 | 本单位承接的批次和拉水任务。批次预演、派车、改派及车辆维护限定本单位车辆和驾驶员。仅可回复、受理本单位待确认的拉水申请，派车须验证同中心承运、在线车辆、驾驶员和有效期 |
-| 分局 | 审批员、核查员、复核员 | 仅本辖区企业、业务记录和工单，按岗位分别办理。辖区取在用岗位的 `zone`，写入时复核原记录和关联对象 |
+| 环境局 | 审批员、核查员、复核员 | 限授权辖区内的企业、业务记录和工单，审批、核查与复核分岗办理。原单 `zone` 不随操作员变更。保留草稿、附件、字段脱敏和岗位限制，密码找回仍由属地审批员核验 |
 | 产业中心 | 运维员 | 按现有授权查看全市运行情况并维护平台，不返回账号清单和企业留言 |
 | 产业中心 | 原平台调度员 | 仅 `type=platform`、所属机构为园区监管中心且无 `companyId` 的调度员保留原跨单位调度范围 |
 
-演示管理员仍可跨岗位联调。构建后可运行 `node scripts/verify-lab.mjs --ports` 和 `node scripts/verify-lab.mjs --ports --dongguan`，分别在两套独立临时库中验证新旧账号、分局隔离和处置单位派车。
+演示管理员仍可跨岗位联调。构建后可运行 `node scripts/verify-lab.mjs --ports` 和 `node scripts/verify-lab.mjs --ports --dongguan`，分别在两套独立临时库中验证新旧账号、分局全市办理和处置单位派车。
+
+在已配置专用员工的东莞本机演示中，产业中心端使用原 `demo08` 身份提交。已绑定调度岗位时，快照以 `canDispatch` 标识可调度的批次与拉水申请，以 `dispatchPlates` 列出该岗位车辆。仅授权接收单位范围内的派车、改派、预演与计划确认、路线和预约调整、拉水排期与受理使用调度权限。请求中的账号和角色先核对当前登录者，事务中同时验证调度员及原操作人。调度事件保留岗位账号并以 `operatorAccount` 登记原操作人。其他操作沿用原权限。调度凭据失效后重新登录前不能继续调度。
+
+东莞本机的 `driver.localhost` 与四个工作台分别使用独立会话。司机移动端使用同一组登录、状态和业务命令接口。PC 任务依次使用 `driverNode`、`upload`、`handover` 和 `collect`（司机本人确认）。状态变化后须重新读取最新版本。司机无签收、处置、对账权限。
+
+## 东莞本机 PC 模拟命令
+
+`GET /api/v1/state` 和 `POST /api/v1/action` 的快照返回 `demoPc` 和 `demoDriverPlate`。后者仅表示绑定调度岗、同中心移动端司机与授权在线车辆唯一匹配时的建议，派车仍需模型与服务端校验。仅本机东莞演示模式启用下表动作，关闭时返回 403。客户端传递同名开关无效。司机及运维的待交接、在途任务还按点位返回 `canSimulateCollection`。不可模拟时保留手工采集。所有命令沿用 `key=batches`、当前版本和原有会话，除新增外均要求批次号。一次组合成功仅增加一个版本，任何子步骤失败均回滚。
+
+| action | 岗位及请求字段 | 服务端结果 |
+| --- | --- | --- |
+| `demoDeclare` | 企业经办人提交原申报字段、`destination`、`slot` | 新建 `demoBatch`，生成 LD-SIM 编号与待生效的 `demoBooking`，登记可确定的模拟监测、试剂分摊。 |
+| `demoReview` | 审批员核对 `objectClass,route,note,destination,slot,scope,expiry,permitBasis` | 仅“申请核定”的新模拟申报可合办。定性、批准、按企业原意向生效、模拟资质核验分别留痕。 |
+| `demoHandover` | 已到达的本车司机核对 `handover`（吨） | 缺现场图时生成占位图，办理交接并采集五源。离场另行确认。 |
+| `demoCollect` | 已经交接且在途的授权司机或运维员，空字段对象 | 手工或模拟交接后按本次任务补缺测项，不接收外部传入的设备、读数、定位或代办身份。重复采集或无可补项返回 409。 |
+| `demoReceive` | 接收单位处置员核对 `received`（吨） | 根据当前车次和离场状态办理模拟过磅签收，偏差仍按原规则核验。 |
+| `demoDispose` | 处置员确认 `disposed,method,receipt,manifest` | 仅 LD-SIM 联单和 HZ-SIM 回执。全量处置、生成模拟处置凭证、回填联单和本人确认同事务完成。 |
+| `demoConfirm` | 当事方确认当前 `manifest,receipt` | 本人身份取自会话，按联单修订号及回执去重。仅产废方全量转出且无库存证据时附带模拟批次台账。 |
+
+`demoCollect` 可用于本机东莞样本点位的手工在途任务，其余组合操作仅服务新建的模拟申报。模拟读数与附件带 `simulated=true`。称重为吨，液位差和流量为立方米，模拟密度 1000 kg/m³，各自独立设备号。三类重量标准不确定度 0.001 吨，定位 5 米，时长 1 分钟。定位为交接时刻的模拟起点，作业分钟数取派车站点估时，缺失按演练最短作业时长。对账沿用 `reconcile` 与 `settle`，不对外支付。手工办理和 YW 流程不依赖此组命令。
 
 ## 一次审批
 
