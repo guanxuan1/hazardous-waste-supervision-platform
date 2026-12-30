@@ -1,6 +1,14 @@
 dialog:has(.ww-editor, .ww-preview) {
   width: min(880px, 94vw);
 }
+.ww-batch-choice { display: flex; gap: 10px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.ww-batch-choice input { width: auto; }
+.ww-map canvas { width: 100%; max-width: 620px; display: block; margin: 10px auto; cursor: crosshair; }
+.ww-paper { margin: 18px 0; }
+.ww-paper h2 { font-size: 18px; text-align: center; }
+.ww-paper table { width: 100%; table-layout: fixed; min-width: 0; margin: 12px 0; border-collapse: collapse; }
+.ww-paper th, .ww-paper td { text-align: left; padding: 8px; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--line); }
+.ww-paper th { width: 36%; }
 .ww-group,
 .ww-file,
 .ww-version {
@@ -38,6 +46,13 @@ dialog:has(.ww-editor, .ww-preview) {
 .ww-line:has([data-key='indicator']) {
   grid-template-columns: 1.35fr 1fr .9fr 1fr auto;
 }
+.ww-annual .ww-line { border-bottom: 1px solid #638c903d; padding: 9px 0; }
+.ww-annual .ww-quota { grid-column: 1 / -1; margin: 0; }
+.ww-editor .field[hidden] { display: none; }
+.ww-editor .ww-end { display: none; }
+.ww-editor .ww-help:empty { display: none; }
+.ww-annual .ww-quota { grid-row: 2; }
+.ww-annual .ww-line button { grid-column: 3; grid-row: 1; }
 .ww-line label {
   display: grid;
   gap: 6px;
@@ -128,4 +143,5 @@ dialog:has(.ww-editor, .ww-preview) {
     padding-top: 14px;
   }
   .ww-line .btn { justify-self: end; }
+  .ww-annual .ww-line button, .ww-annual .ww-quota { grid-column: auto; grid-row: auto; }
 }

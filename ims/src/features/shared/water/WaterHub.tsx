@@ -18,15 +18,13 @@ import './water-hub.css'
 
 const tabs = [
   ['inbox', '收件箱', 'ClipboardCheck'],
-  ['filing', '基本信息', 'Building2'],
-  ['change', '信息变更', 'FileCheck2'],
-  ['agreement', '合同管理', 'Link'],
-  ['annual', '申报计划', 'CalendarDays'],
-  ['pickup', '拉水申请', 'Truck'],
-  ['manifest', '联单查询', 'ClipboardList'],
-  ['quality', '污染物检测报告', 'ScanLine'],
-  ['monthly', '储水能耗', 'Gauge'],
-  ['outlet', '处理排放', 'Recycle'],
+  ['filing', '入驻与报备', 'Building2'],
+  ['closure', '企业注销', 'Building2'],
+  ['agreement', '转移合同', 'Link'],
+  ['annual', '年度转移计划', 'CalendarDays'],
+  ['pickup', '收运申请', 'Truck'],
+  ['manifest', '收水联单', 'ClipboardList'],
+  ['outlet', '处理去向', 'Recycle'],
   ['registration', '入驻审核', 'ShieldCheck'],
 ] as const
 
@@ -41,7 +39,7 @@ function Ledger({ context, target }: View & { target: WaterTarget }) {
   const { kind, id, group } = target
   const desk = useMemo(() => {
     const center = kind === 'pickup' && businessEnd(context.current ?? context.role) === '处置企业端'
-    const page = center || kind === 'quality' || kind === 'outlet' ? 'outfall' : 'water'
+    const page = center || kind === 'outlet' ? 'outfall' : 'water'
     const search = group ? '?group=' + encodeURIComponent(group) : ''
     return { ...context, ...identify('/' + page + '/' + (id || kind), search) }
   }, [context, kind, id, group])
@@ -55,7 +53,7 @@ export default function WaterHub({ context: c, target, pick, close, login }: Pro
   const { loading, pending, error, load } = useWorkspace()
   const review = c.can('审批员')
   const viewer = c.current ?? c.role
-  const showReview = ['环境分局端', '产业中心端'].includes(businessEnd(viewer))
+  const showReview = review && businessEnd(viewer) === '环境分局端'
   const kinds = waterKinds(viewer)
   const tasks = applications(c.data.dossiers).filter((r) => kinds.includes(r.kind))
   const mine = tasks.filter((r) => !c.current || c.can('运维员') ? pendingTask(r) : r.mine)
@@ -102,7 +100,7 @@ export default function WaterHub({ context: c, target, pick, close, login }: Pro
         <div className="wh-mark"><Icon name="Droplets" size={23} /></div>
         <div>
           <h2 id="wh-title">零散工业废水</h2>
-          <small>{c.current ? [c.actorCompany || c.current.zone, c.role].filter(Boolean).join(' · ') : '演示数据 · 访客只读'}</small>
+          <small>{c.current ? [c.actorScope, c.role].filter(Boolean).join(' · ') : '演示数据 · 访客只读'}</small>
         </div>
         {!c.current && <button className="wh-login" onClick={() => { close(); login() }}>登录办理</button>}
         <button className="ib" aria-label="刷新废水数据" disabled={loading || pending} onClick={() => void load()}>
@@ -111,13 +109,11 @@ export default function WaterHub({ context: c, target, pick, close, login }: Pro
         <button className="ib wh-close" aria-label="关闭废水业务" onClick={close}><Icon name="X" size={19} /></button>
       </header>
       <nav className="wh-nav" aria-label="废水业务">
-        {allowed.map(([key, label, icon]) => (
+        {allowed.filter(([key]) => key !== 'closure' || kind === 'closure').map(([key, label, icon]) => (
           <button key={key} data-water-tab={key} aria-current={section === key ? 'page' : undefined}
-            disabled={key === 'registration' && !review}
-            title={key === 'registration' && !review ? '仅审批岗位可办理' : undefined}
             onClick={() => pick({ kind: key })}>
             <Icon name={icon} size={16} />{key === 'inbox' && c.role === '企业经办人' ? '我的台账' :
-              key === 'pickup' ? waterTitle(viewer, key) : label}
+              waterTitle(viewer, key) || label}
             {key === 'inbox' && mine.length > 0 && <b>{mine.length}</b>}
           </button>
         ))}

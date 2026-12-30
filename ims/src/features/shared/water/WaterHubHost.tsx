@@ -9,7 +9,12 @@ export function WaterHubHost({ context, login }: View & { login: () => void }) {
   useLayoutEffect(() => {
     const open = (event: Event) => setTarget((event as CustomEvent<WaterTarget>).detail)
     window.addEventListener(waterHubEvent, open)
-    return () => window.removeEventListener(waterHubEvent, open)
+    const navigate = () => setTarget(null)
+    window.addEventListener('hashchange', navigate)
+    return () => {
+      window.removeEventListener(waterHubEvent, open)
+      window.removeEventListener('hashchange', navigate)
+    }
   }, [])
   if (!target) return null
   return (

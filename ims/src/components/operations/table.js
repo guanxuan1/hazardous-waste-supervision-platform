@@ -31,6 +31,7 @@ export function table({
   filters = [],
   actions = '',
   title = '记录列表',
+  showTitle = true,
   size = 10,
   visual,
   bindFilters,
@@ -78,8 +79,9 @@ export function table({
         return `<select aria-label="${esc(h)}" data-filter="${k}" disabled><option selected>${esc(locked)}</option></select>`
       const vals = spec?.values ?? [...new Set(rows.map((r) => r[k]).filter(Boolean))]
       if (!vals.some((v) => String(v) === cache.filter[k])) delete cache.filter[k]
+      if (!bindFilters && !cache.filter[k] && !spec && vals.length < 2 && rows.every(r => r[k] === rows[0][k])) return ''
       return `<select aria-label="${esc(h)}" data-filter="${k}"><option value="">${esc(h)}</option>${vals.map((v) => `<option ${String(v) === cache.filter[k] ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>`
-    })
+    }).filter(Boolean)
   const options = controls.length <= 2 ? controls.join('') :
     controls[0] + `<details class="more-filters"><summary>更多筛选 <span></span>${icon('ChevronDown', 14)}</summary>
       <div>${controls.slice(1).join('')}</div></details>`
@@ -100,7 +102,7 @@ export function table({
       count = Math.max(1, Math.ceil(list.length / limit))
     cache.p = Math.min(cache.p, count)
     const part = list.slice((cache.p - 1) * limit, cache.p * limit)
-    const pager = [...new Set([1, cache.p - 1, cache.p, cache.p + 1, count])]
+    const pager = count === 1 ? [] : [...new Set([1, cache.p - 1, cache.p, cache.p + 1, count])]
       .filter((i) => i > 0 && i <= count)
       .sort((a, b) => a - b)
     const display = graphic()
@@ -129,10 +131,15 @@ export function table({
       )
       .join('')}</div></div>`
   }
+  function syncReset(section) {
+    const reset = $('.reset-filters', section)
+    reset.style.display = cache.q || Object.values(cache.filter).some(Boolean) ? '' : 'none'
+  }
   let syncFilters
   function update() {
     const section = document.getElementById(id)
     if (!section) return
+    syncReset(section)
     const node = $('.results', section)
     node.innerHTML = contents()
     section.toggleAttribute('data-graphic', !!(graphic() && node.querySelector('.lg-visual')))
@@ -157,6 +164,7 @@ export function table({
     const node = document.getElementById(id)
     if (!node) return
     $('.pager .primary', node)?.setAttribute('aria-current', 'page')
+    syncReset(node)
     if (visual) {
       const buttons = node.querySelectorAll('[data-view]')
       for (const button of buttons)
@@ -216,27 +224,23 @@ export function table({
     syncFilters = bindFilters?.(node, applyFilters)
     syncFilters?.(cache.filter, filtered)
   })
-  const heading = '<h2>' + esc(title) + '</h2>'
-  return `${metric?.html ?? ''}<section class="panel gridcard${visual ? ' has-visual' : ''}" id="${id}" ${graphic() && filtered().length ? 'data-graphic' : ''}><div class="bar">${visual ? '<div class="view-heading">' + heading + variant + '</div>' : heading}<div class="flex">${btn(icon('Download', 16) + '导出', download)}${actions}</div></div>
+  const heading = showTitle ? '<h2>' + esc(title) + '</h2>' : ''
+  return `${metric?.html ?? ''}<section class="panel gridcard${visual ? ' has-visual' : ''}" id="${id}" aria-label="${esc(title)}" ${graphic() && filtered().length ? 'data-graphic' : ''}><div class="bar">${visual ? '<div class="view-heading">' + heading + variant + '</div>' : heading}<div class="flex">${btn(icon('Download', 16) + '导出', download)}${actions}</div></div>
  <div class="flex filters"><label class="lookup">${icon('Search', 16)}<input type="search" aria-label="${esc(search)}" placeholder="${esc(search)}" value="${esc(cache.q)}"></label>${options}${btn(
    '重置',
    () => {
-     if (metric) {
-       location.hash = metric.page
-       return
-     }
      cache.q = ''
      cache.p = 1
      cache.filter = {}
      document
        .getElementById(id)
-       ?.querySelectorAll('.filters input,.filters select')
+       ?.querySelectorAll('.filters input,.filters select:not(:disabled)')
        .forEach((el) => (el.value = ''))
      const count = document.querySelector('#' + id + ' .more-filters summary span')
      if (count) count.textContent = ''
      update()
    },
-   'ghost',
+   'ghost reset-filters',
  )}</div>
  <div class="results">${contents()}</div></section>`
 }

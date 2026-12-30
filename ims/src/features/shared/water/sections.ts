@@ -14,27 +14,32 @@ export function waterKindFor(c: Operations) {
 }
 
 const labels: Record<string, string> = {
-  filing: '基本信息', change: '信息变更', agreement: '转移合同', annual: '申报计划',
-  pickup: '拉水申请', manifest: '联单查询', quality: '污染物检测报告', monthly: '储水能耗', outlet: '处理排放',
+  filing: '入驻与报备', closure: '企业注销', agreement: '转移合同', annual: '年度转移计划',
+  pickup: '收运申请', manifest: '收水联单', outlet: '处理去向',
 }
 
 export function waterPath(role: Viewer, kind: string) {
   const center = businessEnd(role) === '处置企业端'
-  const path = kind === 'outlet' || kind === 'quality' || (kind === 'pickup' && center) ? 'outfall' : 'water'
+  const path = kind === 'outlet' || (kind === 'pickup' && center) ? 'outfall' : 'water'
   return path + '/' + kind
 }
 
 export function waterTitle(role: Viewer, kind: string) {
+  const end = businessEnd(role)
+  const name = typeof role === 'string' ? role : role.role
   if (kind === 'pickup') {
-    if (businessEnd(role) === '处置企业端') return '收水受理'
-    if (businessEnd(role) === '环境分局端') return '收水核查'
+    if (name === '驾驶员') return '站点作业'
+    if (end === '处置企业端') return '收运受理'
+    if (end === '环境分局端') return '收运核查'
+    if (end === '产业中心端') return '收运调度台账'
   }
+  if (end === '环境分局端' && kind === 'filing') return '准入审核'
+  if (end === '环境分局端' && kind === 'annual') return '计划审批'
+  if (end === '处置企业端' && kind === 'agreement') return '合同确认'
   return labels[kind]
 }
 
-// Both URL aliases and the in-page drawer use the same business-end list.
+// URLs, lists and inboxes share a single set of permitted business records.
 export function waterKinds(role: Viewer) {
-  const center = businessEnd(role) === '处置企业端'
-  const order = center ? ['pickup', 'manifest', 'agreement', 'annual', 'outlet'] : Object.keys(labels)
-  return order.filter((key) => canVisit(role, waterPath(role, key)))
+  return Object.keys(labels).filter(key => canVisit(role, waterPath(role, key)))
 }
