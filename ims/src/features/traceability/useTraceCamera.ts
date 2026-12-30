@@ -4,7 +4,7 @@ import { magnify, origin, type Camera, type Point } from './trace-layout'
 const middle = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 
-export function useTraceCamera(playing: boolean, single: boolean, globe: boolean) {
+export function useTraceCamera(playing: boolean, globe: boolean) {
   const [rotation, turn] = useState({ yaw: 0, pitch: 0, until: 0 })
   function rotate(x: number, y: number) {
     const speed = 2.3 / (Math.max(1, Math.min(size.w, size.h)) * camera.current.k)
@@ -93,7 +93,6 @@ export function useTraceCamera(playing: boolean, single: boolean, globe: boolean
   useEffect(() => {
     const el = host.current!
     function wheel(e: WheelEvent) {
-      if (single) return
       e.preventDefault()
       const rect = el.getBoundingClientRect()
       const delta = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? rect.height : 1)
@@ -106,7 +105,7 @@ export function useTraceCamera(playing: boolean, single: boolean, globe: boolean
     }
     el.addEventListener('wheel', wheel, { passive: false })
     return () => el.removeEventListener('wheel', wheel)
-  }, [go, single])
+  }, [go])
 
   function fly(p: Point, scale: number, showSteps = false) {
     focus(showSteps)
@@ -126,7 +125,7 @@ export function useTraceCamera(playing: boolean, single: boolean, globe: boolean
   const release = (e: PointerEvent) => pointers.current.delete(e.pointerId)
   const gestures = {
     onPointerDown(e: PointerEvent) {
-      if (single || e.button !== 0) return
+      if (e.button !== 0) return
       const p = local(e)
       if (!pointers.current.size) {
         start.current = { ...p, k: camera.current.k }
@@ -167,7 +166,6 @@ export function useTraceCamera(playing: boolean, single: boolean, globe: boolean
       }
     },
     onKeyDown(e: React.KeyboardEvent) {
-      if (single) return
       if (e.key === 'Escape' || e.key === '0') reset()
       else if (e.key === '+' || e.key === '=') zoom(1.35)
       else if (e.key === '-') zoom(1 / 1.35)

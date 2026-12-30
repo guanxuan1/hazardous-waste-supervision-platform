@@ -26,6 +26,9 @@ export function batchDetail(id, c) {
       (v) => c.act('correct', 'batches', id, v),
       '确认更正',
     )
+  const demo = c.demoPc && b.demoBatch
+  const extra = (canLinkManifest(c) ? btn('关联联单', () => linkManifest(b, c)) : '') +
+    (b.received != null && c.can('处置员') ? btn('更正签收', correct) : '') + btn('导出证据清单', () => exportEvidence(b))
   c.modal(
     '批次溯源　' + b.id,
     `<div class="bar"><h3>${esc(b.company)}</h3>${tag(b.status)}</div>
@@ -43,14 +46,16 @@ export function batchDetail(id, c) {
    ['电子联单', b.manifest],
    ['运送车辆', b.plate],
    ['驾驶员', b.driver],
-   ['接收单位', b.destination],
-   ['预约时段', b.slot],
+   ['接收单位', b.destination || b.demoBooking?.destination],
+   [b.demoBooking ? '预约意向' : '预约时段', b.slot || b.demoBooking?.slot],
+   ...(b.demoBatch ? [['演练数据', '东莞模拟 · 非实测'], ['五源有效', (b.evidence?.validSources ?? 0) + ' / 5'],
+      ['对账状态', b.billing || '待发起']] : []),
    ['处置方式', b.method],
    ['处置回执', b.receipt],
  ])}
  ${quantities(b)}
- <div class="flex">${batchOps(b, c)}${canLinkManifest(c) ? btn('关联联单', () => linkManifest(b, c)) : ''}${b.received != null && c.can('处置员') ? btn('更正签收', correct) : ''}
- ${btn('全过程校验', () => traceModel(c, id))}${btn('导出证据清单', () => exportEvidence(b))}</div>
+ <div class="flex">${batchOps(b, c, true)}${btn('全过程校验', () => traceModel(c, id))}${demo ? '' : extra}</div>
+ ${demo ? '<details><summary>更多操作</summary><div class="flex">'+extra+'</div></details>' : ''}
  ${issues.map((r) => `<div class="bar hint"><span>${esc(r.type)}　${esc(r.id)}　${tag(r.status)}</span>${ghost('进入核查', () => c.alert(r))}</div>`).join('')}
  <div class="bar"><h3>原始凭证（${b.files?.length || 0}）</h3>${c.can('企业经办人', '驾驶员', '处置员', '核查员', '调度员') ? btn(icon('Paperclip', 16) + '添加凭证', () => addEvidence(b, c)) : ''}</div>${attachments(b)}
  <h3>办理时间线</h3>${listHistory(b.events)}`,

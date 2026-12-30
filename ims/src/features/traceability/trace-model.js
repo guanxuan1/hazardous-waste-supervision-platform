@@ -5,7 +5,7 @@ import { field } from '../shared/record-controls.js'
 import { waterDetail } from '../shared/water/desk.js'
 import { batchIndex } from './batch-index.js'
 import { fiveSourcePanel, forecastInputs } from './trace-sources.js'
-import { confirmManifest, assignReagent } from '../workspace/regulation.js'
+import { confirmManifest, pendingParties, assignReagent } from '../workspace/regulation.js'
 import { reviewView } from './trace-review.js'
 import './trace-model.css'
 
@@ -76,6 +76,7 @@ export async function traceModel(c, ref) {
       esc(b.company) +
       '</b>' +
       tag(result.closed ? '已闭环' : '待核对') +
+      (b.demoBatch || observations.some(o => o.simulated) ? '<small>含东莞模拟记录 · 未接入真实设备或外部联单</small>' : '') +
       '</div>' +
       (result.invalidReference ? '<p class="hint warning">查询的回执已作废，以下为当前版本。</p>' : '') +
       batchIndex(c, b, true) +
@@ -127,8 +128,8 @@ export async function traceModel(c, ref) {
       forecastInputs(c, result) +
       fiveSourcePanel(c, result) +
       '<h3>预测与调度依据</h3>' +
-      (b.objectClass==='实验室废液' && c.can('企业经办人') ? btn('分摊试剂消耗',()=>assignReagent(c,b)):'') +
-      (b.receipt && b.manifest && c.can('企业经办人','驾驶员','处置员') ? btn('联单三方确认',()=>confirmManifest(c,b)):'') +
+      (b.objectClass==='实验室废液' && c.can('企业经办人') && !(c.demoPc && b.demoBatch && observations.some(o=>o.kind==='reagent')) ? btn('分摊试剂消耗',()=>assignReagent(c,b)):'') +
+      (pendingParties(c, b).length ? btn('联单三方确认',()=>confirmManifest(c,b)):'') +
       (weeklyPlan
         ? '<p>当时周预测 ' +
           mass(weeklyPlan.week) +

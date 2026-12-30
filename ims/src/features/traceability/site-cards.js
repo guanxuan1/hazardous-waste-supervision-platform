@@ -26,7 +26,6 @@ export function siteCards(c, actions) {
       body:
         gauge +
         facts([
-          ['今日用水', fmt(r.water) + ' m³'],
           ['今日申报', fmt(r.real) + ' 吨'],
         ]),
       foot: icon('Package', 15) + esc(r.code),

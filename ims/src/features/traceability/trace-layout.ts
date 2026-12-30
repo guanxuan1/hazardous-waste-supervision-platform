@@ -13,7 +13,8 @@ export function magnify(view: Camera, factor: number, anchor: Point): Camera {
   }
 }
 
-const kinds = ['实验室废液', '废有机溶剂', '废润滑油', '废包装物']
+const kinds = ['清洗废水', '检测废水', '研磨废水']
+const legacy = ['实验室废液', '废有机溶剂', '废润滑油', '废包装物']
 const colors = ['#52edcf', '#ffffff', '#ffda93', '#f39b98', '#5af6bd', '#7ca8ff']
 export type Cluster = Point & { name: string; color: string; count: number; rx: number; ry: number }
 export type Star = Point & { branch: Branch; group: Cluster; size: number; seed: number }
@@ -68,7 +69,7 @@ export function arrange(branches: Branch[], portrait: boolean) {
   names.forEach((name, i) => {
     const items = grouped.get(name)!
     const [x, y, rx, ry] = region(i, names.length)
-    const kind = kinds.indexOf(name)
+    const kind = Math.max(kinds.indexOf(name), legacy.indexOf(name))
     const group = {
       name,
       count: items.length,

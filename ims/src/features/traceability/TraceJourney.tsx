@@ -1,36 +1,30 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { Icon } from '../../components/icons/Icon'
-import { delta, fmt } from '../../components/operations/controls.js'
-import { TraceRecord } from './TraceRecord'
-import type { Dataset } from '../supervision/api/supervision.api'
-import type { Journey, Order } from './trace-stages'
+import { fmt } from '../../components/operations/controls.js'
+import { variance, type WaterTrace } from './water-trace'
+import type { Journey } from './trace-stages'
 
 export function TraceJourney({
   order: b,
   steps,
-  error,
-  refresh,
+  peers,
+  choosePeer,
   active,
   reverse,
   flip,
   open,
   detail,
-  data,
-  demo,
 }: {
-  order: Order
+  order: WaterTrace
   steps: Journey
-  error?: string
-  refresh: () => void
+  peers: WaterTrace[]
+  choosePeer: (id: string) => void
   active: number
   reverse: boolean
   flip: () => void
   open: (step: number) => void
-  data: Dataset
-  demo: boolean
   detail: () => void
 }) {
-  const [record, setRecord] = useState<number | null>(null)
   const rail = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const box = rail.current!
@@ -47,20 +41,8 @@ export function TraceJourney({
     if (active < 0) rail.current!.scrollTop = 0
   }, [b.id, reverse])
   const sequence = steps.map((step, i) => ({ step, i }))
-  const checks = b.trust?.layers.flatMap((l) => l.items) ?? []
-  const alert = checks.find((item) => item.status === '待复核')
-  const openCase = data.alerts.find((a) => b.batchLinks?.['异常工单']?.includes(a.id) && a.status !== '已办结')
-  function showLayer(name: string) {
-    detail()
-    for (const panel of document.querySelectorAll<HTMLDetailsElement>('#dialog .trust-panel details')) {
-      panel.open = panel.dataset.layer === name
-      if (panel.open) panel.querySelector('summary')?.focus()
-    }
-  }
-  const amounts =
-    b.kind === 'pickup'
-      ? { 预约: b.amount, 收运: b.handover, 接收: b.received, 量差: delta(b) }
-      : { 申报: b.amount, 交接: b.handover, 签收: b.received, 处置: b.disposed }
+  const diff = variance(b)
+  const amounts = { 申请: b.amount, 本站实测: b.handover ?? b.verifiedAmount, 整车实收: b.received, 整车处理: b.disposed }
   if (reverse) sequence.reverse()
   return (
     <aside className="tg-journey" aria-label="处理流程">
@@ -82,16 +64,16 @@ export function TraceJourney({
           </div>
         </div>
         <div className="tg-line tg-ident" aria-live="polite">
-          <b>{b.id}</b>
+          <b>{b.manifest || b.id}</b>
           <span>{b.status}</span>
           <button onClick={detail}>
-            证据链 <Icon name="ArrowUpRight" size={15} />
+            查看原单 <Icon name="ArrowUpRight" size={15} />
           </button>
         </div>
         <div className="tg-company">
           {b.company} · {b.zone}
-          {b.batchNo && <small className="bi-card">{b.batchNo}</small>}
-          {b.batchPending && <small data-trust="待补证">{b.batchPending}待核 · 临时编码</small>}
+          {b.batchNo && <small className="bi-card">批次号 {b.batchNo}</small>}
+          {b.batchPending && <small data-trust="待补证">临时批次号 · {b.batchPending}待核</small>}
         </div>
         <div className="tg-weights">
           {Object.entries(amounts).map(([label, value]) => (
@@ -101,25 +83,21 @@ export function TraceJourney({
             </div>
           ))}
         </div>
-        {b.trust && (
-          <div className="tg-trust" aria-label="三层可信校验">
-            {b.trust.layers.map((l) => (
-              <button key={l.name} onClick={() => showLayer(l.name)} title={'查看' + l.name + '校验明细'}>
-                <span>{l.name}</span>
-                <span><b data-trust={l.status}>{l.status}</b> {l.passed}/{l.total}</span>
-              </button>
-            ))}
-            {alert && <button className="tg-reason" onClick={detail} title={alert.detail}>
-              <Icon name="TriangleAlert" size={14} />
-              <span>{alert.detail}</span>
-              <b>{openCase?.id || '查看详情'}</b>
-            </button>}
-          </div>
+        <div className="tg-handover">
+          <span>现场偏差 {diff == null ? '待计量' : fmt(diff) + ' 吨'}</span>
+          {!b.driverView && <span>{b.billing || (b.receipt ? '待发起对账' : '待出具回执')}</span>}
+        </div>
+        {peers.length > 1 && (
+          <nav className="tg-peers" aria-label="同车可见联单">
+            <span>同车联单</span>
+            {peers.map(row =>
+              <button key={row.id} aria-pressed={row.id === b.id} onClick={() => choosePeer(row.id)}>
+                {row.manifest || row.id}
+              </button>)}
+          </nav>
         )}
       </header>
       <div className="tg-rail" ref={rail}>
-        {error ? <p role="alert">{error} <button onClick={refresh}>刷新</button></p>
-          : !steps.length && <p role="status">正在读取本批次校验记录…</p>}
         {sequence.map(({ step: s, i }) => (
           <div key={s.title} className={'tg-item ' + s.state + (active === i ? ' tg-expanded' : '')}>
             <button onClick={() => open(i)} aria-expanded={active === i}>
@@ -138,48 +116,19 @@ export function TraceJourney({
                 {s.info.filter(Boolean).map((line, j) => (
                   <div key={j}>{line}</div>
                 ))}
-                {s.state === 'pending' && <div data-trust="待补证">本环节证据尚未齐全</div>}
-                {s.state === 'returned' && <div data-trust="待复核">已退回 · 更正后需重新审批</div>}
-                {s.short === '批次' && b.batchPending && <div data-trust="待补证">{b.batchPending}待核 · 临时编码</div>}
-                {s.items.map((x) => (
-                  <div className="tg-check" key={x.name}>
-                    {x.name} · <b data-trust={x.status}>{x.status}</b>
-                    <div>{x.detail}</div>
-                  </div>
-                ))}
                 {s.event && (
                   <div>
                     {[s.event.time, s.event.role, s.event.action, s.event.note].filter(Boolean).join(' · ')}
                   </div>
                 )}
-                {s.card && (
-                  <button
-                    className="tg-view"
-                    aria-haspopup="dialog"
-                    onClick={s.card === 'pickup' ? detail : () => setRecord(i)}
-                  >
-                    {s.card === 'company'
-                      ? '查看企业档案'
-                      : s.card === 'receipt'
-                        ? '查看凭证与电子联单'
-                        : '查看' + s.short + '记录'}{' '}
-                    <Icon name="Layers" size={14} />
-                  </button>
-                )}
-                {s.target && (
-                  <a href={'#' + s.target}>
-                    {s.target.startsWith('tasks/') ? '查看收运任务' : '查看' + s.short + '记录'}{' '}
-                    <Icon name="ArrowUpRight" size={14} />
-                  </a>
-                )}
+                {s.card && <button className="tg-view" aria-haspopup="dialog" onClick={detail}>
+                  查看原单与证据 <Icon name="Layers" size={14} />
+                </button>}
               </div>
             )}
           </div>
         ))}
       </div>
-      {record !== null && steps[record] && (
-        <TraceRecord data={data} order={b} step={steps[record]} demo={demo} dismiss={() => setRecord(null)} />
-      )}
     </aside>
   )
 }

@@ -5,7 +5,8 @@ export function addEvidence(b, c, collection = 'batches', fixed = '') {
   const f = c.form(
     '添加原始凭证',
     [
-      field('purpose','附件用途','select',fixed||'其他佐证',{options:fixed?[fixed]:['其他佐证',
+      fixed ? field('purpose', '附件用途', 'text', fixed, { displayOnly: true }) :
+        field('purpose','附件用途','select','其他佐证',{options:['其他佐证',
         ...(c.can('企业经办人','驾驶员','处置员')&& (b.kind==='pickup'||b.plate)?['现场影像']:[]),
         ...(b.receipt&&c.can('处置员')?['处置凭证']:[])]}),
       field('attachment', '选择文件', 'file', '', {
@@ -13,7 +14,7 @@ export function addEvidence(b, c, collection = 'batches', fixed = '') {
         accept: '.pdf,.jpg,.jpeg,.png',
         hint: 'PDF、PNG 或 JPEG，大小不超过 1 MB。仅使用虚构演示文件。',
       }),
-      note('原件类型与提交依据'),
+      ...(b.kind === 'pickup' && fixed ? [] : [note('原件类型与提交依据')]),
     ],
     async (v) => {
       const file = f.elements.attachment.files[0]
@@ -24,7 +25,7 @@ export function addEvidence(b, c, collection = 'batches', fixed = '') {
         reader.onerror = () => reject(Error('读取失败'))
         reader.readAsDataURL(file)
       })
-      await c.act('upload', collection, b.id, { name: file.name, purpose:v.purpose, note: v.note, dataURL })
+      await c.act('upload', collection, b.id, { name: file.name, purpose:fixed || v.purpose, ...(v.note ? {note:v.note} : {}), dataURL })
     },
     '上传凭证',
   )
@@ -43,7 +44,7 @@ export function quantities(b) {
     )
     .join('')}</div>
  <small>包装件数 · ${esc(b.packages ?? '未登记')}　预计体积 · ${b.volume == null ? '未登记' : fmt(b.volume) + ' m³'}</small>
- <small>交接来源 · ${esc(b.handoverSource || '未登记')}　签收来源 · ${esc(b.receiveSource || '未登记')}</small>
+ <small>交接来源 · ${esc(b.handoverSourceSimulated ? '模拟过磅' : b.handoverSource || '未登记')}　签收来源 · ${esc(b.receiveSourceSimulated ? '模拟过磅' : b.receiveSource || '未登记')}</small>
  ${delta(b) == null ? '<small>交接或签收记录不全，暂无法校验。</small>' : `<p class="hint ${delta(b) !== 0 ? 'warning' : ''}">${icon('Scale')}交接量 − 签收量 = ${fmt(delta(b))} 吨　绝对偏差率 ${pct(b)}</p>`}`
 }
 

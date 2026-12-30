@@ -34,7 +34,7 @@ describe('订单溯源', () => {
       batchLinks: { 合同: ['HT-1'], 申报计划: ['JH-1'], 计量记录: ['JL-YW-001-01'] },
     }
     const journey = stages(pickup, data, [])
-    expect(journey).toHaveLength(10)
+    expect(journey).toHaveLength(11)
     expect(journey[1]).toMatchObject({ summary: 'HT-1', state: 'record' })
     expect(journey[2]).toMatchObject({ summary: 'JH-1', state: 'record' })
     expect(journey[4]).toMatchObject({ title: '收水联单', summary: 'YW-001' })

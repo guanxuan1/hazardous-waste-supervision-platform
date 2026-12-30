@@ -1,4 +1,5 @@
 import type { Batch, Company, Dataset, Row, Site } from '../supervision/api/supervision.api'
+import { variance, type WaterTrace } from './water-trace'
 import { delta, fmt } from '../../components/operations/controls.js'
 
 export type Order = Batch & {
@@ -57,99 +58,47 @@ type Step = {
   card?: 'company' | 'reagent' | 'declaration' | 'receive' | 'disposal' | 'receipt' | 'pickup'
 }
 
-function pickupStages(b: Order): Step[] {
-  const measured = b.handover != null
-  const stage = (
-    short: string,
-    title: string,
-    icon: string,
-    summary: string,
-    info: string[],
-    target: string,
-    state: Step['state'],
-    event?: Step['event'],
-    card?: Step['card'],
-  ): Step => ({ short, title, icon, summary, info, target, state, event, card })
+function pickupStages(b: WaterTrace): Step[] {
   const refs = (key: string) => b.batchLinks?.[key]?.join(' · ') || ''
-  const linked = (key: string) => (refs(key) ? 'record' : 'pending')
-  return [
-    stage('企业', '产水企业', 'Building2', b.company, [refs('企业'), b.zone], '', linked('企业')),
-    stage('合同', '收水合同', 'FileCheck2', refs('合同') || '待关联', [b.company], '', linked('合同')),
-    stage(
-      '计划',
-      '申报计划',
-      'ClipboardList',
-      refs('申报计划') || '待关联',
-      [b.waste, refs('合同')],
-      '',
-      linked('申报计划'),
-    ),
-    stage(
-      '预约',
-      '收水预约',
-      'CalendarDays',
-      [b.day, b.slot].filter(Boolean).join(' · ') || '待预约',
-      [refs('预约单'), '预约量 · ' + weight(b.amount)],
-      '',
-      linked('预约单'),
-    ),
-    stage(
-      '联单',
-      '收水联单',
-      'Droplets',
-      b.id,
-      [b.batchNo || '', b.waste, refs('影像附件')],
-      '',
-      'record',
-      undefined,
-      'pickup',
-    ),
-    stage(
-      '派车',
-      '派车与承运',
-      'Truck',
-      b.plate || '待派车',
-      [refs('派车单'), b.driver || ''],
-      '',
-      linked('派车单'),
-    ),
-    stage(
-      '计量',
-      '收运计量',
-      'Activity',
-      weight(b.handover),
-      [b.collectDay || '', b.collectSource || '', b.batchLinks?.['计量记录']?.[0] || ''],
-      '',
-      measured ? 'record' : 'pending',
-    ),
-    stage(
-      '接收',
-      '处理中心接收',
-      'PackageCheck',
-      weight(b.received),
-      [b.destination, b.receiveDay || '', b.receiveSource || '', b.batchLinks?.['计量记录']?.[1] || ''],
-      '',
-      b.received != null ? 'record' : 'pending',
-    ),
-    stage(
-      '入库',
-      '外部入库单',
-      'Package',
-      refs('外部入库单') || '待关联',
-      [b.destination],
-      '',
-      linked('外部入库单'),
-    ),
-    stage(
-      '凭证',
-      '处置凭证与结算',
-      'FileCheck2',
-      b.receipt || '凭证待登记',
-      ['结算单 · ' + (refs('结算单') || '待关联'), '异常工单 · ' + (refs('异常工单') || '暂无')],
-      '',
-      linked('处置凭证'),
-    ),
+  const files = (type: string) => b.files?.filter(f => f.purpose === type).map(f => f.name).join(' · ')
+  const actual = b.handover ?? b.verifiedAmount
+  const diff = variance(b)
+  const step = (short: string, title: string, icon: string, summary: string, info: (string | undefined)[],
+    done: boolean, event?: RegExp): Step => ({
+    short, title, icon, summary, info: info.filter((s): s is string => Boolean(s)), target: '',
+    state: done ? 'record' : 'pending',
+    event: event ? b.events?.filter(e => event.test(e.action)).at(-1) : undefined,
+  })
+  const stages: Step[] = [
+    step('企业', '产废企业与站点', 'Building2', b.company, [b.station, b.zone], !!b.company),
+    step('合同', '转移合同', 'FileCheck2', refs('合同') || '无可见合同',
+      [b.company, b.destination], !!refs('合同')),
+    step('计划', '年度转移计划', 'ClipboardList', refs('申报计划') || '无可见计划',
+      [b.waste, refs('合同')], !!refs('申报计划')),
+    step('预约', '收运申请与受理', 'CalendarDays', [b.workDay || b.day, b.workSlot || b.slot].filter(Boolean).join(' · ') || '未记录时段',
+      ['收运申请 · ' + b.id, '申请量 · ' + weight(b.amount), b.destination], true, /受理|确认时段/),
+    { ...step('联单', '收水联单', 'Droplets', b.manifest || b.id,
+      [b.batchNo, b.waste, b.station], true), card: 'pickup' },
+    step('车次', '车次与运输', 'Truck', b.tripNo || b.plate || '待派车',
+      [b.stopIndex ? '第 ' + b.stopIndex + ' 站' : '', b.plate, b.driver, b.pickupStage], !!(b.plate || b.tripNo), /派车|改派|接单/),
+    step('计量', '本站计量与交接', 'Activity', weight(actual ?? null),
+      [b.collectDay, b.collectSource || b.verifiedSource, b.batchLinks?.['计量记录']?.[0],
+        diff == null ? '' : '现场偏差 · ' + weight(diff), b.differenceReason, files('现场影像'),
+        b.handoverDecision, b.handoverAlert, refs('异常工单') && '工单 · ' + refs('异常工单')],
+      b.handover != null, /收水|交接|核量|认可实测量/),
+    step('接收', '整车接收', 'PackageCheck', weight(b.received),
+      [b.destination, b.receiveId, b.receiveDay, b.receiveSource, b.batchLinks?.['计量记录']?.[1]],
+      b.received != null, /接收/),
+    step('处理', '整车处理与去向', 'Recycle', weight(b.disposed),
+      [b.disposeDay, b.discharge, b.destinationAfter], b.disposed != null, /登记处理/),
+    step('凭证', '处理回执与凭证', 'FileCheck2', b.receipt || '待出具',
+      [b.destination, b.receiveId, files('处置凭证')], !!b.receipt, /处置凭证|回执/),
   ]
+  if (b.driverView) return stages.filter(s => !['合同', '计划'].includes(s.short))
+  stages.push(step('对账', '联单对账', 'ClipboardCheck', b.billing || '待发起',
+    [b.billingAmount == null ? '' : '本站对账量 · ' + weight(b.billingAmount), refs('结算单')],
+    b.billing === '已确认', /对账/))
+  return stages
 }
 
 // The server owns the sequence and evidence decisions. Enrich the returned rows
@@ -175,7 +124,7 @@ function batchSteps(b: Order, data: Context, evidence: EvidenceStage[]): Step[] 
     产废监测: {
       short: '监测', icon: 'Activity',
       info: [sample
-        ? '参考 · 同点位采样 ' + sample.time + ' · 液位 ' + sample.level + '% · 用水 ' + fmt(sample.water) + ' m³'
+        ? '参考 · 同点位采样 ' + sample.time + ' · 液位 ' + sample.level + '%'
         : '无同日监测采样'],
     },
     申报审批: {
@@ -242,7 +191,7 @@ function batchSteps(b: Order, data: Context, evidence: EvidenceStage[]): Step[] 
 
 export function stages(b: Order, data: Context, evidence: EvidenceStage[]) {
   const water = b.kind === 'pickup'
-  const steps = water ? pickupStages(b) : batchSteps(b, data, evidence)
+  const steps = water ? pickupStages(b as WaterTrace) : batchSteps(b, data, evidence)
   const checks = b.trust?.layers.flatMap((l) => l.items) ?? []
   const labels = { record: '已记录', pending: water ? '待记录' : '待补齐', returned: '已退回' }
   return steps.map((s, i) => {

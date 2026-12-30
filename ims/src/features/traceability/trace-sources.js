@@ -1,4 +1,5 @@
 import { btn, esc } from '../../components/operations/ui.js'
+import { isDemo, canCollect, collectButton } from './demo-pc.js'
 import { field, note } from '../shared/record-controls.js'
 
 const tonnes = (value) => Number(value).toLocaleString('zh-CN', { maximumSignificantDigits: 8 }) + ' 吨'
@@ -95,17 +96,22 @@ export function forecastInputs(c, result) {
     inputs.push(btn('补录点位液位', () => collect(c, result, { name: '点位液位', kind: 'monitor' }), 'compact'))
   if (batch.handover != null && c.can('企业经办人'))
     inputs.push(btn('登记库存台账', () => recordLedger(c, batch), 'compact'))
-  return inputs.length ? '<div class="flex">' + inputs.join('') + '</div>' : ''
+  const content = inputs.length ? '<div class="flex">' + inputs.join('') + '</div>' : ''
+  return content && isDemo(c,batch) && !result.evidence.missing.includes('产废监测')
+    ? '<details><summary>手动补充监测与台账</summary>'+content+'</details>' : content
 }
 
 export function fiveSourcePanel(c, result) {
   const report = result.checks.fiveSources
   if (!report) return ''
+  const batch = c.data?.batches?.find(b=>b.id===result.batch.id) || {...result.batch, evidence:result.evidence}
+  const quick = canCollect(c,batch)
   const mayRecord = result.batch.handover != null && result.task && c.can('驾驶员', '运维员')
   const rows = report.sources.map((s) => {
     const r = s.reading
     const value = r?.tonnes != null ? tonnes(r.tonnes) : r?.minutes != null ? r.minutes + ' 分钟' : ''
-    const details = [s.usage, r?.source, r?.recordId, value, r?.at?.replace('T', ' ')]
+    const details = [r?.simulated ? '模拟采集' : '', s.usage, r?.source, r?.recordId, value, r?.at?.replace('T', ' ')]
+    if (s.kind === 'gps' && r?.lat != null && r?.lon != null) details.push('纬度 '+r.lat, '经度 '+r.lon)
     if (r?.tonnes != null) details.push(r.uncertaintyT == null ? '待标定' : '标准不确定度 ' + tonnes(r.uncertaintyT), r.uncertaintyBasis)
     if (r && ['gps', 'duration'].includes(s.kind)) {
       const u = r.uncertaintyM ?? r.uncertaintyMinutes
@@ -113,13 +119,17 @@ export function fiveSourcePanel(c, result) {
     }
     return '<div class="' + (s.valid ? 'complete' : '') + '"><b>' + esc(s.name + ' · ' + s.quality) +
       '</b><small>' + esc(details.filter(Boolean).join(' · ')) + '</small>' +
-      (mayRecord ? btn('补录' + s.name, () => collect(c, result, s), 'ghost compact') : '') + '</div>'
+      (mayRecord && !c.demoPc ? btn('补录' + s.name, () => collect(c, result, s), 'ghost compact') : '') + '</div>'
   })
   const comparisons = report.comparisons.map((p) =>
     '<div class="hint' + (p.conflict ? ' warning' : '') + '">' +
     esc([p.pair, '差值 ' + tonnes(p.differenceT), '合成标准不确定度 ' + tonnes(p.combinedT),
       '限值 ' + tonnes(p.limitT), p.conflict ? '超限待复核' : '未超限'].join(' · ')) + '</div>')
+  const manual = mayRecord && c.demoPc ? '<details><summary>手动补录或复核读数</summary><div class="flex">'+
+    report.sources.map(s=>btn('补录'+s.name,()=>collect(c,result,s),'ghost compact')).join('')+'</div></details>' : ''
   return '<h3>五源可信状态　' + esc(result.evidence.validSources) + ' / 5</h3>' +
+    (quick ? '<div class="bar hint">按交接量和产废点坐标补齐缺测项，已有读数保留。'+collectButton(c,batch)+'</div>' : '') +
+    manual +
     '<div class="trace-grid">' + rows.join('') + '</div>' +
     '<p>' + esc(report.conclusion + ' · ' + result.checks.model) + '</p>' +
     '<small>演示比对假定三类重量来源独立，取覆盖因子 ' + esc(report.coverageFactor) +

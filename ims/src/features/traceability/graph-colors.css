@@ -6,17 +6,15 @@
 
   .tg-tools {
     background: #17181a;
-    :is(select, .tg-search, .tg-actions button, .tg-water, .tg-picker nav, .tg-water-lookup) {
+    :is(select, .tg-search, .tg-actions > button, .tg-settings summary, .tg-pick-content > button, .tg-water, .tg-water-lookup) {
       background: var(--silver-control);
       border-color: var(--silver-edge);
       color: var(--at-ink);
     }
     .tg-search { background: #101113; color: var(--muted); }
-    :is(select, .tg-search, .tg-actions button):is(:hover, :focus-within) { border-color: #fff9; }
-    .tg-picker nav a { color: #ddd; }
+    :is(select, .tg-search, .tg-actions > button, .tg-settings summary):is(:hover, :focus-within) { border-color: #fff9; }
     .tg-water > span { border-color: var(--silver-edge); }
-    .tg-water button:is(:hover, :focus-visible, [aria-expanded=true]),
-    .tg-picker nav a:is(:hover, :focus-visible, [aria-current]) { background: #ffffff1c; color: white; }
+    .tg-water button:is(:hover, :focus-visible, [aria-expanded=true]) { background: #ffffff1c; color: white; }
     .tg-trust-filters select:has(option:checked:not([value=""])) {
       background: var(--silver-active);
       border-color: #ffffff8c;
@@ -24,8 +22,8 @@
     }
   }
   .tg-map { background: radial-gradient(ellipse at center, #10191a, #07090a 73%); }
-  .tg-counter, .tg-key, .tg-hint, .tg-legend .tg-shared { color: var(--muted); }
-  .tg-legend .tg-shared[aria-pressed=false]::after {
+  .tg-counter, .tg-key, .tg-hint, .tg-settings .tg-shared { color: var(--muted); }
+  .tg-settings .tg-shared[aria-pressed=false]::after {
     background: radial-gradient(circle at 8px, #c3c4c6 5px, transparent 6px), #37383b;
   }
   .tg-mode, .tg-zoom, .tg-switch, .tg-tooltip, .tg-return {

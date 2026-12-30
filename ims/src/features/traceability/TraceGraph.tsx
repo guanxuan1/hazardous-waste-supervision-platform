@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useImperativeHandle, useMemo, useRef, useState, type CSSProperties, type Ref } from 'react'
 import { Icon } from '../../components/icons/Icon'
 import { arrange, type Star, type Point } from './trace-layout'
 import { weight, type Branch, type Journey } from './trace-stages'
@@ -7,7 +7,7 @@ import { useTraceCamera } from './useTraceCamera'
 
 type Props = {
   globe: boolean
-  setGlobe: (v: boolean) => void
+  ref: Ref<() => void>
   branches: Branch[]
   steps: Journey
   selected: string
@@ -82,7 +82,7 @@ function Process({
           })}
         </svg>
         <div className="tg-core">
-          <b>{shortId(b.id)}</b>
+          <b>{shortId(b.manifest || b.id)}</b>
           <span>{b.status}</span>
         </div>
         {steps.map((s, i) => (
@@ -112,7 +112,7 @@ function Process({
 
 export default function TraceGraph({
   globe,
-  setGlobe,
+  ref,
   branches,
   steps,
   selected,
@@ -124,7 +124,7 @@ export default function TraceGraph({
   reverse,
 }: Props) {
   const { host, rotation, gestures, size, unit, portrait, view, focused, reset, zoom, fly, shifted } =
-    useTraceCamera(playing, branches.length === 1, globe)
+    useTraceCamera(playing, globe)
   const scene = useMemo(() => arrange(branches, portrait), [branches, portrait])
   const [hover, setHover] = useState('')
   // A fast move can enter and leave a button before React commits the first update.
@@ -134,14 +134,17 @@ export default function TraceGraph({
     pendingHover.current = id
     setHover(id)
   }
+  useImperativeHandle(ref, () => () => {
+    highlight('')
+    reset()
+  })
   const current = scene.stars.find((s) => s.branch.order.id === selected)!
   const hot = scene.stars.find((s) => s.branch.order.id === hover)
   const peek = hot?.branch.order
   const scale = unit * view.k
   const screen = ({ x, y }: Point) => ({ left: view.x + x * scale, top: view.y + y * scale })
   const detail = scale > 1.58
-  const single = branches.length === 1
-  const inspect = focused || single
+  const inspect = focused
   function select(s: Star) {
     choose(s.branch.order.id, -1)
     highlight('')
@@ -150,46 +153,9 @@ export default function TraceGraph({
   const mapVisible = shifted && !inspect && !globe
   return (
     <>
-      {!single && (
-        <div className="tg-mode" role="group" aria-label="图谱视图">
-          {[false, true].map((v) => (
-            <button
-              key={String(v)}
-              aria-pressed={globe === v}
-              onClick={() => {
-                if (globe !== v || inspect) {
-                  highlight('')
-                  reset()
-                  setGlobe(v)
-                }
-              }}
-            >
-              {v ? (
-                <svg
-                  width="16"
-                  height="16"
-                  viewBox="0 0 20 20"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.4"
-                  aria-hidden
-                >
-                  <circle cx="10" cy="10" r="8" />
-                  <ellipse cx="10" cy="10" rx="3.6" ry="8" />
-                  <path d="M2 10h16" />
-                </svg>
-              ) : (
-                <Icon name="Layers" size={16} />
-              )}
-              {v ? '球形' : '平面'}
-            </button>
-          ))}
-        </div>
-      )}
       <div
         className="tg-viewport"
         onPointerDownCapture={() => highlight('')}
-        style={{ touchAction: single ? 'pan-y' : 'none' }}
         ref={host}
         tabIndex={0}
         aria-label={
@@ -236,7 +202,7 @@ export default function TraceGraph({
                   } as CSSProperties
                 }
                 onClick={() => select(s)}
-                aria-label={[b.id, b.company, b.status, b.trust?.status].join(' ')}
+                aria-label={[b.manifest || b.id, b.company, b.status].join(' ')}
                 aria-pressed={picked}
                 onPointerMove={(e) => {
                   if (e.pointerType === 'mouse' && !e.buttons) highlight(b.id)
@@ -258,7 +224,7 @@ export default function TraceGraph({
                 {b.trust?.status === '待复核' && <i className="tg-review" aria-hidden="true">!</i>}
                 {show && (
                   <span className="tg-no">
-                    {detail ? b.id : shortId(b.id)}
+                    {detail ? b.manifest || b.id : shortId(b.manifest || b.id)}
                     {detail && (
                       <small>
                         {b.status} · {weight(b.amount)}
@@ -291,7 +257,7 @@ export default function TraceGraph({
                 top: screen(hot).top + (screen(hot).top > 105 ? -99 : 32),
               }}
             >
-              <b>{peek.id}</b>　{peek.status}　{weight(peek.amount)}　<b data-trust={peek.trust?.status}>{peek.trust?.status}</b>
+              <b>{peek.manifest || peek.id}</b>　{peek.status}　{weight(peek.amount)}　<b data-trust={peek.trust?.status}>{peek.trust?.status}</b>
               <br />
               {peek.company} · {peek.site}
             </div>
@@ -304,7 +270,7 @@ export default function TraceGraph({
             active={active}
             reverse={reverse}
             choose={choose}
-            close={single ? undefined : reset}
+            close={reset}
             portrait={portrait}
           />
         )}
@@ -322,25 +288,21 @@ export default function TraceGraph({
         <button title={playing ? '暂停动效' : '播放动效'} onClick={toggle}>
           <Icon name={playing ? 'Pause' : 'Play'} size={16} />
         </button>
-        {!single && (
-          <>
-            <button title="缩小" disabled={view.k <= 1 || single} onClick={() => zoom(1 / 1.35)}>
-              <Icon name="Minus" size={16} />
-            </button>
-            <button title="复位图谱" onClick={reset}>
-              {Math.round(view.k * 100)}%
-            </button>
-            <button title="放大" disabled={view.k >= 8 || single} onClick={() => zoom(1.35)}>
-              <Icon name="Plus" size={16} />
-            </button>
-            <button title="全图" onClick={reset}>
-              <Icon name="Maximize" size={16} />
-            </button>
-            <button title={'定位 ' + selected} onClick={() => select(current)}>
-              <Icon name="Crosshair" size={16} />
-            </button>
-          </>
-        )}
+        <button title="缩小" disabled={view.k <= 1} onClick={() => zoom(1 / 1.35)}>
+          <Icon name="Minus" size={16} />
+        </button>
+        <button title="复位图谱" onClick={reset}>
+          {Math.round(view.k * 100)}%
+        </button>
+        <button title="放大" disabled={view.k >= 8} onClick={() => zoom(1.35)}>
+          <Icon name="Plus" size={16} />
+        </button>
+        <button title="全图" onClick={reset}>
+          <Icon name="Maximize" size={16} />
+        </button>
+        <button title={'定位 ' + selected} onClick={() => select(current)}>
+          <Icon name="Crosshair" size={16} />
+        </button>
       </div>
       {mapVisible && (
         <button className="tg-mini" aria-label="返回全图" onClick={reset}>
@@ -360,7 +322,7 @@ export default function TraceGraph({
           </svg>
         </button>
       )}
-      {!shifted && !single && (
+      {!shifted && (
         <span className="tg-hint">
           {portrait ? '双指缩放' : '滚轮缩放'} · {globe ? '拖动旋转' : '拖动平移'}
         </span>
