@@ -1,4 +1,5 @@
 import type { BatchEvidence, Dataset, Row } from '../supervision/api/supervision.api'
+import { stationStep } from '../shared/water/records.js'
 
 export interface Matrix {
   version:string
@@ -37,7 +38,21 @@ interface Review {
   recommended?:{plate:string;mins:number;order:string[]}
 }
 export interface Entry extends Row {
+  canDispatch?: boolean
+  legacyPickup?: boolean
   plate?:string
+  tripNo?:string
+  stopIndex?:number
+  station?:string
+  amount?:number
+  billingAmount?:number
+  collectDay?:string
+  receiveDay?:string
+  receiveId?:string
+  disposeDay?:string
+  discharge?:string
+  destinationAfter?:string
+  manifestNo?:string
   evidence:Evidence
   kind?:string
   company:string
@@ -52,9 +67,13 @@ export interface Entry extends Row {
   code?:string
   manifest?:string
   receipt?:string
+  receiptAt?:string
   destination:string
   disposed?:number
   handover?:number
+  meteringVersion?:number
+  processingAt?:string
+  billingId?:string
   received?:number
   collected?:number
   driverNode?:string
@@ -73,25 +92,29 @@ export interface Entry extends Row {
   assignedAt?:string
   eligibleAt?:string
   disposedAt?:string
-  billHistory?:{time:string;state:string;note:string}[]
+  billHistory?:{billingId?:string;time:string;state:string;note:string}[]
   dispatchDecision?:{reviews?:Review[]}
   observations?:{check?:{rule:string;version:string;enabled:boolean;participates:boolean;conflict:boolean;deltaT?:number|null}}[]
 }
-export const entries=(data:Dataset)=>[...data.batches,...data.dossiers].filter(r=>
-  'evidence' in r && r.evidence && (!('kind' in r)||r.kind==='pickup')) as Entry[]
+export const entries=(data:Dataset)=>data.dossiers.filter(r=>
+  'evidence' in r && r.evidence && 'kind' in r && r.kind==='pickup') as Entry[]
 export function pickupAction(r:Entry) {
   if(r.kind!=='pickup' || !r.mine) return
-  if(r.status==='处理中心确认' && r.taskRole==='处置员') return r.repliedAt?'approve':'reply'
+  if(r.legacyPickup && r.taskRole==='驾驶员' && ['转移中','已接收'].includes(r.status) && !r.evidence.photo) return 'upload'
+  if(r.status==='处理中心确认' && r.taskRole==='处置员') return 'approve'
+  if(r.status==='待调度') return 'dispatchPickup'
+  if(r.status==='转移中' && r.meteringVersion && r.taskRole==='驾驶员' && r.taskLabel==='到厂打卡') return 'factoryArrival'
   if(r.status==='转移中' && r.taskRole==='处置员') return 'receive'
   if(r.status!=='待转移' || r.taskRole!=='驾驶员') return
   if(r.pickupStage==='待接单') return 'acceptPickup'
   if(r.pickupStage==='已接单') return 'arrivePickup'
-  if(r.pickupFlowVersion===2 && r.pickupStage==='已到达') return 'verifyPickup'
+  if(r.meteringVersion && r.pickupStage==='已到达') return stationStep(r).action
+  if((r.pickupFlowVersion??0)>=2 && r.pickupStage==='已到达') return 'verifyPickup'
   return r.evidence.photo?'collect':'upload'
 }
 export const billable=(r:Entry)=>r.evidence.closed===true && r.disposed!=null
 export const amount=(rows:Entry[])=>rows.reduce((sum,r)=>sum+Math.round((r.disposed??0)*1000),0)/1000
-export const pending=(r:Entry)=>['处理中心确认','待派车'].includes(r.status)
+export const pending=(r:Entry)=>['处理中心确认','待调度'].includes(r.status)
 export const needsCheck=(r:Entry)=>!r.evidence.determined|| (!!r.destination&&!r.evidence.permitted)
 export const title=(r:Entry)=>r.waterType||r.site||r.name
 export const stamp=(value?:string)=>value?Date.parse(value.replace(' ','T')+'Z'):NaN

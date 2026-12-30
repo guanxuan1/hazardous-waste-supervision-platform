@@ -1,38 +1,13 @@
 import { useState } from 'react'
 import { Icon } from '../../../components/icons/Icon'
+import { Refresh } from '../../../layouts/components/ScopeControls'
 import { businessEnd, canVisit } from '../../../router/audience'
 import { openWaterHub } from '../../shared/water/hub'
-import { waterKinds, waterTitle } from '../../shared/water/sections'
+import { waterKinds } from '../../shared/water/sections'
 import type { View } from '../../supervision/operations'
-import { BatchOverview } from '../BatchOverview'
 import { useRegistrationQueue } from '../useRegistrationQueue'
 import { workQueue } from '../work-queue'
 import './workbench.css'
-
-const routes: Record<string, [string, string][]> = {
-  产废企业端: [['产废申报','approval'],['预约交接','batches'],['电子联单','manifests'],['批次追溯','traceability'],['证据核对','governance/gate'],['对账确认','governance/bills']],
-  处置企业端: [['任务调度','cockpit/screen'],['司机任务','cockpit/screen?view=driver'],['现场交接','cockpit/screen?view=handover'],['末端接收','receive'],['登记处置','disposal'],['处置凭证','receipts'],['准入与补证','governance/gate'],['发起对账','governance/bills']],
-  环境分局端: [['申报与审批','approval'],['辖区预警','alerts'],['核查复核','review'],['多源计量','cross'],['准入核查','governance/gate'],['处置待闭环','governance/open']],
-  产业中心端: [['监管对象','wastes'],['规则矩阵','governance/matrix'],['准入核查','governance/gate'],['改派复盘','governance/decisions'],['运营验收','governance/metrics'],['运营对账','governance/bills']],
-}
-
-function Shortcuts({ context: c }: View) {
-  const actor = c.current ?? c.role
-  const end = businessEnd(actor)
-  const water = waterKinds(actor)
-  const links = (routes[end] || []).filter(([, path]) => canVisit(actor, path))
-  return <div className="wb-shortcuts">
-    {!!water.length && <nav aria-label="零散工业废水台账">
-      <strong><Icon name="Droplets" size={17} />零散废水</strong>
-      {water.map(kind => <button type="button" key={kind} data-water-action={kind}
-        onClick={() => openWaterHub(kind)}>{waterTitle(actor, kind)}</button>)}
-    </nav>}
-    {!!links.length && <nav aria-label="常用业务">
-      <strong><Icon name="ClipboardList" size={17} />常用业务</strong>
-      {links.map(([title, path]) => <a key={path} href={'#' + path}>{title}</a>)}
-    </nav>}
-  </div>
-}
 
 const pageSize = 5
 
@@ -45,13 +20,13 @@ function Queue({ context: c }: View) {
   const [page, turn] = useState(0)
   const term = query.trim().toLowerCase()
   const matches = tasks.filter(row =>
-    [row.id, row.title, row.company, row.next, row.status].join(' ').toLowerCase().includes(term))
+    [row.id, row.reference, row.title, row.company, row.next, row.status].join(' ').toLowerCase().includes(term))
   const groups = [...new Set(tasks.map(row => row.group))]
   const active = groups.find(group => group === filter) || ''
   const rows = active ? matches.filter(row => row.group === active) : matches
   const pages = Math.ceil(rows.length / pageSize)
   const index = Math.max(0, Math.min(page, pages - 1))
-  const personal = !!c.current && businessEnd(actor) !== '产业中心端'
+  const personal = !!c.current && c.role !== '运维员'
   const enterprise = c.role === '企业经办人'
   const start = enterprise && !c.data.dossiers.some(row => 'kind' in row && row.kind === 'filing')
 
@@ -66,7 +41,7 @@ function Queue({ context: c }: View) {
       </nav>}
       <label className="wb-search">
         <Icon name="Search" size={16} />
-        <input type="search" aria-label="搜索待办" value={query} placeholder="单号、企业、事项或状态"
+        <input type="search" aria-label="搜索待办" value={query} placeholder="单号、车次、企业或事项"
           onChange={e => { search(e.target.value); turn(0) }} />
       </label>
     </header>
@@ -83,8 +58,8 @@ function Queue({ context: c }: View) {
       </div>
       {rows.slice(index * pageSize, (index + 1) * pageSize).map(row =>
         <div key={row.id} className="wb-line" data-work-id={row.id}>
-          <span className="wb-code">{row.id}</span>
-          <span>{row.title}<small>{row.group}</small></span>
+          <span className="wb-code">{row.id}{row.reference && <small>{row.reference}</small>}</span>
+          <span>{row.title}<small>{row.legacyPickup ? '历史补录' : row.group}</small></span>
           <span>{row.company}</span>
           <span data-warn={!!row.warning}>{row.status}{row.warning && <small>{row.warning}</small>}</span>
           <button type="button" onClick={row.open} aria-label={row.next + ' · ' + row.id}>
@@ -104,22 +79,25 @@ function Queue({ context: c }: View) {
 export default function WorkbenchPage({ context: c }: View) {
   const actor = c.current ?? c.role
   const end = businessEnd(actor)
+  const jurisdiction = c.demoJurisdiction || c.current?.zone
+  const organization = c.actorScope || (c.current ? c.actorName : '演示数据')
   if (end === '未授权') return <p role="status">当前账号没有业务权限，请联系管理员核对岗位。</p>
   return <div className="workbench" data-end={end}>
-    <div className="wb-account">
-      <strong>{c.actorCompany || c.current?.zone || (c.current ? c.actorName : '演示数据')}</strong>
-      <span>{c.current ? [c.current.zone !== c.actorCompany && c.current.zone, c.role].filter(Boolean).join(' · ') : '访客只读'}</span>
+    <header className="wb-account">
+      <h1>{c.role === '驾驶员' ? '我的任务' : end === '环境分局端' ? '审批待办' : end === '产业中心端' ? '我的待办' : '业务待办'}</h1>
+      <strong>{organization}</strong>
+      <span>{c.current ? [jurisdiction !== organization && jurisdiction, c.role].filter(Boolean).join(' · ') : '访客只读'}</span>
       <div>
-        {c.current && (end === '环境分局端' || end === '产业中心端') && <button type="button" data-water-action="registration"
-          disabled={!c.can('审批员')} title={c.can('审批员') ? '查看入驻申请' : '仅审批岗位可办理'}
+        {c.current && c.role === '审批员' && <button type="button" data-water-action="registration"
           onClick={() => openWaterHub('registration')}>入驻审核</button>}
         {waterKinds(actor).length > 0 && <button type="button" data-water-action="inbox"
           onClick={() => openWaterHub('inbox')}>{c.role === '企业经办人' ? '我的废水台账' : '废水收件箱'}</button>}
-        {c.current && canVisit(actor, 'messages') && <a href="#messages">业务消息</a>}
+        {c.role === '企业经办人' && canVisit(actor, 'water/pickup') &&
+          <a href="#water/pickup"><Icon name="Plus" size={16} />发起收运申请</a>}
+        <Refresh />
       </div>
-    </div>
-    <Shortcuts context={c} />
+    </header>
     <Queue context={c} />
-    <BatchOverview context={c} />
+
   </div>
 }

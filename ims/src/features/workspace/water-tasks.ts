@@ -1,8 +1,7 @@
 import type { Row } from '../supervision/api/supervision.api'
 
 export const applicationTypes:Record<string,string> = {
-  filing:'基本信息', change:'信息变更', agreement:'合同管理', annual:'申报计划',
-  pickup:'拉水申请', quality:'污染物检测报告',
+  filing:'入驻与报备', closure:'企业注销', agreement:'转移合同', annual:'年度转移计划', pickup:'收运申请',
 }
 
 export interface WaterEvent {
@@ -19,6 +18,11 @@ export interface Application extends Row {
   taskLabel?:string
   taskRole?:string
   recipient?:string
+  legacyPickup?:boolean
+  canManageTransport?:boolean
+  handoverReview?:string
+  handoverAlert?:string
+  repliedAt?:string
   withdrawnAt?:string
   submission?:number
   mine?:boolean
@@ -32,6 +36,9 @@ export interface Application extends Row {
   workDay?:string
   manifestNo?:string
   receipt?:string
+  tripNo?:string
+  plate?:string
+  station?:string
   filingReceipt?:string
   evidence?:{ photo?:boolean; closed?:boolean }
 }
@@ -46,8 +53,8 @@ export const latest = (r:Application)=>r.events?.at(-1)
 export const pendingTask = (r:Application)=>Boolean(r.taskLabel && r.taskRole)
 export function deadline(r:Application) {
   const dates = []
-  if (r.dueDay && (r.status==='审核中'||r.status==='处理中心确认'&&!r.workDay)) dates.push((r.kind==='pickup'?'回复 ':'反馈 ')+r.dueDay)
-  if (r.transferDueDay && ['处理中心确认','待转移','转移中'].includes(r.status)) dates.push('转运 '+r.transferDueDay)
+  if (r.dueDay && (r.status==='审核中'||r.status==='处理中心确认'&&!r.repliedAt)) dates.push((r.kind==='pickup'?'回复 ':'反馈 ')+r.dueDay)
+  if (r.transferDueDay && ['处理中心确认','待确认时段','待调度','待转移','转移中'].includes(r.status)) dates.push('转运 '+r.transferDueDay)
   return dates.join(' · ')
 }
 export function original(r:Application,role:string) {
@@ -57,7 +64,7 @@ export function original(r:Application,role:string) {
 }
 export function actionPath(r:Application,role:string) {
   // The original pickup keeps the next driver action available after each refresh.
-  if(r.kind==='pickup' && r.status==='已接收' && (role==='处置员' || r.billing==='待企业确认'))
+  if(r.kind==='pickup' && r.status==='已接收' && (role==='处置员' || role==='企业经办人' && r.billing==='待企业确认'))
     return 'governance/'+encodeURIComponent(r.id)
   return original(r,role)
 }

@@ -45,20 +45,11 @@
   header { min-height: 56px; padding-block: 8px; }
   :is([data-warn=true],[role=alert]), [data-warn=true] small { color: #ffcc87; }
 
-  .wb-account { gap: 6px 12px; padding-bottom: 10px; color: var(--wb-muted); }
+  .wb-account { gap: 6px 12px; min-height: 64px; border-bottom: 1px solid var(--wb-rule); color: var(--wb-muted); }
+  .wb-account h1 { font-size: 19px; color: var(--at-ink); font-weight: 600; margin-right: 8px; }
+  .wb-account :is(a,button) { padding-inline: 6px; }
   .wb-account > strong { font-size: 16px; font-weight: 600; color: #eef9ff; }
   .wb-account > div { margin-left: auto; }
-
-  .wb-shortcuts {
-    border-block: 1px solid var(--wb-rule);
-    background: linear-gradient(90deg, var(--wb-glow), transparent);
-    padding-inline: 14px;
-  }
-  .wb-shortcuts nav { gap: 2px 20px; padding-block: 5px; }
-  .wb-shortcuts nav + nav { border-top: 1px solid var(--wb-rule); }
-  .wb-shortcuts strong { display: inline-flex; gap: 8px; align-items: center; color: var(--wb-accent); font-weight: 600; }
-  .wb-shortcuts :is(a,button) { color: #e3eff4; }
-  .wb-shortcuts :is(a,button):hover { color: var(--wb-accent); }
 
   .wb-queue, .wb-batch { min-width: 0; margin-top: 10px; }
   .wb-queue header nav { gap: 4px 16px; }
@@ -146,10 +137,7 @@
   }
   @container wb (max-width: 740px) {
     .wb-account > div { width: 100%; }
-    .wb-shortcuts { padding: 0 8px; }
-    .wb-shortcuts nav { gap: 4px 14px; }
-    .wb-shortcuts strong { flex-basis: 100%; }
-    .wb-shortcuts :is(a,button), .wb-line button, .wb-account :is(a,button) { min-height: 38px; }
+    .wb-line button, .wb-account :is(a,button) { min-height: 38px; }
     .wb-line { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3px 12px; padding-inline: 0; }
     .wb-line span:nth-child(3) { grid-area: 3 / 1 / 4 / -1; color: var(--wb-muted); font-size: 12px; }
     .wb-line span:nth-child(4) { grid-area: 1 / 2 / 2 / 3; text-align: right; }

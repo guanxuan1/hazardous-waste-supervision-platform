@@ -3,6 +3,7 @@ import { Icon } from '../../components/icons/Icon'
 import { csv } from '../../components/operations/download.js'
 import { canVisit } from '../../router/audience'
 import { openWaterHub } from '../shared/water/hub'
+import { waterRecord } from '../shared/jurisdiction'
 import { waterKinds, waterTitle } from '../shared/water/sections'
 import type { View } from '../supervision/operations'
 import { actionPath, applications, applicationTypes, deadline, latest, overdue, pendingTask, type Application } from './water-tasks'
@@ -20,7 +21,7 @@ export function WaterInbox({ context: c, initialKind = '' }: View & { initialKin
   const [kind, select] = useState(kinds.includes(initialKind) ? initialKind : '')
   const [page, turn] = useState(0)
   const groups: Record<string, (r: Application) => boolean> = {
-    [supervisor ? '待办理' : '待我办理']: supervisor ? pendingTask : r => r.mine === true,
+    [supervisor ? '待办理' : '待我办理']: supervisor ? pendingTask : r => r.mine === true && pendingTask(r),
     ...(enterprise ? {
       '草稿': (r: Application) => r.status === '草稿' && !pendingTask(r),
       '待确认': (r: Application) => r.billing === '待企业确认',
@@ -32,17 +33,17 @@ export function WaterInbox({ context: c, initialKind = '' }: View & { initialKin
   }
   const active = Object.hasOwn(groups, filter) ? filter : Object.keys(groups)[0]
   const term = query.trim().toLowerCase()
-  const base = applications(c.data.dossiers).filter(r => kinds.includes(r.kind) && (!kind || r.kind === kind) &&
-    [r.id, r.company, r.zone, r.status, r.destination, r.reference, r.manifestNo, r.receipt, r.billing, r.taskLabel]
+  const base = applications(c.data.dossiers).map(row => waterRecord(c, row)).filter(r => kinds.includes(r.kind) && (!kind || r.kind === kind) &&
+    [r.id, r.company, r.zone, r.status, r.destination, r.reference, r.tripNo, r.station, r.plate, r.manifestNo, r.receipt, r.billing, r.taskLabel]
       .join(' ').toLowerCase().includes(term))
-  const rows = base.filter(groups[active]).sort((a,b) => Number(overdue(b)) - Number(overdue(a)) ||
+  const rows = base.filter(groups[active]).sort((a,b) => Number(!!a.legacyPickup) - Number(!!b.legacyPickup) || Number(overdue(b)) - Number(overdue(a)) ||
     (latest(b)?.time || b.date).localeCompare(latest(a)?.time || a.date) || b.id.localeCompare(a.id))
   const pages = Math.ceil(rows.length / pageSize)
   const index = Math.max(0, Math.min(page, pages - 1))
 
   function download() {
-    csv('废水业务-' + active, [['编号','事项','提交企业','辖区','处理中心','状态','下一步','办理岗位','期限','最近办理时间','办理机构','办理结果'],
-      ...rows.map(r => [r.id,waterTitle(actor, r.kind),r.company,r.zone,r.destination,r.status,r.taskLabel,r.taskRole,deadline(r),
+    csv('废水业务-' + active, [['编号','事项','提交企业','辖区','处理中心','车次号','业务状态','对账状态','下一步','办理岗位','期限','最近办理时间','办理机构','办理结果'],
+      ...rows.map(r => [r.id,waterTitle(actor, r.kind),r.company,r.zone,r.destination,r.tripNo,r.status,r.billing,r.taskLabel,r.taskRole,deadline(r),
         latest(r)?.time,latest(r)?.organization,latest(r)?.action])])
   }
 
@@ -55,9 +56,9 @@ export function WaterInbox({ context: c, initialKind = '' }: View & { initialKin
             <option value="">全部事项</option>
             {kinds.map(k => <option key={k} value={k}>{waterTitle(actor, k)}</option>)}
           </select>
-          <input type="search" aria-label="筛选废水单据" placeholder="单号、企业、中心或状态" value={query}
+          <input type="search" aria-label="筛选废水单据" placeholder="联单、车次、车牌或企业" value={query}
             onChange={e => { search(e.target.value); turn(0) }} />
-          {c.current && <button disabled={!rows.length} onClick={download}>导出</button>}
+          {c.current && c.role !== '驾驶员' && <button disabled={!rows.length} onClick={download}>导出</button>}
         </div>
       </header>
       <nav aria-label="收件箱分类">
@@ -87,7 +88,8 @@ export function WaterInbox({ context: c, initialKind = '' }: View & { initialKin
           return <div key={r.id} className="wi-line">
             <div>
               <button className="wi-id" onClick={() => openWaterHub(r.kind, r.id)}>{r.id}</button>
-              <small>{waterTitle(actor, r.kind)} · {r.zone}</small>
+              <small>{waterTitle(actor, r.kind)} · {r.zone}{mine && r.legacyPickup && ' · 历史补录'}</small>
+              {r.tripNo && <small>{r.tripNo}</small>}
             </div>
             <div><strong>{enterprise ? r.destination || r.company : r.company}</strong>
               <small>{[event?.time || r.date, event?.organization || event?.role, event?.action].filter(Boolean).join(' · ')}</small>
