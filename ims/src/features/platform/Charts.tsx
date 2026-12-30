@@ -7,11 +7,9 @@ import type { Selection } from './Records'
 
 type Open = (selection: Selection) => void
 export function Monitor({ sites, open }: { sites: Reading[]; open: Open }) {
-  const [level, showLevel] = useState(true)
-  const [water, showWater] = useState(true)
   const [width, setWidth] = useState(0)
   const points = sites.map((s) => ({ ...s, label: s.storage || s.name }))
-  const plotWidth = Math.max(1, width - (water ? 38 : 0) - 40)
+  const plotWidth = Math.max(1, width - 40)
   const labelStep = Math.max(1, Math.ceil((points.length * 41) / plotWidth))
   return (
     <article className="pm-panel pm-monitor">
@@ -20,28 +18,7 @@ export function Monitor({ sites, open }: { sites: Reading[]; open: Open }) {
           <Icon name="Activity" />
           产废点监测
         </h2>
-        <div className="pm-keys">
-          <button
-            aria-pressed={water}
-            onClick={() => {
-              showWater(!water)
-              if (water) showLevel(true)
-            }}
-          >
-            <i />
-            今日用水 (m³)
-          </button>
-          <button
-            aria-pressed={level}
-            onClick={() => {
-              showLevel(!level)
-              if (level) showWater(true)
-            }}
-          >
-            <i />
-            当前液位 (%)
-          </button>
-        </div>
+        <div className="pm-keys">当前液位 (%)</div>
       </header>
       <div className="pm-chart">
         {!points.length ? (
@@ -50,7 +27,7 @@ export function Monitor({ sites, open }: { sites: Reading[]; open: Open }) {
           <ResponsiveContainer width="100%" height="100%" minWidth={0} onResize={setWidth}>
             <ComposedChart
               data={points}
-              margin={{ top: level ? 31 : 12, bottom: 0, right: 0, left: 0 }}
+              margin={{ top: 31, bottom: 0, right: 0, left: 0 }}
               onClick={({ activeTooltipIndex: i }) => {
                 const point = i == null ? undefined : points[Number(i)]
                 if (point) open({ key: 'sites', title: point.name, id: point.id })
@@ -80,15 +57,6 @@ export function Monitor({ sites, open }: { sites: Reading[]; open: Open }) {
               />
               <YAxis
                 stroke="var(--at-muted)"
-                yAxisId="water"
-                width={38}
-                tickLine={false}
-                axisLine={false}
-                tickMargin={10}
-                hide={!water}
-              />
-              <YAxis
-                stroke="var(--at-muted)"
                 yAxisId="level"
                 orientation="right"
                 domain={[0, 100]}
@@ -97,7 +65,6 @@ export function Monitor({ sites, open }: { sites: Reading[]; open: Open }) {
                 tickMargin={10}
                 tickLine={false}
                 axisLine={false}
-                hide={!level}
               />
               <Tooltip
                 isAnimationActive={false}
@@ -109,24 +76,14 @@ export function Monitor({ sites, open }: { sites: Reading[]; open: Open }) {
                       <b>{site.name}</b>
                       <div>{site.company}</div>
                       <span>
-                        用水 {site.water ?? '—'} m³　液位 {site.level ?? '—'}%
+                        液位 {site.level ?? '—'}%
                       </span>
                     </div>
                   ) : null
                 }}
               />
-              <Bar
-                hide={!water}
-                dataKey="water"
-                yAxisId="water"
-                fill="url(#pm-volume)"
-                radius={[2, 2, 0, 0]}
-                maxBarSize={32}
-                isAnimationActive={false}
-              />
               <Area
                 zIndex={400}
-                hide={!level}
                 dataKey="level"
                 yAxisId="level"
                 type="monotone"
@@ -201,7 +158,7 @@ export function SampleChart({ samples }: { samples: { time: string; level: numbe
                 <div className="pm-tip">
                   {point.time}
                   <br />
-                  液位 {point.level}%　用水 {point.water} m³
+                  液位 {point.level}%
                 </div>
               ) : null
             }}

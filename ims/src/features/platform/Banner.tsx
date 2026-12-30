@@ -33,7 +33,7 @@ export function Banner() {
         <use href={'#' + id + 'rail'} />
         <use href={'#' + id + 'rail'} transform="translate(760) scale(-1 1)" />
       </svg>
-      <strong>平台管理驾驶舱</strong>
+      <strong>平台管理</strong>
     </div>
   )
 }

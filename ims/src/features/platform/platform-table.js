@@ -12,7 +12,7 @@ const config = {
   maintenance: [
     '设备卡',
     'Gauge',
-    (r) => [
+    (r, c) => [
       r.name,
       r.company + ' · ' + r.site,
       r.type + ' · 模拟读数',
@@ -20,7 +20,7 @@ const config = {
       r.note,
       facts([
         ['上次校准', r.calibration || '未登记'],
-        ['辖区', r.zone],
+        ['辖区', c.demoJurisdiction || r.zone],
       ]),
     ],
   ],
@@ -46,7 +46,7 @@ const config = {
 function platformCards(c, actions) {
   const [label, glyph, describe] = config[c.page]
   return deck(c, label, glyph, (r) => {
-    const [title, sub, caption, main, note, extra = ''] = describe(r)
+    const [title, sub, caption, main, note, extra = ''] = describe(r, c)
     const tone = /停用|离线|失败|待/.test(r.status)
       ? 'amber'
       : /启用|在线|已回复|已报送/.test(r.status)

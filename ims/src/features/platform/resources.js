@@ -91,8 +91,8 @@ export const users = {
   fields: [
     suggested('name', '姓名', ({ people }) => people.filter((r) => r.status === '正常').map((r) => r.name)),
     { key: 'account', label: '账号' },
-    { key: 'role', label: '岗位', type: 'select', options: ['演示管理员', ...staffRoles] },
-    suggested('company', '所属机构', ({ companies, users }) => [
+    { key: 'role', label: '岗位', type: 'select', options: ['演示管理员', ...staffRoles, '网格员'] },
+    suggested('company', '所属机构或责任网格', ({ companies, users }) => [
       ...companies.map((r) => r.name),
       ...users.map((r) => r.company),
     ]),

@@ -21,7 +21,7 @@ function register(c, previous = {}) {
     })
   })
   form(previous.id ? '修订模型卡 · ' + previous.id : '登记模型卡', inputs, (values) =>
-    c.act('registerModel', 'models', previous.id || '', values), '提交复核')
+    c.act('registerModel', 'models', previous.id || '', {...values,scope:'D-1'}), '提交复核')
 }
 
 function review(c, row) {
@@ -40,7 +40,7 @@ function retire(c, row) {
   ], (values) => c.act('retireModel', 'models', row.id, values), '登记退役')
 }
 
-function details(c, row) {
+export function details(c, row) {
   const pending = row.status === '待复核'
   const actions = []
   if (pending && c.can('复核员') && c.current?.account !== row.submittedBy)

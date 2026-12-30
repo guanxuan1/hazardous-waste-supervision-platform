@@ -5,29 +5,11 @@ type Service = (typeof services)[number][0]
 const accent = 'var(--pm-level)'
 
 const symbols = {
-  messages: (
-    <>
-      <path d="M7 5h13a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-9l-6 5v-5a2 2 0 0 1-2-2V9a4 4 0 0 1 4-4Z" />
-      <path stroke={accent} d="M9 12h.1m4 0h.1m4 0h.1M27 12q2 0 2 3v7q0 2-2 2v4l-5-4h-8" />
-    </>
-  ),
-  reports: (
-    <>
-      <path d="M17 28H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h11l6 6v4M18 4v6h6M10 13h5M10 18h5M10 23h3" />
-      <path stroke={accent} d="M23 28V17m-5 5 5-5 5 5" />
-    </>
-  ),
   devices: (
     <>
       <rect x="3" y="5" width="24" height="8" rx="2" />
       <path d="M8 9h5m9 0h.1M13 17H5q-2 0-2 2v4q0 2 2 2h4m-1-4h3" />
       <path stroke={accent} d="M24 16a5 5 0 0 0-6 6l-5 5 2 2 5-5a5 5 0 0 0 7-5l-3 3-3-3Z" />
-    </>
-  ),
-  interfaces: (
-    <>
-      <path d="m10 8-8 8 8 8m12-16 8 8-8 8" />
-      <path stroke={accent} d="M19 5 13 27" />
     </>
   ),
   models: (

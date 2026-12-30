@@ -13,10 +13,7 @@ import type { Application } from '../workspace/water-tasks'
 import { openWaterHub } from '../shared/water/hub'
 
 export const services = [
-  ['messages', '政企协同'],
-  ['reports', '数据报送'],
   ['devices', '设备运维'],
-  ['interfaces', '接口管理'],
   ['models', '模型管理'],
   ['rules', '校验规则'],
   ['users', '用户权限'],
@@ -36,16 +33,15 @@ const records = {
   companies,
   sites,
   dossiers: {
-    title: '废水申请',
+    title: '收水联单',
     fields: fields({
       company: '申请企业',
       destination: '处理中心',
-      reference: '业务编号',
       taskRole: '办理岗位',
       taskLabel: '下一步',
       dueDay: '反馈期限',
       transferDueDay: '转运期限',
-      manifestNo: '联单号',
+      tripNo: '车次号',
       receipt: '处理回执',
       billing: '对账状态',
     }),
@@ -84,7 +80,7 @@ const notes: Partial<Record<keyof typeof records, string>> = {
   models: '仅登记模型信息',
   devices: '设备读数为模拟数据',
   sites: '模拟监测数据',
-  dossiers: '按申请记录日期统计，时限按演示工作日计算',
+  dossiers: '受理后生成联单，每份收运申请只计一次',
 }
 export type Selection = {
   key: keyof typeof records

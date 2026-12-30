@@ -1,0 +1,24 @@
+.pm-board.pm-focus {
+  min-height:0;
+  & .pm-metrics {grid-template-columns:repeat(5,minmax(0,1fr))}
+  & .pm-grid {grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:minmax(0,1fr);grid-template-areas:"monitor events tools"}
+  & .pm-panel {min-height:0;display:flex;flex-direction:column}
+  & .pm-panel header a {color:#7ee6d9;text-decoration:none}
+  & .pm-items {flex:1;display:flex;flex-direction:column;justify-content:flex-start;overflow:auto}
+  & .pm-items>:is(a,button) {display:flex;align-items:center;justify-content:space-between;color:#dfeff8;gap:10px;text-align:left;text-decoration:none;border:0;border-bottom:1px solid #a4ced121;background:transparent;min-height:48px;flex:1;padding:6px 4px;max-height:88px;font-size:14px}
+  & .pm-items>:is(a,button):hover {background:#78e8de0f;color:#90f6dd}
+  & .pm-items span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  & .pm-items small {white-space:nowrap;color:#aabfcf}
+  & .pm-items small[data-ok=true] {color:#6cdfc4}
+  & .pm-items small[data-ok=false] {color:#ffc476}
+  & .pm-tools>div {display:grid;flex:1;grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(3,1fr);gap:10px}
+  & .pm-tools button {min-height:68px;flex-direction:column;gap:12px}
+  & .pm-tools button:last-child {grid-column:1/-1;flex-direction:row}
+}
+@media(max-width:900px){
+  .pm-board.pm-focus {display:block;height:auto}
+  .pm-board.pm-focus .pm-metrics {grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:12px}
+  .pm-board.pm-focus .pm-grid {display:flex;flex-direction:column}
+  .pm-board.pm-focus .pm-tools {order:-1}
+  .pm-board.pm-focus .pm-panel {min-height:270px}
+}
