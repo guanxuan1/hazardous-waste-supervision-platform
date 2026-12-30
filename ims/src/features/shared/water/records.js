@@ -11,7 +11,20 @@ export const isProfile = (kind) => kind === 'filing' || kind === 'change'
 export const editable = (r) => ['草稿', '退回修改'].includes(r.status)
 // A manifest is the transport view of its original pickup request.
 export const isManifest = (r) =>
-  r.kind === 'pickup' && (!!r.manifestNo || ['待转移', '转移中', '已接收'].includes(r.status))
+  r.kind === 'pickup' && (!!r.manifestNo || ['待调度', '待转移', '转移中', '已接收'].includes(r.status))
+
+// Quantities are stored in tonnes. Calculate in whole kilograms so that small decimal loads add up.
+export function planBalance(rows, parent, line, excludeId) {
+  let trips = 0, sent = 0, pending = 0
+  const kg = tonnes => Math.round(1000 * (tonnes ?? 0))
+  for (const r of rows) {
+    if (r.kind !== 'pickup' || r.parent !== parent || r.waterType !== line.waterType || r.id === excludeId) continue
+    if (r.collected != null) { trips++; sent += kg(r.collected) }
+    else if (['处理中心确认','待确认时段','待调度','待转移'].includes(r.status) ||
+      (r.status === '待定性暂存/核查' && r.resumeStatus === '处理中心确认')) pending += kg(r.amount)
+  }
+  return { trips, sent, pending, left: line.amount == null ? null : kg(line.amount) - sent - pending }
+}
 
 export function approvedProfiles(rows) {
   const result = new Map()
@@ -61,48 +74,69 @@ export function requiredFiles(r, profile) {
     return excess ? ['转移合同', '超量证明'] : ['转移合同']
   }
   if (r.kind === 'annual' && r.historical) return ['已审核申报表']
-  if (r.kind === 'quality') return ['检测报告']
   return []
 }
 
 export const missingFiles = (r, profile) =>
   requiredFiles(r, profile).filter((name) => !r.files?.some((f) => f.purpose === name))
 
+// An in-progress trip may have begun under the previous scale workflow.
+export function stationStep(r, today = '') {
+  if (r.pumpingAt) return { action:'verifyPickup', label:'登记实测量' }
+  const invalid = r.preWeighError || (r.preWeigh?.calibration && r.preWeigh.calibration < today)
+  if (!r.siteCheckedAt || r.siteMismatch || invalid || r.taskLabel === '核验站点与类别')
+    return { action:'checkSite', label:'核验站点与类别' }
+  return { action:'startPumping', label:'开始接水' }
+}
+
 export function nextStep(r) {
-  if (r.kind === 'pickup' && r.taskRole === '审批员' && r.taskLabel) return '审批员' + r.taskLabel
+  if (r.mine && r.taskLabel && r.legacyPickup) return '待我' + r.taskLabel
+  if (r.handoverReview === '待中心办结' && r.receipt) return '交接异议待产业中心办结'
+  if (r.kind === 'pickup' && r.taskRole === '审批员' && r.taskLabel) return '监管员' + r.taskLabel
+  if (r.meteringVersion && r.status === '待转移' && r.pickupStage === '已到达' &&
+      !r.waitingForStop && !r.routeNotice && (!r.taskRole || r.taskRole === '驾驶员'))
+    return (r.mine ? '待我' : '驾驶员') + stationStep(r).label
+  if (r.kind === 'pickup' && r.meteringVersion && r.taskLabel && !r.receipt)
+    return (r.mine ? '待我' : r.taskRole || '') + r.taskLabel
   if (r.status === '退回修改') return '企业核对退回意见，修改后按原编号重提'
-  if (r.status === '待定性暂存/核查') return '审批员核查监管对象属性'
+  if (r.status === '待定性暂存/核查') return '监管员核查监管对象属性'
   if (r.kind === 'pickup' && r.status === '草稿') {
     if (!r.evidence?.determined) return '企业发起核查，暂未发送给处理中心'
-    if (!r.evidence.permitted) return '审批员核验接收资质'
-    return '企业正式提交至处理中心'
+    if (!r.evidence.permitted) return '监管员核验接收资质'
+    return '企业正式提交至处置企业'
   }
   if (r.status === '草稿') return '企业补全资料和附件后提交'
-  if (r.status === '审核中') return '属地审批员核对材料'
+  if (r.status === '审核中') return '属地监管员核对材料'
   if (r.status === '处理中心确认') {
     if (r.kind === 'agreement') return '处理中心核对并确认合同'
-    return r.workDay ? '处理中心受理派车' : '处理中心回复作业时间并安排车辆'
+    return '处置企业受理、协商时段或拒收'
   }
+  if (r.status === '待确认时段') return '企业确认时段或继续协商'
+  if (r.status === '待调度') return '产业中心确认派车'
   if (r.status === '待转移') {
+    if (r.waitingForStop) return '等待前一站完成'
+    if (r.pickupStage === '已核验' && r.tripNo && !r.handoverAt) return '等待企业核量意见'
     if (r.pickupStage === '待接单') return '等待驾驶员接单'
     if (r.pickupStage === '已接单') return '驾驶员已接单，待确认到达'
-    if (r.pickupFlowVersion === 2 && r.pickupStage === '已到达') return '驾驶员核验类别与水量'
+    if (r.pickupFlowVersion >= 2 && r.pickupStage === '已到达') return '驾驶员核验类别与水量'
     if (r.pickupStage === '已核验' && r.evidence?.photo) return '驾驶员按现场核验记录确认收水'
     return r.evidence?.photo ? '驾驶员核对废水类别和实收量' : '驾驶员上传现场影像'
   }
   if (r.status === '已接收') {
-    if (!r.receipt) return '处理中心登记处理回执'
+    if (!r.receipt && r.stopIndex > 1) return '等待同车回执'
+    if (!r.receipt) return r.disposed == null ? '处置企业登记处理结果' : '处置企业回传处置凭证'
+    if (r.billing === '对账待核实') return '处置企业核实对账异议'
     if (!r.evidence?.proofAt) return '处理中心上传处置凭证'
     if (!r.evidence?.closed) return '核对证据及关联工单'
     if (r.billing === '已确认') return '双方已确认对账'
     return r.billing === '待企业确认' ? '企业确认对账' : '处理中心发起对账'
   }
   if (r.status === '通过审核') {
-    if (r.kind === 'annual') return '可在计划年度和合同有效期内申请拉水'
-    return r.effective === false ? '已保留为历史版本' : '可签订转移合同或申请信息变更'
+    if (r.kind === 'annual') return '可在计划年度和合同有效期内申请收运'
+    return r.effective === false ? '已保留为历史版本' : '可签订转移合同'
   }
   return ({
-    转移中: '处理中心核对废水类别和实收量',
+    转移中: r.tripReady === false ? '等待同车其他站点完成交接' : '处置企业核对整车实收量',
     合同有效: '可填报年度转移计划',
     注销待确认: '处理中心确认注销或保留合同',
     已备案: '可查看年度备案回执',

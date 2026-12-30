@@ -1,3 +1,4 @@
+import { materialControls, screening } from './materials.js'
 import { btn, esc, icon } from '../../../components/operations/ui.js'
 import { returnToPortal } from '../../../api/session'
 import { field } from '../record-controls.js'
@@ -6,7 +7,7 @@ import { editable, isProfile, missingFiles, requiredFiles } from './records.js'
 const path = (file) => '/api/v1/file/' + encodeURIComponent(file.id)
 const download = (file) => '<a class="btn compact" download href="' + path(file) + '">' + icon('FileDown', 16) + '下载</a>'
 
-function readFile(file) {
+export function readFile(file) {
   if (!file || !file.size) throw Error('请选择非空文件')
   if (file.size > 1048576) throw Error('文件超过 1 MB')
   if (!['image/png', 'image/jpeg', 'application/pdf'].includes(file.type)) throw Error('仅支持 PDF、PNG 或 JPEG 文件')
@@ -19,7 +20,7 @@ function readFile(file) {
 }
 
 export function uploadFile(c, r, profile) {
-  const extra = isProfile(r.kind) ? ['验收意见', '排污许可证'] : r.kind === 'agreement' ? ['超量证明'] : []
+  const extra = isProfile(r.kind) ? ['验收意见', '排污许可证'] : (r.kind === 'agreement' || r.kind === 'annual' && (r.exceeds || r.overContract)) ? ['超量证明'] : []
   const options = [...new Set([...requiredFiles(r, profile), ...extra, '其他佐证'])]
   const first = missingFiles(r, profile)[0] || options[0]
   const form = c.form('添加附件 · ' + r.id, [
@@ -63,8 +64,8 @@ export function documents(c, r, back, current = true) {
   return (r.files || []).map((file) =>
     '<section class="ww-file"><div><strong>' + esc(file.purpose || '历史附件') + ' · ' + esc(file.name) +
     '</strong><small>' + esc([file.time, file.note].filter(Boolean).join(' · ')) + '</small>' +
-    (file.sha256 ? '<small>SHA-256　' + esc(file.sha256) + '</small>' : '') +
+    screening(file) + (file.sha256 ? '<small>SHA-256　' + esc(file.sha256) + '</small>' : '') +
     '</div><div class="flex">' + btn('预览', (event) => preview(c, file, back, event.target.closest('button')), 'compact') +
-    download(file) + (canRemove ? btn('删除附件', () => remove(c, r, file), 'compact ghost') : '') +
+    download(file) + (r.kind && materialControls(c,r,file) || '') + (canRemove && !file.supersededBy && file.purpose!=='工单补证' && !file.references?.length && !['需补传','待核验'].includes(file.verification) ? btn('删除附件', () => remove(c, r, file), 'compact ghost') : '') +
     '</div></section>').join('')
 }

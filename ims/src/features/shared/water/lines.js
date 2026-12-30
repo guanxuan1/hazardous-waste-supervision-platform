@@ -1,8 +1,7 @@
 import { esc } from '../../../components/operations/ui.js'
 import { procedures, requiredFiles, waterTypes, overLimit } from './records.js'
 
-const pollutants = ['pH 值', '色度', '化学需氧量', '五日生化需氧量', '悬浮物', '氨氮', '总氮', '总磷', '石油类', '总铜', '总铅', '总镍', '总汞', '总镉', '总铬', '六价铬']
-const types = ['有机废水', '酸碱废水', '重金属类废水', '含油废水', '其他']
+const types = ['清洗废水', '检测废水', '研磨废水', '漂洗废水']
 export const options = (values) => values.map((v) => `<option value="${esc(v)}">${esc(v)}</option>`).join('')
 const choice = (name, label, choices, value) =>
   `<label>${label}<select data-key="${name}"><option value="">请选择</option>${choices.map((v) =>
@@ -51,7 +50,11 @@ function lines(editor, title, initial, render, before) {
     }
     return values
   })
-  return { section, list, hint, read, reset }
+  function restrict(categories) {
+    addButton.hidden = list.children.length >= categories
+    for (const line of list.children) line.querySelector('button').hidden = list.children.length === 1
+  }
+  return { section, list, hint, read, reset, restrict }
 }
 
 export function profileLines(editor, data, row) {
@@ -67,10 +70,12 @@ export function profileLines(editor, data, row) {
   before.before(checks)
   const boxes = [...checks.querySelectorAll('input')]
   const checked = () => boxes.filter((el) => el.checked).map((el) => el.value)
-  const possible = [...new Set([...(data.wastes || []).filter((w) => w.status === '启用').map((w) => w.name), ...types])]
+  const approved = data.dossiers.filter(r => r.kind === 'filing' && r.status === '通过审核' && r.effective !== false)
+    .flatMap(r => waterTypes(r).map(w => w.waterType)).filter(name => name?.endsWith('废水'))
+  const possible = [...new Set([...approved, ...types])]
   const details = lines(editor, '批复废水明细', waterTypes(row), (item) =>
-    input('waterType', '废水名称', item.waterType, 'list="ww-types" placeholder="查找类别或自填名称"') +
-    number('limit', '批复水量（吨/年）', item.limit), editor.elements.note.parentElement)
+    input('waterType', '废水类别', item.waterType, 'list="ww-types" placeholder="选择或输入废水类别"') +
+    number('limit', '批复水量（吨/年）', item.limit), editor.querySelector('.ww-end'))
   details.section.insertAdjacentHTML('beforeend', `<datalist id="ww-types">${options(possible)}</datalist>`)
   const update = () => {
     const daily = boxes[1].checked
@@ -81,7 +86,9 @@ export function profileLines(editor, data, row) {
     const permit = boxes[0].checked || daily
     for (const name of ['permit', 'permitExpiry', 'permitNo']) {
       const required = name === 'permit' ? permit : boxes[3].checked || boxes[5].checked
-      editor.elements[name].parentElement.classList.toggle('ww-needed', required)
+      const control = editor.elements[name]
+      control.disabled = control.parentElement.hidden = !required
+      control.parentElement.classList.toggle('ww-needed', required)
     }
     const amount = daily ? '默认每天 3 吨，无需填写年量。' :
       boxes[0].checked || boxes[2].checked ? '每类废水均需填写批复水量。' : ''
@@ -100,7 +107,7 @@ export function profileLines(editor, data, row) {
   update()
   return () => {
     const items = details.read().filter((item) => Object.keys(item).length)
-    return { procedures: checked(), waterTypes: items, waterType: items[0]?.waterType, limit: items[0]?.limit }
+    return { procedures: checked(), waterTypes: items }
   }
 }
 
@@ -112,6 +119,7 @@ export function contractLines(editor, row, getProfile) {
   const read = () => details.read().filter((item) => Object.keys(item).length)
   function update() {
     const profile = getProfile()
+    details.restrict(waterTypes(profile).length)
     for (const line of details.list.children) {
       const limit = waterTypes(profile).find((w) => w.waterType === line.querySelector('select').value)?.limit
       line.querySelector('.ww-limit').textContent = limit == null ? '年批复量待核' : '批复 ' + limit + ' 吨/年'
@@ -121,7 +129,9 @@ export function contractLines(editor, row, getProfile) {
     details.hint.textContent = excess.length
       ? excess.join('、') + '超过批复水量。提交前请填写超量说明，并上传超量证明和转移合同。'
       : '签订水量最多四位小数。保存草稿后请上传转移合同。'
-    editor.elements.explanation.parentElement.classList.toggle('ww-needed', !!excess.length)
+    const explanation = editor.elements.explanation
+    explanation.disabled = explanation.parentElement.hidden = !excess.length
+    explanation.parentElement.classList.toggle('ww-needed', !!excess.length)
   }
   details.section.addEventListener('input', update)
   editor.elements.company.addEventListener('change', () => {
@@ -129,21 +139,49 @@ export function contractLines(editor, row, getProfile) {
     update()
   })
   update()
-  return () => {
-    const items = read()
-    const contractAmount = items.reduce((sum, item) => sum + Math.round((item.contractAmount || 0) * 10000), 0) / 10000
-    return { items, contractAmount, waterType: items[0]?.waterType }
-  }
+  return () => ({items: read()})
 }
 
-export function qualityLines(editor, row) {
-  const details = lines(editor, '检测指标', row.indicators || [], (item) =>
-    input('indicator', '指标名称', item.indicator, 'list="ww-indicators"') +
-    number('reading', '检测值', item.reading, 'any') +
-    input('unit', '单位', item.unit ?? 'mg/L', 'list="ww-units"') +
-    number('limit', '对照值（选填）', item.limit, 'any'), editor.elements.note.parentElement)
-  details.section.insertAdjacentHTML('beforeend', `<datalist id="ww-indicators">${options(pollutants)}</datalist>
-    <datalist id="ww-units">${options(['mg/L', 'μg/L', 'g/L', '无量纲', '倍'])}</datalist>`)
-  details.hint.textContent = '仅录入报告内的项目，未测值留空。保存后请上传带 CMA 章的检测报告。'
-  return () => ({ indicators: details.read().filter((item) => item.indicator || item.reading != null || item.limit != null) })
+export function annualLines(editor, row, parents) {
+  const { parent } = editor.elements
+  let signed = []
+  const section = lines(editor, '年度计划明细 · 每种废水一行', [], (item) =>
+    choice('waterType', '合同废水类别', signed.map(w => w.waterType), item.waterType || (signed.length === 1 ? signed[0].waterType : '')) +
+    number('amount', '计划转移量（吨）', item.amount) +
+    '<small class="ww-quota"></small>', editor.querySelector('.ww-end'))
+  const update = () => {
+    section.restrict(signed.length)
+    let total = 0
+    const used = new Set()
+    for (const node of section.list.children) {
+      const select = node.querySelector('select')
+      const type = select.value
+      const ref = signed.find(w => w.waterType === type)
+      select.setCustomValidity(type && used.has(type) ? '请合并相同类别' : '')
+      used.add(type)
+      const amount = Number(node.querySelector('[data-key="amount"]').value)
+      total += Math.round(amount * 1000)
+      const hint = node.querySelector('small')
+      const exceeds = ref?.limit != null && amount > ref.limit
+      const over = ref?.contractAmount != null && amount > ref.contractAmount
+      hint.classList.toggle('ww-warn', exceeds || over)
+      hint.textContent = ref ? [
+        ref.limit == null ? '未明确批复年量' : '批复 ' + ref.limit + ' 吨',
+        ref.contractAmount == null ? '' : '签订 ' + ref.contractAmount + ' 吨',
+        exceeds && '超过批复量', over && '超过签订量',
+      ].filter(Boolean).join(' · ') : '请从合同中选择类别'
+    }
+    section.hint.textContent = '年度合计 ' + total / 1000 + ' 吨。同一合同同年同类不可重复申报。'
+  }
+  const reset = () => {
+    const agreement = parents.find(p => p.id === parent.value)
+    signed = agreement?.items?.length ? agreement.items : waterTypes(agreement)
+    section.reset(row.parent === parent.value ? row.planLines || [row] : signed.map(({ waterType }) => ({waterType})))
+    update()
+  }
+  parent.onchange = reset
+  section.section.classList.add('ww-annual')
+  section.section.addEventListener('input', update)
+  reset()
+  return () => ({ planLines: section.read().filter(line => Object.keys(line).length) })
 }
