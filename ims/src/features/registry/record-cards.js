@@ -22,7 +22,7 @@ function siteLevel(row, rules) {
         ${alarm ? '<b>' + icon('TriangleAlert', 14) + '液位预警</b>' : ''}
       </div>
       <span>${rule ? '预警阈值 ' + esc(limit) + '%' : '预警规则未启用'}</span>
-      <span>废物代码 ${esc(row.code)}</span>
+
     </div>
     <div class="site-tank" aria-hidden="true">
       ${level ? '<div class="site-liquid" style="height:' + level + '%"></div>' : ''}
@@ -31,7 +31,6 @@ function siteLevel(row, rules) {
   </div>` + facts([
     ['剩余容积', fmt(row.capacity * (100 - row.level) / 100) + ' m³'],
     ['总容积', fmt(row.capacity) + ' m³'],
-    ['今日用水', fmt(row.water) + ' m³'],
   ])
 }
 
@@ -39,7 +38,7 @@ function contents(c, r) {
   const d = c.data
   switch (c.page) {
     case 'companies':
-      return companyPanel(r)
+      return companyPanel(r,d,c.demoJurisdiction)
     case 'sites':
       return siteLevel(r, d.rules)
     case 'storage':
@@ -82,21 +81,20 @@ export function recordCards(c, actions) {
     people: '人员卡',
   }
   return deck(c, names[c.page] || '档案卡', 'Layers', (r) => {
+    const jurisdiction = c.demoJurisdiction || r.zone
     const subtitle = {
       companies: r.type,
       sites: r.company,
       storage: r.name,
       vehicles: '驾驶员 · ' + (r.driver || '未登记'),
-      people: r.zone,
-      contracts: r.zone,
+      people: jurisdiction,
+      contracts: jurisdiction,
       devices: r.company,
       wastes: categoryLabel(r.category),
       reagents: r.company,
     }[c.page]
-    let foot = icon('MapPin', 15) + esc(r.zone)
-    if (['companies', 'sites', 'storage'].includes(c.page)) {
-      foot = link('关联批次' + icon('ArrowUpRight', 14), 'traceability/' + r.id, 'compact ghost')
-    } else if (['people', 'vehicles'].includes(c.page)) {
+    let foot = icon('MapPin', 15) + esc(jurisdiction)
+    if (['people', 'vehicles'].includes(c.page)) {
       foot = qualification(r, c.today)
     } else if (c.page === 'contracts') {
       foot = icon('FileCheck2', 15) + '合同与资质'
@@ -106,7 +104,7 @@ export function recordCards(c, actions) {
       title: c.page === 'storage' ? r.storage : r.name,
       sub: ['people', 'contracts', 'devices', 'wastes'].includes(c.page)
         ? subtitle
-        : [r.zone, subtitle].filter(Boolean).join(' · '),
+        : [jurisdiction, subtitle].filter(Boolean).join(' · '),
       tone: tone(c, r),
       body: contents(c, r) + (r.checkCount ? profileLine(r) : ''),
       foot,

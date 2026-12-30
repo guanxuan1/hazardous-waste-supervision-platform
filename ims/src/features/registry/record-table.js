@@ -1,7 +1,5 @@
 import { btn, esc, icon, kpis, link, table, tag } from '../../components/operations/ui.js'
 import { canEdit, editRecord, removeRecord, showRecord } from './record-actions.js'
-import { assess, profiles } from './archive-profile.js'
-import { bindProfile, profileBand, profileFilter } from './profile-view.js'
 import { recordCards } from './record-cards.js'
 import { priority } from '../shared/record-cards.js'
 
@@ -15,16 +13,16 @@ function textColumns(fields) {
 
 const searchHints = {
   companies: '搜索企业、编号或联系人',
-  sites: '搜索产废点、企业或废物代码',
+  sites: '搜索站点、所属企业',
   storage: '搜索暂存点、产废点或企业',
-  vehicles: '搜索车牌、驾驶员或废物代码',
+  vehicles: '搜索车牌、驾驶员',
   people: '搜索姓名、岗位或单位',
   devices: '搜索设备、安装位置或单位',
   wastes: '搜索品类、属性、代码或包装',
   contracts: '搜索合同名称、编号或签约单位',
 }
 
-function summaryCards(title, rows, counters, key) {
+function summaryCards(title, rows, counters, key, demoJurisdiction) {
   return kpis(
     [
       [title + '总数', rows.length, '', 'Layers'],
@@ -34,9 +32,9 @@ function summaryCards(title, rows, counters, key) {
         '',
         index === 0 ? 'CircleCheck' : 'Activity',
       ]),
-      ['覆盖园区', new Set(rows.map((row) => row.zone)).size, '个', 'MapPin'],
+      ...(demoJurisdiction ? [] : [['覆盖辖区', new Set(rows.map((row) => row.zone)).size, '个', 'MapPin']]),
     ],
-    [{}, ...counters.map((value) => ({ filter: { [key]: value } })), { group: 'zone' }],
+    [{}, ...counters.map((value) => ({ filter: { [key]: value } })), ...(demoJurisdiction ? [] : [{ group: 'zone' }])],
   )
 }
 
@@ -50,8 +48,7 @@ export function recordTable(context, record, view = {}) {
   const scoped = selectedCompany
     ? source.filter((r) => r.company === selectedCompany.name || r.destination === selectedCompany.name)
     : priority(source, gallery ? context.pageId : '')
-  const check = context.feature === 'registry' && profiles[record.key]
-  const rows = check ? scoped.map(row => assess(context, row)) : scoped
+  const rows = scoped
   const scope = selectedCompany
     ? `<div class="record-scope"><strong>${esc(selectedCompany.name)}</strong>${link('返回企业卡', 'companies/' + selectedCompany.id)}${link('显示全部', context.page, 'compact')}</div>`
     : ''
@@ -67,14 +64,9 @@ export function recordTable(context, record, view = {}) {
     ...(view.filters ?? []),
   ]
   if (record.key === 'companies') filters.unshift(['type', '全部类型'])
-  if (view.byZone) {
+  if (view.byZone && !context.demoJurisdiction) {
     columns.splice(1, 0, ['辖区', 'zone'])
     filters.unshift(['zone', '全部辖区'])
-  }
-  if (check) {
-    filters.push(profileFilter)
-    if (record.key !== 'companies') columns.unshift(['编号', 'id'])
-    columns.splice(2, 0, ['核对提示', 'focus'], ['资料', 'coverage'], ['待补录项', row => `<span class="cellText" title="${esc(row.missing.join('、'))}">${esc(row.missing.join('、') || '—')}</span>`])
   }
   function rowActions(row) {
     const detail = btn('详情', () => showRecord(record, row, context), 'ghost')
@@ -105,12 +97,14 @@ export function recordTable(context, record, view = {}) {
           context.page === 'storage' ? '暂存设施' : record.title,
           rows,
           counters,
-          record.key === 'companies' ? 'type' : 'status',
+          view.summaryKey || 'status',
+          context.demoJurisdiction,
         )
       : ''
   const hint = view.note ? `<div class="hint">${icon('Info', 16)}${esc(view.note)}</div>` : ''
   const list = table({
     title: context.titles[view.page ?? record.key],
+    showTitle: context.page !== (view.page ?? record.key),
     rows,
     visual: view.cards
       ? view.cards(context, rowActions)
@@ -119,9 +113,8 @@ export function recordTable(context, record, view = {}) {
         : undefined,
     search: gallery ? searchHints[context.page] || '搜索名称、编号或关联信息' : undefined,
     actions,
-    bindFilters: check ? bindProfile(context.page, row => showRecord(record, row, context)) : undefined,
     columns: [...columns, ['状态', (row) => tag(row.status)], ['操作', rowActions]],
     filters,
   })
-  return `<div class="stack${gallery ? ' lg-work' : ''}">${scope}${cards}${check ? profileBand(context.page) : ''}${hint}${list}</div>`
+  return `<div class="stack${gallery ? ' lg-work' : ''}">${scope}${cards}${hint}${list}</div>`
 }

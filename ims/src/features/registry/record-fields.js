@@ -18,13 +18,14 @@ export const suggested = (key, label, options, extra) => ({
   ...extra,
 })
 
-export function formFields(record, row, data, actorName) {
+export function formFields(record, row, data, actorName, demoJurisdiction) {
+  const zones = [...new Set([...(data.companies || []).map(r => r.zone), row.zone].filter(Boolean))]
   const fields = [
     ...record.fields,
-    { key: 'zone', label: '辖区', type: 'select', options: ['东部园区', '西部园区', '北部园区'] },
+    ...(demoJurisdiction ? [] : [{ key: 'zone', label: '辖区', type: zones.length ? 'select' : 'text', options: zones }]),
     { key: 'status', label: '状态', type: 'select', options: record.statuses },
   ]
-  return fields.map((field) => {
+  const controls = fields.map((field) => {
     const options = typeof field.options === 'function' ? field.options(data, row, actorName) : field.options
     return {
       required: true,
@@ -33,4 +34,6 @@ export function formFields(record, row, data, actorName) {
       value: row[field.key] ?? (field.allowOther ? '' : (options?.[0] ?? '')),
     }
   })
+  if (demoJurisdiction) controls.push({ key: 'jurisdiction', label: '所属辖区', value: demoJurisdiction, displayOnly: true })
+  return controls
 }

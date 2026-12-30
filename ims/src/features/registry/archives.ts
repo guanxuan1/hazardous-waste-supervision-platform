@@ -5,15 +5,11 @@ import { pages } from './menu.json'
 
 // Each cover keeps its position in the photo sheet when the menu changes.
 const covers: Record<string, [number, string, keyof Dataset, string, string]> = {
-  companies: [0, '主体与资质', 'companies', '家', '查看企业信息及关联的产废点、设备、人员、合同和批次'],
-  sites: [1, '产废与暂存', 'sites', '个', '查看产废点位置、废物代码与当前液位'],
-  storage: [2, '产废与暂存', 'sites', '个产废点', '核对暂存容量、剩余容积与液位'],
-  vehicles: [3, '装备与改造', 'vehicles', '辆', '查看车辆核载、运输资质与可用时段'],
+  companies: [0, '主体与资质', 'companies', '家', '查看企业信息、所属辖区与相关业务记录'],
+  sites: [1, '收运站点', 'sites', '个', '查看收运站点、所属企业与当前液位'],
+  vehicles: [3, '车辆与设备', 'vehicles', '辆', '查看车辆核载、运输资质与可用时段'],
   people: [4, '主体与资质', 'people', '人', '核对所属单位、岗位与资质有效期'],
-  devices: [5, '装备与改造', 'devices', '台', '查看设备读数、校准与维护记录'],
-  wastes: [6, '产废与暂存', 'wastes', '项', '查看有机、酸碱、重金属类、含油及其他废水的分类与代码'],
-  contracts: [7, '主体与资质', 'contracts', '份', '核对产废企业、处置单位与合同有效期'],
-  labs: [8, '装备与改造', 'sites', '个产废点', '查看实验室改造版本、投运状态与收运计划'],
+  devices: [5, '车辆与设备', 'devices', '台', '查看设备读数、校准与维护记录'],
 }
 
 export function isGallery(route: RouteInfo) {

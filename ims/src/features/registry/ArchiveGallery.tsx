@@ -67,7 +67,7 @@ export function ArchiveGallery({ data }: { data: Dataset }) {
             <span className="archive-face">
               <span className="archive-photo" />
               <span className="archive-caption">
-                <strong>{item.id === 'sites' ? <>实验室与<br />产废点档案</> : item.title}</strong>
+                <strong>{item.title}</strong>
                 <Icon name="ArrowUpRight" size={19} />
               </span>
               <span className="archive-data" aria-hidden>

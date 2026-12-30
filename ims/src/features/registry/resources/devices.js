@@ -8,14 +8,14 @@ export const devices = {
   statuses: ['在线', '离线', '维护中'],
   fields: [
     { key: 'name', label: '设备名称' },
-    suggested('type', '设备类型', ({ devices }) => ['液位计', '水表', ...devices.map((r) => r.type)]),
+    { key:'type',label:'设备类型',type:'select',options:['液位计','流量计','视频监控','电子地磅','车载称重','定位设备'] },
     companyField('所属单位'),
-    suggested('site', '安装位置', []),
+    suggested('site', '关联站点、车牌或安装位置', []),
     { key: 'reading', label: '最新读数', required: false },
     suggested(
       'unit',
       '单位',
-      ({ devices }) => ['%', 'm³', '吨', 'kg', 'kWh', ...devices.map((r) => r.unit)],
+      ({ devices }) => ['%', 'm³', '吨', 'kg', ...devices.map((r) => r.unit)],
       { required: false },
     ),
     { key: 'calibration', label: '上次校准', type: 'date', required: false },
@@ -25,6 +25,7 @@ export const devices = {
     const places = [...data.sites, ...data.devices]
       .filter((item) => item.company === company.value)
       .map((item) => item.site || item.name)
-    setChoices(site, places, row.company === company.value ? row.site : '')
+    const plates = data.vehicles.filter(v=>!v.carrier || v.carrier===company.value).map(v=>v.plate)
+    setChoices(site, [...places,...plates], row.company === company.value ? row.site : '')
   },
 }

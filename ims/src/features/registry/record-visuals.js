@@ -18,20 +18,10 @@ export function companyLink(row, key, label, showLabel = false) {
   return `<a href="#${key}/${esc(row.id)}" title="查看${label}" aria-label="${esc(row.name)}的${label}（${count}）">${showLabel ? label : ''}<b>${count}</b></a>`
 }
 
-export function companyPanel(r) {
-  const received = r.receipts
-  const peak = Math.max(...received.map(b => +b.received), 0)
-  const chart = received.length ? `<div class="receipt-chart">
-    <div>${received.map(b => {
-      const label = esc(b.id + ' · 签收 ' + fmt(b.received) + ' 吨')
-      return `<i style="--quantity:${peak ? percent(b.received / peak * 100) : 0}%" title="${label}" role="img" aria-label="${label}"></i>`
-    }).join('')}</div>
-    <small>签收量 · ${received.length} 批</small>
-  </div>` : '<small>暂无签收记录</small>'
-  const links = related.map(([key, label]) => companyLink(r, key, label, true))
-  return feature('Package', '累计签收', fmt(r.received) + ' 吨', '关联批次 ' + r.batches + ' 批', chart) +
-    `<div class="company-links">${links.join('')}</div>` +
-    facts([['行业', r.industry], ['所在镇街', r.town || r.zone], ['许可到期', r.permitExpiry || '待补录']])
+export function companyPanel(r, d, demoJurisdiction) {
+  const orders = d.dossiers.filter(t=> t.kind==='pickup' && (r.name===t.company || r.name===t.destination))
+  return feature('Droplets','收运申请',orders.length+' 单','已完成现场收运 '+orders.filter(t=>t.collected!=null).length+' 单') +
+    facts([['所属辖区',demoJurisdiction || r.zone],['登记地址',r.address],['联系人',r.contact]])
 }
 
 export function storagePanel(r, rules) {
@@ -45,13 +35,11 @@ export function storagePanel(r, rules) {
       ${rule ? '<i style="left:' + percent(limit) + '%"></i>' : ''}
     </div>
     <div>0% <span>${rule ? '预警阈值 ' + esc(limit) + '%' : '预警规则未启用'}</span> 100%</div>
-  </div>` + facts([['总容积', fmt(r.capacity) + ' m³'], ['今日用水', fmt(r.water) + ' m³'], ['废物代码', r.code]])
+  </div>` + facts([['总容积', fmt(r.capacity) + ' m³']])
 }
 
 export function vehiclePanel(r) {
-  const codes = String(r.codes || '').split(/[,，、;；\s]+/).filter(Boolean)
   return feature('Truck', '车辆核载', fmt(r.capacity) + ' 吨', '容积 ' + (r.volume ? fmt(r.volume) + ' m³' : '未登记'), tanker()) +
-    `<div class="vehicle-codes">可收运${codes.map(code => '<span>' + esc(code) + '</span>').join('') || ' · 未登记'}</div>` +
     facts([['可用时段', r.availableFrom && r.availableTo ? r.availableFrom + ' – ' + r.availableTo : '未登记'],
       ['资质到期', r.expiry || '未登记']])
 }
