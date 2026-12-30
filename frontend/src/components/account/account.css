@@ -12,6 +12,19 @@ dialog.account-dialog.is-enrollment {
   border-top: 1px solid var(--at-line);
   padding-top: 6px;
 }
+.account-dialog .account-entry-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--at-accent);
+  text-decoration: none;
+}
+.account-dialog .account-entry-links a:hover,
+.account-dialog .account-entry-links a:focus-visible {
+  text-decoration: underline;
+}
 .account-dialog .account-entry-links button {
   color: var(--at-accent);
   padding: 0;
@@ -195,58 +208,6 @@ dialog.account-dialog::backdrop {
 .account-dialog select option {
   color: var(--at-ink);
   background: var(--at-panel);
-}
-.account-login-field {
-  display: grid;
-  gap: 7px;
-  font-size: 14px;
-}
-.account-ends {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 9px;
-}
-.account-dialog .account-ends button {
-  display: flex;
-  justify-content: flex-start;
-  align-items: center;
-  gap: 10px;
-  min-height: 46px;
-  padding: 0 clamp(8px, 3vw, 16px);
-  color: var(--at-ink);
-  background: #10242c;
-  border: 1px solid #36535c;
-  border-radius: 11px;
-  font-size: 14px;
-  font-weight: 600;
-}
-.account-ends .icon {
-  width: 19px;
-  height: 19px;
-  flex: none;
-  fill: none;
-  stroke: var(--at-accent);
-  stroke-width: 1.65;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.account-dialog .account-ends button:is(:hover, :focus-visible, [aria-pressed=true]) {
-  border-color: var(--at-accent);
-  color: var(--at-accent);
-}
-.account-dialog .account-ends button[aria-pressed=true] {
-  background: #163e41;
-  box-shadow: inset 4px 0 0 var(--at-accent);
-}
-.account-ends + .account-note {
-  margin-top: -5px;
-  line-height: 1.45;
-}
-@media (max-width: 454px) {
-  .account-ends + .account-note { min-height: 2.9em; }
-}
-@media (max-width: 380px) {
-  .account-dialog .account-ends button { gap: 6px; padding-inline: 7px; font-size: 13px; }
 }
 .account-dialog input::placeholder {
   color: var(--at-muted);

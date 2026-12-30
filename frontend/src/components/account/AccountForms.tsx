@@ -1,94 +1,16 @@
-import { useEffect, useId, useRef, useState } from 'react'
-import { Icon } from '../Icon'
-import { workspaceNumber, workspaces } from './loginWindows'
-import { getDemoPin, type AccountAction, type AccountUser } from './api'
+import { useState } from 'react'
+import type { AccountAction, AccountUser } from './api'
 
-export function LoginFields({ demoLogins = {} }: { demoLogins?: Record<string, string> }) {
-  const id = useId()
-  const account = useRef<HTMLInputElement>(null)
-  const password = useRef<HTMLInputElement>(null)
-  const ends = workspaces.filter(end => demoLogins[end.id] === end.name)
-  const windowEnd = workspaces[workspaceNumber() - 1]
-  const initial = windowEnd && ends.includes(windowEnd) ? windowEnd.id : ''
-  const [selected, select] = useState<string>(initial)
-  const alias = demoLogins[selected]
-  const [hint, setHint] = useState('')
-  const pendingPin = useRef<AbortController | null>(null)
-
-  function cancelFill() {
-    pendingPin.current?.abort()
-    pendingPin.current = null
-    setHint('')
-  }
-
-  function choose(login: string) {
-    if (!account.current || !password.current) return
-    cancelFill()
-    account.current.value = login
-    password.current.value = ''
-    select(login)
-    if (!login) account.current.focus()
-  }
-
-  useEffect(() => {
-    if (!alias || account.current?.value !== selected || password.current?.value) return
-    const controller = new AbortController()
-    pendingPin.current = controller
-    setHint('正在填写演示密码…')
-    getDemoPin(alias, controller.signal).then(pin => {
-      if (controller.signal.aborted || account.current?.value !== selected || !password.current) return
-      if (pin) {
-        password.current.value = pin
-        setHint('已自动填写演示密码，点击“登录”即可。')
-      } else {
-        setHint('请输入该账号当前使用的密码。')
-      }
-    }).catch(() => {
-      if (!controller.signal.aborted) setHint('自动填写失败，请重试或手动输入密码。')
-    })
-    return () => controller.abort()
-  }, [alias, selected])
-
+export function LoginFields() {
   return (
     <>
-      {ends.length > 0 && (
-        <div className="account-ends" role="group" aria-label="选择演示端">
-          {ends.map(({ name, icon, id }) => (
-            <button key={id} type="button" aria-pressed={selected === id}
-              onClick={() => choose(id === selected ? '' : id)}>
-              <Icon name={icon} />
-              {name}
-            </button>
-          ))}
-        </div>
-      )}
-      <p className="account-note" aria-live="polite">
-        {hint || (ends.length
-          ? '选择演示端自动填写账号和密码，也可直接输入个人账号。'
-          : '注册核验通过后使用信用代码登录。已建档企业首次登录使用企业全称及认证联系电话。员工和平台岗位使用分配的账号。')}
-      </p>
-      <div className="account-login-field">
-        <label htmlFor={id}>登录账号</label>
-        <input id={id} ref={account} name="account" defaultValue={initial} autoComplete="username" placeholder="信用代码、企业全称或登录账号"
-          onInput={event => {
-            if (selected && selected !== event.currentTarget.value) {
-              cancelFill()
-              if (password.current) password.current.value = ''
-              select('')
-            }
-          }} required />
-      </div>
+      <label>
+        登录账号
+        <input name="account" autoComplete="username" placeholder="信用代码、企业全称或登录账号" required />
+      </label>
       <label>
         登录密码
-        <input
-          type="password"
-          name="password"
-          ref={password}
-          autoComplete={selected ? 'off' : 'current-password'}
-          onInput={cancelFill}
-          placeholder="请输入密码"
-          required
-        />
+        <input type="password" name="password" autoComplete="current-password" placeholder="请输入密码" required />
       </label>
     </>
   )

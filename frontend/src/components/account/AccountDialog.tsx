@@ -7,7 +7,7 @@ import { entries, Registration, type Entry } from './Registration'
 import './account.css'
 import { businessEnd, landingFor } from './audience'
 import { Workspaces } from './Workspaces'
-import { supportsWorkspaces, workspaceNumber, workspaces } from './loginWindows'
+import { driverWindow, supportsWorkspaces, workspaceNumber, workspaceUrl } from './loginWindows'
 
 type Screen = 'profile' | 'security' | 'team' | 'invite' | 'windows' | Entry
 const kinds = { company: '企业账号', employee: '员工账号', platform: '平台账号' }
@@ -20,7 +20,12 @@ interface Props {
   showWindows?: boolean
 }
 
-function Profile({ user, edit, demo }: { user: AccountUser; edit: () => void; demo: boolean }) {
+function Profile({ user, edit, demoLogins }: { user: AccountUser; edit: () => void; demoLogins?: AccountProfile['demoLogins'] }) {
+  const demo = user.type === 'platform' && !!demoLogins?.[user.account]
+  const local = demoLogins?.demo02 === '环境局端'
+  const end = businessEnd(user)
+  const regulator = end === '环境分局端'
+  const jurisdiction = local && !regulator && (demo || user.type !== 'platform') ? '东莞市' : user.zone
   return (
     <>
       <div className="account-badge">
@@ -30,14 +35,14 @@ function Profile({ user, edit, demo }: { user: AccountUser; edit: () => void; de
         <div>
           <strong>{user.name}</strong>
           <span>
-            {businessEnd(user)} · {kinds[user.type]} · {user.role}
+            {regulator ? '环境局端' : end} · {kinds[user.type]} · {user.role}
           </span>
         </div>
       </div>
       <dl>
         <dt>登录账号</dt>
         <dd>{user.account}</dd>
-        {user.company && (
+        {user.company && !(local && regulator && jurisdiction === '东莞市') && (
           <>
             <dt>所属企业</dt>
             <dd>{user.company}</dd>
@@ -45,10 +50,10 @@ function Profile({ user, edit, demo }: { user: AccountUser; edit: () => void; de
         )}
         <dt>联系电话</dt>
         <dd>{user.phone || '未登记'}</dd>
-        {user.zone && (
+        {jurisdiction && (
           <>
-            <dt>所属区域</dt>
-            <dd>{user.zone}</dd>
+            <dt>所属辖区</dt>
+            <dd>{jurisdiction}</dd>
           </>
         )}
       </dl>
@@ -113,7 +118,6 @@ export function AccountDialog({ close, sync, blocked, portal, showWindows }: Pro
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const user = profile?.user ?? null
-  const demo = user?.type === 'platform' && !!profile?.demoLogins?.[user.account]
   const company = user?.type === 'company'
   const disabled = pending || blocked
 
@@ -213,7 +217,8 @@ export function AccountDialog({ close, sync, blocked, portal, showWindows }: Pro
         else if (!pending) close()
       }}
       onClick={(e) => {
-        if (!pending && e.target === ref.current) close()
+        // A backdrop click must not unmount an anonymous account form.
+        if ((user || windows) && !pending && e.target === e.currentTarget) close()
       }}
     >
       <div className="account-head">
@@ -282,7 +287,7 @@ export function AccountDialog({ close, sync, blocked, portal, showWindows }: Pro
             <p role="status">正在读取账号信息…</p>
           )
         ) : windows ? (
-          <Workspaces back={() => go('profile')} demo={!!Object.keys(profile.demoLogins ?? {}).length} />
+          <Workspaces back={() => go('profile')} hosts={profile.workspaceHosts ?? []} signedIn={!!user} />
         ) : !user && entry ? (
           <Registration mode={entry} busy={!!disabled} setBusy={setPending} back={() => go('profile')} />
         ) : user && company && screen === 'team' ? (
@@ -290,20 +295,20 @@ export function AccountDialog({ close, sync, blocked, portal, showWindows }: Pro
         ) : (
           <form key={user ? screen : 'login'} onSubmit={submit}>
             <fieldset disabled={disabled}>
-              {!!activeWindow && screen === 'profile' && (
+              {user && !!activeWindow && screen === 'profile' && (
                 <div className="account-window-info">
-                  <Icon name="windows" />窗口 {activeWindow} · {user ? user.role : workspaces[activeWindow - 1].name}
-                  <span>{user ? user.company : '独立登录'}</span>
+                  <Icon name="windows" />窗口 {activeWindow} · {user.role}
+                  <span>{user.company}</span>
                 </div>
               )}
               {!user ? (
-                <LoginFields demoLogins={profile.demoLogins} />
+                <LoginFields />
               ) : screen === 'security' ? (
                 <SecurityFields user={user} />
               ) : screen === 'invite' && company ? (
                 <EmployeeFields roles={profile.roles} />
               ) : (
-                <Profile user={user} demo={demo} edit={() => go('security')} />
+                <Profile user={user} demoLogins={profile.demoLogins} edit={() => go('security')} />
               )}
               <div className="account-actions">
                 {!user ? (
@@ -338,6 +343,10 @@ export function AccountDialog({ close, sync, blocked, portal, showWindows }: Pro
               </div>
               {!user && (
                 <div className="account-entry-links">
+                  {portal && supportsWorkspaces() && activeWindow !== driverWindow && (
+                    <a href={workspaceUrl(driverWindow, profile.workspaceHosts?.includes('driver.localhost') ?? false)}
+                      target="_blank" rel="noopener" referrerPolicy="origin">司机端登录</a>
+                  )}
                   {(Object.keys(entries) as Entry[]).map(key => (
                     <button type="button" key={key} onClick={() => go(key)}>{entries[key]}</button>
                   ))}

@@ -104,14 +104,6 @@
   width: 15px;
   height: 15px;
 }
-.account-workspaces summary {
-  font-size: 13px;
-  color: var(--at-accent);
-  cursor: pointer;
-}
-.account-dialog .account-workspaces details p {
-  margin-top: 8px;
-}
 @media (max-width: 360px) {
   .account-dialog .account-head .account-open-windows {
     padding-inline: 0;

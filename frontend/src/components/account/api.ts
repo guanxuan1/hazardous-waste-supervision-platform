@@ -15,6 +15,7 @@ export interface AccountProfile {
   user: AccountUser | null
   employees: AccountUser[]
   roles: string[]
+  workspaceHosts?: string[]
   demoLogins?: Record<string, string>
 }
 
@@ -43,6 +44,8 @@ function isProfile(value: unknown): value is AccountProfile {
   return (
     record(value) &&
     (value.user === null || isAccountUser(value.user)) &&
+    (value.workspaceHosts === undefined ||
+      (Array.isArray(value.workspaceHosts) && value.workspaceHosts.every(host => typeof host === 'string'))) &&
     (value.demoLogins === undefined ||
       (record(value.demoLogins) && Object.values(value.demoLogins).every(name => typeof name === 'string'))) &&
     Array.isArray(value.employees) &&
@@ -61,7 +64,7 @@ export class AccountError extends Error {
   }
 }
 
-async function requestData(path: string, body?: object, signal?: AbortSignal): Promise<unknown> {
+async function request(path: string, body?: object, signal?: AbortSignal): Promise<AccountProfile> {
   let response: Response
   let result: unknown
   try {
@@ -86,20 +89,13 @@ async function requestData(path: string, body?: object, signal?: AbortSignal): P
       response.status,
     )
   }
-  return result.data
-}
-
-async function request(path: string, body?: object, signal?: AbortSignal): Promise<AccountProfile> {
-  const profile = await requestData(path, body, signal)
+  const profile = result.data
   if (!isProfile(profile)) throw Error('无法识别个人账号信息，请重新加载。')
   return profile
 }
 
-export async function getDemoPin(account: string, signal: AbortSignal) {
-  const pin = await requestData('/demo-pin', { account }, signal)
-  if (pin === null) return null
-  if (typeof pin !== 'string' || !/^\d{8}$/.test(pin)) throw Error('演示密码格式有误。')
-  return pin
+export function loginWorkspace() {
+  return request('/workspace-login', {})
 }
 
 export function getProfile(signal?: AbortSignal) {
@@ -108,13 +104,23 @@ export function getProfile(signal?: AbortSignal) {
 
 export const identityChanged = 'wasteIdentityChanged'
 
-export async function changeProfile({ action, ...fields }: AccountAction) {
-  const profile = await request('/' + action, fields)
-  if ((action === 'logout') !== (profile.user === null)) throw Error('登录状态有误，请重新加载。')
+function notifyIdentityChanged() {
   try {
     localStorage.setItem(identityChanged, String(Date.now()))
   } catch {
     // The session remains usable when the browser disallows local storage.
   }
+}
+
+export async function switchBureauPosition(position: 'grid' | 'regulator') {
+  const profile = await request('/workspace-login', { position })
+  if (!profile.user) throw Error('岗位切换失败，请重新登录。')
+  notifyIdentityChanged()
+}
+
+export async function changeProfile({ action, ...fields }: AccountAction) {
+  const profile = await request('/' + action, fields)
+  if ((action === 'logout') !== (profile.user === null)) throw Error('登录状态有误，请重新加载。')
+  notifyIdentityChanged()
   return profile
 }

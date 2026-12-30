@@ -12,8 +12,10 @@ export function businessEnd(actor: Identity): BusinessEnd {
           actor.company === '园区监管中心' && !actor.companyId) return '产业中心端'
       return '处置企业端'
     case '驾驶员':
+      return '产业中心端'
     case '处置员':
       return '处置企业端'
+    case '网格员':
     case '核查员':
     case '复核员':
     case '审批员':
@@ -30,7 +32,7 @@ export function businessEnd(actor: Identity): BusinessEnd {
 
 const home: Record<BusinessEnd, string> = {
   产废企业端: 'workbench',
-  处置企业端: 'cockpit/screen',
+  处置企业端: 'workbench',
   环境分局端: 'supervision',
   产业中心端: 'analysis',
   访客: '',
@@ -38,5 +40,7 @@ const home: Record<BusinessEnd, string> = {
 }
 
 export function landingFor(actor: Identity) {
+  if ((typeof actor === 'string' ? actor : actor.role) === '驾驶员') return 'workbench'
+  if ((typeof actor === 'string' ? actor : actor.role) === '网格员') return 'grid'
   return home[businessEnd(actor)]
 }
