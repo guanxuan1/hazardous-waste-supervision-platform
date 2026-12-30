@@ -8,6 +8,6 @@ public record AccountView(String id, String type, String account, String name, S
     public static AccountView from(Actor actor) {
         if (actor == null) return null;
         return new AccountView(actor.id(), actor.type(), actor.account(), actor.name(), actor.phone(),
-                actor.role(), actor.companyId(), actor.company(), actor.zone(), actor.initial());
+                actor.role(), actor.companyId(), actor.company(), actor.jurisdiction(), actor.initial());
     }
 }

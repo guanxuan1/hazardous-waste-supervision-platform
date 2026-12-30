@@ -14,7 +14,7 @@ public final class Values {
     public static final String ADMIN = "演示管理员";
     public static final String ADMIN_ID = "YH-2612-001";
     public static final Set<String> ROLES = Set.of(ADMIN, "企业经办人", "审批员", "调度员", "驾驶员",
-            "处置员", "核查员", "复核员", "运维员");
+            "处置员", "核查员", "复核员", "运维员", "网格员");
     public static final Map<String,String> PREFIX = Map.ofEntries(
             Map.entry("companies","QY"), Map.entry("sites","CD"), Map.entry("people","RY"),
             Map.entry("vehicles","CL"), Map.entry("devices","SB"), Map.entry("wastes","FW"),

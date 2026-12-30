@@ -65,7 +65,7 @@ public record AccountService(AccountRepository repository, BootstrapPasswords bo
             }
             var changed = new Actor(self.id(), self.type(), rename ? username(account) : self.account(),
                     self.name(), self.phone(), self.role(), self.companyId(), self.company(), self.zone(),
-                    self.revision() + 1, false);
+                    self.revision() + 1, false, self.dongguanReviewer());
             return new LoginAccount(changed, hash);
         });
     }
