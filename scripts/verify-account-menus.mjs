@@ -14,18 +14,18 @@ const { chromium } = createRequire(import.meta.url)('playwright')
 const dir = await mkdtemp(join(tmpdir(), 'waste-menus-'))
 const out = process.env.WASTE_SHOTS
 const localDemo = process.argv.includes('--demo-logins')
-const aliases = {demo01:'产废企业端', demo05:'处置企业端', demo02:'环境分局端', demo08:'产业中心端'}
+const aliases = {demo01:'产废企业端', demo05:'处置企业端', demo02:'环境局端', demo08:'产业中心端'}
 const ends = [
-  ['产废企业端','workbench','企业档案 产废申报 收运预约 联单追溯 台账报表 消息中心'],
-  ['处置企业端','cockpit/screen','基础档案 业务受理 收运调度 处置管理 运营分析 消息中心'],
-  ['环境分局端','supervision','辖区档案 业务审批 源头溯源 收运监管 智能校验与监管 统计分析'],
-  ['产业中心端','analysis','基础档案 源头溯源 收运调度 智能校验与监管 运营分析 平台管理'],
+  ['产废企业端','workbench','工作台 企业档案 计划与收运 联单追溯 台账与对账'],
+  ['处置企业端','workbench','工作台 业务受理 整车接收 处置管理 联单追溯 运营分析'],
+  ['环境局端','supervision','监管总览 辖区档案 业务审批 联单追溯 收运监管 智能监管 统计分析'],
+  ['产业中心端','analysis','运营总览 基础档案 收运调度 联单追溯 风险校验 平台管理'],
+  ['驾驶员','workbench','任务 作业 联单 通知'],
 ]
-const roles = [['demo01',0],['demo05',1],['demo02',2],['demo08',3],['demo04',1],
+const roles = [['demo01',0],['demo05',1],['demo02',2],['demo08',3],['demo04',4],
   ['demo03',3],['demo06',2],['demo07',2],['demo00',3],['demo09',2],['demo10',2],['demo11',2]]
   .map(([account, end]) => [account,...ends[end]])
 const snapshots = new Map()
-const choose = (page, id) => page.getByRole('group', {name:'选择演示端'}).getByRole('button', {name:aliases[id],exact:true})
 const server = spawn('java', [
   '-jar', 'backend/waste-bootstrap/target/waste-bootstrap.jar','--server.port=0',
   '--waste.portal=' + join(process.cwd(),'frontend/dist'), '--waste.ims=' + join(process.cwd(),'ims/dist'),
@@ -51,6 +51,7 @@ try {
   const profile = (await (await fetch(api)).json()).data
   assert.equal(profile.user, null)
   assert.deepEqual(profile.employees, [])
+  assert.deepEqual(profile.workspaceHosts, localDemo ? [1,2,3,4].map(n => 'desk' + n + '.localhost') : [])
   for (const n of [1,2,3,4,5,6]) {
     const status = await new Promise((resolve,reject) => {
       get(api, {headers:{Host:'desk' + n + '.localhost:' + port}}, response => {
@@ -75,7 +76,7 @@ try {
       assert.equal((await (await pinRequest(name)).json()).data, null)
     assert.equal(new Set(users.values()).size, users.size)
     for (const [id, value] of users) {
-      assert.ok(id in aliases ? value === '123456' + id.slice(-2) : value.length >= 16, id + ' credential type')
+      assert.ok(id in aliases ? /^\d{8}$/.test(value) : value.length >= 16, id + ' credential type')
       assert.ok(!JSON.stringify(profile).includes(value))
       if (id in aliases) assert.equal(profile.demoLogins[id], aliases[id])
     }
@@ -85,6 +86,61 @@ try {
     assert.ok([...users.values()].every(value => value.length >= 16))
   }
   browser = await chromium.launch({channel: process.env.WASTE_BROWSER || 'msedge', headless:true})
+  // The host determines the account. Only a signed-in bureau demo session can change grid position.
+  const isolated = await browser.newContext()
+  try {
+    const probe = await isolated.newPage()
+    const open = host => probe.goto('http://' + host + ':' + port + '/')
+    const quick = () => probe.evaluate(async () => {
+      const response = await fetch('/api/v1/account/workspace-login', {
+        method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({account:'demo00'}),
+      })
+      return { status: response.status, account: (await response.json()).data?.user?.account }
+    })
+    for (const retired of ['dispatch', 'grid']) {
+      assert.equal((await probe.goto('http://' + retired + '.localhost:' + port + '/')).status(), 403)
+    }
+    for (const host of ['127.0.0.1', 'driver.localhost']) {
+      await open(host)
+      assert.equal((await quick()).status, 403)
+    }
+    // A fresh database has no linked mobile employee. It must still support manual driver sign-in.
+    await probe.goto('http://driver.localhost:'+port+'/driver/')
+    await probe.getByLabel('司机账号').fill('demo04')
+    await probe.getByLabel('登录密码').fill(users.get('demo04'))
+    await probe.getByRole('button',{name:'登录并查看派单'}).click()
+    await probe.locator('.platform .identity').waitFor()
+    assert.equal((await (await probe.request.get('http://driver.localhost:'+port+'/api/v1/account')).json()).data.user.role,'驾驶员')
+    await probe.getByRole('button',{name:'退出',exact:true}).click()
+    await probe.getByLabel('司机账号').waitFor()
+    assert.equal(await probe.getByRole('button',{name:'司机一键登录'}).count(),0)
+    report.push('司机专用窗口手动登录和退出通过，无本地绑定时不显示一键登录')
+    await open('desk3.localhost')
+    const position = new URL('/api/v1/account/workspace-login',probe.url()).href
+    const denied = await probe.request.post(position,{headers:{Origin:new URL(position).origin},data:{position:'grid'}})
+    assert.equal(denied.status(),403)
+    await open('desk1.localhost')
+    const target = new URL('/api/v1/account/', probe.url()).href
+    const cross = await probe.request.post(target + 'workspace-login', {headers:{Origin:new URL(home).origin},data:{}})
+    assert.equal(cross.status(), 403)
+    const first = await quick()
+    assert.equal(first.status, localDemo ? 200 : 403)
+    if (localDemo) {
+      assert.equal(first.account, 'demo01')
+      const previous = (await isolated.cookies()).find(cookie => cookie.name === 'WASTE_SESSION')
+      assert.ok(previous.httpOnly && previous.domain === 'desk1.localhost')
+      assert.equal((await quick()).account, 'demo01')
+      assert.ok((await isolated.cookies()).some(cookie => cookie.value === previous.value))
+      const login = await probe.request.post(target + 'login', {
+        headers:{Origin:new URL(target).origin}, data:{account:'demo02',password:users.get('demo02')},
+      })
+      assert.equal(login.status(), 200)
+      assert.equal((await quick()).status, 409)
+      assert.equal((await (await probe.request.get(target.slice(0,-1))).json()).data.user.account,'demo02')
+    }
+  } finally {
+    await isolated.close()
+  }
   async function capture(p, name) {
     if (out) await p.screenshot({ path: join(out,name + '.png'), animations:'disabled' })
   }
@@ -92,7 +148,7 @@ try {
     await p.waitForURL(url => url.pathname === '/')
     await p.locator('.portal-gallery').waitFor()
     await p.locator('.portal-login[aria-label="登录"]').waitFor()
-    assert.equal(await p.locator('.workspace-flow, .workbench, .ds-screen, .moduleNav').count(), 0)
+    assert.equal(await p.locator('.workspace-flow, .workbench, .ds-screen, .moduleNav, .driver-nav').count(), 0)
   }
   async function denied(request, path) {
     const url = endpoints + path
@@ -135,6 +191,7 @@ try {
   }
   async function valid(p) {
     await p.locator('.workspace-flow > .fleet-shell:visible .workspace, .ds-screen:visible').first().waitFor()
+    assert.equal(await p.locator('.section-bar nav, .deskHome, .wb-shortcuts').count(), 0)
     assert.equal(await p.locator('.module-directory, [aria-label="业务目录"], [aria-label="全部业务入口"]').count(),0)
     assert.equal(await p.locator('#rail:visible, .water-shortcut, [aria-label="业务端口"], [aria-label="四端工作台"]').count(),0)
     assert.equal(await p.locator('.workspace-flow > .fleet-shell:visible .record-deck:not(.archive-deck *)').count(),0)
@@ -147,54 +204,84 @@ try {
     await p.locator(path.startsWith('cockpit/screen') ? '.ds-screen' : '.fleet-shell[data-page="'+page+'"]:visible').first().waitFor()
     await valid(p)
   }
+  const primary = (page, end) => page.locator(end === '驾驶员' ? '.driver-nav a' : '.moduleNav .nav-link')
+  async function popupItems(page, trigger) {
+    await trigger.click()
+    const popup = page.locator('.top .nav-popup')
+    await popup.waitFor()
+    const bounds = await popup.boundingBox()
+    assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= page.viewportSize().width + 1, '弹出菜单不能超出视口')
+    const items = await popup.locator('a').evaluateAll(anchors => anchors.map(a => [a.textContent, a.hash.slice(1)]))
+    await page.keyboard.press('Escape')
+    await popup.waitFor({state:'detached'})
+    assert.equal(await trigger.getAttribute('aria-expanded'), 'false')
+    return items
+  }
+  async function navigation(page, end, names) {
+    const links = primary(page, end)
+    const headings = names.split(' ')
+    assert.deepEqual(await links.allTextContents(), headings)
+    const groups = []
+    for (const [index, name] of headings.entries()) {
+      const link = links.nth(index)
+      const href = await link.getAttribute('href')
+      const items = href ? [[name, href.slice(1)]] : await popupItems(page, link)
+      assert.ok(href || items.length > 1, name + ' 单项应直达')
+      groups.push(items)
+    }
+    const account = await popupItems(page, page.locator('.top .actor'))
+    assert.deepEqual(account, end === '处置企业端' ? [['单位信息','companies']]
+      : end === '产业中心端' ? [['我的待办','workbench']] : [])
+    const bell = page.locator('.top .bell')
+    if (end === '驾驶员') {
+      assert.equal(await page.locator('.moduleNav,.top .bell').count(), 0)
+      assert.deepEqual(groups.flat().map(([, path]) => path), ['workbench','water/pickup','water/manifest','messages'])
+    } else {
+      assert.equal(await page.locator('.driver-nav').count(), 0)
+      assert.deepEqual(await popupItems(page, bell), ['产废企业端','处置企业端'].includes(end)
+        ? [['业务通知','messages'],['关联工单','alerts']] : [['风险预警','alerts'],['业务通知','messages']])
+    }
+    return groups
+  }
   // Reuse the same browser session so stale cookies and state from a previous role are observable.
   const desktop = await browser.newContext({ viewport:{width:1440,height:940}, reducedMotion:'reduce', locale:'zh-CN' })
   const p = await desktop.newPage()
-  async function checkFilled(page, account) {
-    await choose(page,account).click()
-    await page.getByText('已自动填写演示密码，点击“登录”即可。', {exact:true}).waitFor()
-    const password = page.locator('form input[name=password]')
+  async function checkManualLogin(page) {
+    const dialog = page.locator('.account-dialog[open]')
+    const account = dialog.locator('input[name=account]')
+    const password = dialog.locator('input[name=password]')
+    await account.waitFor()
+    assert.equal(await account.inputValue(), '')
     assert.equal(await password.getAttribute('type'), 'password')
-    assert.equal(await page.locator('form input[name=account]').inputValue(), account)
-    assert.ok((await password.inputValue()) === users.get(account), '应填入所选端的固定演示密码')
+    assert.ok(!(await password.inputValue()), '普通登录不应自动填写密码')
+    assert.equal(await dialog.locator('.account-ends, .account-window-info').count(), 0)
+    assert.doesNotMatch(await dialog.innerText(), /选择演示端|产废企业端|处置企业端|环境局端|产业中心端/)
+    await dialog.getByRole('button', {name:'多端协作',exact:true}).waitFor()
   }
   p.on('pageerror',e => errors.push(e.message))
+  p.on('request',req => {
+    if (new URL(req.url()).pathname === '/api/v1/account/demo-pin') errors.push('普通登录不应请求演示密码')
+  })
   p.setDefaultTimeout(6500)
   await anonymousAccess(p)
-  if (localDemo) {
-    await p.goto(home + '#login')
-    const chooser = p.getByRole('group', {name:'选择演示端'})
-    await chooser.waitFor()
-    assert.deepEqual(await chooser.locator('button').allTextContents(), Object.values(aliases))
-    await capture(p,'四端登录')
-    if (out) await p.locator('.account-dialog').screenshot({ path:join(out,'登录框.png'),animations:'disabled' })
-    const password = p.locator('form input[name=password]')
-    const route = api + '/demo-pin'
-    await p.route(route, async request => {
-      await wait(240)
-      await request.fulfill({json:{ code:'0', data:users.get('demo05') }})
-    }, {times:1})
-    await Promise.all([p.waitForRequest(route), choose(p,'demo05').press('Enter')])
-    await checkFilled(p, 'demo01')
-    await wait(280)
-    assert.ok((await password.inputValue()) === users.get('demo01'), '迟到的响应不能覆盖新岗位')
-    await p.route(route, async request => {
-      await wait(240)
-      await request.fulfill({json:{code:'0',data:users.get('demo05')}})
-    }, {times:1})
-    await Promise.all([p.waitForRequest(route), choose(p,'demo05').click()])
-    await password.fill('manual')
-    await wait(280)
-    assert.equal(await password.inputValue(), 'manual', '迟到的响应不能替换手动输入')
-    await p.route(route, request => request.abort(), {times:1})
-    await choose(p,'demo02').press('Space')
-    await p.getByText('自动填写失败，请重试或手动输入密码。', {exact:true}).waitFor()
-    assert.ok(!(await password.inputValue()))
-    await password.fill('manual')
-    await choose(p,'demo02').click()
-    assert.ok(!(await password.inputValue()))
-    await p.keyboard.press('Escape')
+  for (const n of [1,2,3,4]) {
+    await p.goto('http://desk'+n+'.localhost:'+port+'/#login')
+    await checkManualLogin(p)
   }
+  await p.goto(home + '#login')
+  await checkManualLogin(p)
+  await capture(p,'账号登录')
+  if (out) await p.locator('.account-dialog').screenshot({ path:join(out,'登录框.png'),animations:'disabled' })
+  await p.getByRole('button', {name:'多端协作',exact:true}).press('Enter')
+  const links = p.locator('.account-workspaces a')
+  await links.first().waitFor()
+  const expected = [1,2,3,4].map(n => 'http://desk'+n+'.localhost:'+port+'/#'+(localDemo ? 'join' : 'login'))
+  expected.push('http://driver.localhost:'+port+'/driver/')
+  assert.deepEqual(await links.evaluateAll(items => items.map(item => item.href)), expected)
+  await capture(p,'多端协作')
+  await p.keyboard.press('Escape')
+  await checkManualLogin(p)
+  await p.keyboard.press('Escape')
   for (const [account, end, landing, names] of roles) {
     if (!users.has(account)) {
       assert.ok(['demo10','demo11'].includes(account), '缺少预设岗位 '+account)
@@ -204,37 +291,33 @@ try {
     await p.goto(home)
     await signedOut(p)
     await p.locator('.portal-login').click()
-    const selector = p.getByRole('group', {name:'选择演示端'})
-    const field = p.locator('form input[name=account]')
-    await field.waitFor()
-    if (localDemo && account in aliases) {
-      if (account === 'demo01') {
-        await checkFilled(p, 'demo05')
-        await field.fill('手动输入')
-        assert.equal(await selector.locator('[aria-pressed=true]').count(), 0)
-        assert.ok(!(await p.locator('form input[name=password]').inputValue()))
-        await checkFilled(p, 'demo02')
-      }
-      await checkFilled(p, account)
-      assert.equal(await field.inputValue(), account)
-      assert.equal(await choose(p,account).getAttribute('aria-pressed'), 'true')
-      await capture(p, aliases[account]+'-登录')
-    } else {
-      assert.equal(await selector.count(), Number(localDemo))
-      await field.fill(localDemo && account==='demo04' ? '司机' : account)
-      await p.locator('form input[name=password]').fill(users.get(account))
-    }
+    await checkManualLogin(p)
+    await p.locator('form input[name=account]').fill(localDemo && account==='demo04' ? '司机' : account)
+    await p.locator('form input[name=password]').fill(users.get(account))
     await p.locator('button.account-primary[type=submit]').click()
     await p.getByRole('button',{name:'进入工作台'}).click()
     await p.waitForURL(at(landing))
     await p.locator('.top[data-end="'+end+'"]').waitFor()
     await valid(p)
-    const state = await p.request.get(endpoints + 'state')
+    const state = await p.request.get(endpoints + 'state?d1=true')
     assert.equal(state.status(), 200)
     assert.match(state.headers()['cache-control'], /no-store/)
     const data = (await state.json()).data
     assert.equal(data.current.account, account)
-    if (end==='环境分局端') assert.ok(data.data.batches.every(b=>b.zone===data.current.zone))
+    for (const key of ['batches', 'wastes', 'reagents', 'checks'])
+      assert.deepEqual(data.data[key], [], 'D-1 应移除旧业务数据 ' + key)
+    if (end === '环境局端') {
+      assert.ok(data.data.companies.length)
+      const city = localDemo && ['demo02', 'demo06', 'demo07'].includes(account)
+      const zones = city ? ['东莞市', '东部园区', '西部园区', '北部园区'] : [data.current.zone]
+      if (city) {
+        assert.equal(data.current.zone, '东莞市')
+        assert.equal(data.demoJurisdiction, '东莞市')
+        assert.equal(data.data.companies.length, 50)
+      } else assert.ok(!data.demoJurisdiction)
+      for (const key of ['companies', 'dossiers', 'alerts', 'contracts', 'vehicles'])
+        assert.ok(data.data[key].every(row => zones.includes(row.zone)), key + ' 须限定在辖区内')
+    }
     if (account==='demo04') {
       assert.ok(data.data.batches.length + data.data.dossiers.length > 0)
       for (const task of [...data.data.batches,...data.data.dossiers]) assert.equal(task.driver,data.current.name)
@@ -250,7 +333,10 @@ try {
       if (snapshots.has('完整率')) assert.deepEqual(completeness,snapshots.get('完整率'))
       else snapshots.set('完整率',completeness)
     }
-    assert.deepEqual(await p.locator('.moduleNav a').allTextContents(), names.split(' '))
+    const groups = await navigation(p, end, names)
+    if (snapshots.has(end)) assert.deepEqual(groups, snapshots.get(end), end+' 同端各级菜单')
+    else snapshots.set(end, groups)
+    assert.doesNotMatch(await p.locator('header.top').innerText(), /危废|实验室|演练|全市档案/)
     await p.keyboard.press('/')
     await p.locator('#finder').waitFor()
     assert.equal(await p.locator('#matches button').count(), 0)
@@ -264,12 +350,22 @@ try {
     await p.reload()
     await p.locator('.top[data-end="'+end+'"]').waitFor()
     assert.ok(at(landing)(new URL(p.url())))
-    const paths = await p.locator('.moduleNav a').evaluateAll(links=>links.map(a=>a.hash.slice(1)))
-    for(const path of paths) {
+    for (const [index, items] of groups.entries()) {
+      const path = items[0][1]
       if(path === landing) continue
-      await p.locator('.moduleNav a[href="#'+path+'"]').click()
+      const link = primary(p,end).nth(index)
+      await link.click()
+      if (items.length > 1) await p.locator('.moduleNav .nav-popup a[href="#'+path+'"]').click()
       await p.waitForURL(at(path))
+      await p.locator('.top .nav-popup').waitFor({state:'detached'})
+      await p.locator('.moduleNav .nav-link[aria-current], .driver-nav a[aria-current]')
+        .filter({hasText:names.split(' ')[index]}).waitFor()
       await valid(p)
+    }
+    for (const path of ['lab','tasks','batches','anomalies','mobile','checks']) {
+      await p.goto(base + path)
+      await p.waitForURL(at(landing))
+      assert.equal(await p.locator('[data-page="' + path + '"]').count(), 0)
     }
     if (end !== '产业中心端') {
       await p.goto(base+'users')
@@ -277,18 +373,27 @@ try {
       assert.equal(await p.locator('[data-page=users]').count(),0)
     }
     await visit(p,'workbench')
-    await p.locator('.workbench[data-end="'+end+'"]').waitFor()
-    const links = await p.locator('.workbench .wb-shortcuts :is(a,button), .moduleNav a').evaluateAll(
-      nodes=>nodes.map(n=>[n.textContent,n.getAttribute('href')||n.dataset.waterAction]))
-    if (snapshots.has(end)) assert.deepEqual(links,snapshots.get(end),end+' 同端菜单和常用业务')
-    else snapshots.set(end,links)
+    await p.locator('.workbench').waitFor()
+    await p.locator('.workbench [data-water-action=inbox]').waitFor()
+    if (end === '产废企业端') await p.locator('.workbench a[href="#water/pickup"]').waitFor()
     await capture(p,label+'-待办')
-    await visit(p,'outfall/pickup')
+    await visit(p,end === '处置企业端' ? 'outfall/pickup' : 'water/pickup')
     await p.locator('.ww-desk[data-water-kind=pickup]').waitFor()
     await capture(p,label+'-收水')
     await p.setViewportSize({ width:390,height:844 })
     await valid(p)
+    assert.deepEqual(await navigation(p, end, names), groups, end+' 手机与桌面菜单一致')
     await capture(p,label+'-手机')
+    if (end === '驾驶员') {
+      await p.locator('.driver-nav a[href="#water/manifest"]').click()
+      const views = p.locator('.fleet-shell:visible .driver-manifest-views')
+      await views.locator('a[href="#traceability"]').click()
+      await p.locator('.fleet-shell:visible[data-page=traceability] .tg-root').waitFor()
+      await p.locator('.driver-nav a[aria-current][href="#water/manifest"]').waitFor()
+      await views.locator('a[href="#water/manifest"]').click()
+      await p.waitForURL(at('water/manifest'))
+      await valid(p)
+    }
     await p.setViewportSize({width:1440,height:940})
     const other = account === 'demo02' ? await desktop.newPage() : null
     if (other) {
@@ -297,6 +402,7 @@ try {
       await visit(other, 'supervision')
     }
     await p.locator('.top .actor').click()
+    await p.locator('.top .nav-popup').getByRole('button',{name:'个人中心',exact:true}).click()
     if (localDemo && account in aliases) await p.locator('.account-dialog dd').filter({hasText:account}).waitFor()
     await p.locator('.account-dialog').getByRole('button', {name:'退出登录',exact:true}).click()
     await signedOut(p)
@@ -322,9 +428,7 @@ try {
     await p.goto(home + '#modules/dispatch')
     await p.locator('.open-module').tap()
     await signedOut(p)
-    await choose(p,'demo05').tap()
-    await p.getByText('已自动填写演示密码，点击“登录”即可。', {exact:true}).waitFor()
-    await capture(p,'手机四端')
+    await checkManualLogin(p)
     await p.locator('input[name=account]').fill(aliases.demo01)
     assert.ok(!(await p.locator('input[name=password]').inputValue()))
     await capture(p,'门户手机登录')
@@ -347,9 +451,8 @@ try {
     assert.equal((await changed.json()).data, null)
     const form = await local.newPage()
     await form.goto(home + '#login')
-    await checkFilled(form, 'demo05')
-    await choose(form,id).click()
-    await form.getByText('请输入该账号当前使用的密码。', {exact:true}).waitFor()
+    await checkManualLogin(form)
+    await form.locator('input[name=account]').fill(aliases[id])
     assert.ok(!(await form.locator('input[name=password]').inputValue()))
     await form.close()
     assert.equal((await submit('login',{account:aliases[id],password:old})).status(),401)
@@ -363,12 +466,14 @@ try {
     assert.ok((await (await pinRequest(aliases[id])).json()).data === old)
     const returning = await local.newPage()
     await returning.goto(home + '#login')
-    await checkFilled(returning,id)
+    await checkManualLogin(returning)
+    await returning.locator('input[name=account]').fill(aliases[id])
+    await returning.locator('input[name=password]').fill(old)
     await returning.locator('button.account-primary[type=submit]').click()
     await returning.waitForURL(at('analysis'))
     await returning.locator('.top[data-end="产业中心端"]').waitFor()
     await local.close()
-    report.push('四端固定账号自动填写、同端菜单、切换、失败回退、手机输入、改密失效及恢复固定密码后登录通过')
+    report.push('普通登录、独立多端协作、手机输入、改密失效及恢复固定密码后登录通过')
     console.log(report.at(-1))
   }
   assert.deepEqual(errors,[])
