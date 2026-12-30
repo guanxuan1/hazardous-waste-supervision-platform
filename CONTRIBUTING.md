@@ -1,17 +1,17 @@
 # 团队协作与页面分工
 
-在下表选择模块，点击模块名查看页面文件和本地预览链接。工作台有 57 个常规页面和一个收运调度大屏。页面目录按源码模块划分，顶栏和默认首页按[业务端](prd/门户与工作台.md#登录后的一级导航)生成。收运调度在工作台内全宽打开，通过二级导航切换调度驾驶舱、收运任务中心、智能调度中心和收运监管中心。业务菜单保留原有的四组八项入口。
+工作台有 8 个源码模块、30 个在用页面。顶栏和默认首页按[业务端](prd/门户与工作台.md#d-1-登录与导航)生成。各模块的菜单和页面位置见下表。收运调度大屏及溯源球均在平台导航下打开。
 
 | 模块 | 页数 | 建议分工与共用逻辑 |
 | --- | ---: | --- |
-| [工作台](ims/src/features/workspace/README.md) | 3 | 监管工作台首页、分类与闭环管理、系统公告。常规页面共用 `layouts/Workspace.tsx` 和 `layouts/Navigation.tsx` |
-| [基础档案](ims/src/features/registry/README.md) | 10 | 档案总览、实验室改造、企业、产废点、设施、车、人、设备、废物、合同。跨页面复用的字段在 `registry/resources` |
-| [源头溯源](ims/src/features/traceability/README.md) | 8 | 溯源图谱、废水申报、试剂、画像、监测、申报、批次、联单。点位计算在 `monitoring`，批次详情和证据在 `traceability` |
-| [收运调度](ims/src/features/logistics/README.md) | 1 | 预约、预测、任务、派车、交接、周计划、沙盘和司机反馈共用 [调度大屏](ims/src/features/analysis/screen/)。`logistics/domain` 放计算，`logistics/actions` 放办理操作 |
-| [处置监管](ims/src/features/disposal/README.md) | 8 | 处置总览、收水与处理排放、签收、库存、处置、利用、凭证、去向。与调度共享批次状态和办理入口 |
-| [智能校验与监管](ims/src/features/supervision/README.md) | 10 | 监管总览、风险线索、核算、计量、偏差、异常、预警、复核、抽查、执法。计量与工单记录分别维护 |
-| [运营分析](ims/src/features/analysis/README.md) | 8 | 运营总览、废水平衡、驾驶舱、产废、收运、处置、风险、综合。每页选择指标，共用 `metrics.ts` 统计口径和明细组件 |
-| [平台管理](ims/src/features/platform/README.md) | 10 | 平台总览、办事指南、协同、报送、运维、接口、模型、规则、权限、日志。运维引用设备档案字段 |
+| [工作台](ims/src/features/workspace/README.md) | 2 | 待办、收件箱、联单核对及对账。各端共用 `layouts/Workspace.tsx` 和 `layouts/Navigation.tsx` |
+| [基础档案](ims/src/features/registry/README.md) | 6 | 档案总览、企业、收运站点、车辆、人员、设备。字段在 `registry/resources` |
+| [源头溯源](ims/src/features/traceability/README.md) | 2 | 废水业务、溯源球。业务办理复用 `shared/water`，图谱按授权联单生成 |
+| [收运调度](ims/src/features/logistics/README.md) | 1 | 调度大屏、站点和车次，按岗位打开同一收运申请 |
+| [处置监管](ims/src/features/disposal/README.md) | 3 | 收运受理、整车接收、处理记录与回执 |
+| [智能校验与监管](ims/src/features/supervision/README.md) | 6 | 监管总览、多源计量、现场偏差、风险预警、核查复核、线索排查 |
+| [运营分析](ims/src/features/analysis/README.md) | 1 | 废水业务统计，按站和按车的口径在 `workspace/waterTotals.ts` |
+| [平台管理](ims/src/features/platform/README.md) | 7 | 平台总览、政企协同、设备运维、模型、规则、用户、日志 |
 
 门户由 [首页](frontend/src/views/home/HomePage.tsx)、[导航和登录](frontend/src/components/layout/)、[业务流程与模块入口](frontend/src/features/portal/components/)、[画廊场景](frontend/src/features/portal/scene/) 组成。服务端按[模块与业务职责](backend/README.md)分工。申报、收运、处置和预警共用同一批次，改动状态流转时同步核对[业务验收条件](prd/监管业务.md)和[接口约定](docs/backend/api-contracts.md)。
 
