@@ -1,3 +1,2 @@
-import { DispatchScreen } from '../../analysis/screen/DispatchScreen'
-
-export default DispatchScreen
+import { WaterDispatch } from '../WaterDispatch'
+export default WaterDispatch

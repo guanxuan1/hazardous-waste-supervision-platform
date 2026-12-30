@@ -126,14 +126,17 @@ function markerStyle(r, mode, layers, month, risk, loadTab) {
   if (mode === 'forecast')
     return [r.level >= 85 ? 'red' : r.level >= 70 ? 'gold' : 'aqua', r.level != null ? r.level + '%' : null]
   if (mode === 'water') {
-    const tickets = r.water.filter((t) => t.collectDay?.startsWith(month))
-    const gap = r.diff.some((t) => t.receiveDay?.startsWith(month))
+    const tickets = r.water.filter((t) => t.collectDay?.startsWith(month) && t.collected != null)
+    const gap = r.diff.some((t) => t.collectDay?.startsWith(month))
     return gap
-      ? ['red', '量差']
+      ? ['gold', '现场偏差']
       : tickets.length
         ? ['cyan', amount(total(tickets, 'collected')) + 't']
         : ['dim', null]
   }
+  if (mode === 'dispatch' && r.water.some(t=>t.status==='待调度')) return ['gold','待调度']
+  if (mode === 'dispatch' && r.water.some(t=>t.status==='待转移')) return ['blue','已派车']
+  if (mode === 'dispatch' && r.transferring.length) return ['cyan',r.transferring.length+' 单']
   if (mode === 'dispatch')
     return r.pending.length ? ['gold', '待派'] : r.trips.length ? ['blue', null] : ['dim', null]
   return [alarms ? colors[alert.level] : r.offline.length ? 'red' : 'aqua', null]
@@ -341,7 +344,7 @@ export function CityMap({
   const trace = useStreetCurves()
   const [hover, tip] = useState(null)
   const [options, toggle] = useState(false)
-  const names = planning?.layers ?? (route ? { ...layerNames, planned: '预演路线' } : layerNames)
+  const names = model.waterOnly ? {sites: "收运站点", centers: "处置企业", water: "收运路线", risk: "风险标记", labels: "企业名称"} : planning?.layers ?? (route ? { ...layerNames, planned: '预演路线' } : layerNames)
   const active = planning?.points ?? rows.filter((r) => r.xy && (r.center ? layers.centers : layers.sites))
   const match = (t) =>
     !query.trim() ||
@@ -499,9 +502,9 @@ export function CityMap({
                     {selected && (
                       <small>
                         {mode === 'water'
-                          ? r.water.length + ' 份联单'
+                          ? r.water.filter(t => t.collectDay?.startsWith(month) && t.collected != null).length + ' 份当月收运联单'
                           : r.center
-                            ? r.batch.length + ' 批接收关联'
+                            ? r.water.length + ' 份收水联单'
                             : (r.level != null ? '液位 ' + r.level + '% · ' : '') +
                               r.alarms.length +
                               ' 单预警'}
@@ -509,7 +512,7 @@ export function CityMap({
                     )}
                   </span>
                 )}
-                {!label && r.center && <span>{r.zone.slice(0, 2)}中心</span>}
+                {!label && r.center && <span>{model.waterOnly ? compact(r.name) : r.zone.slice(0, 2) + '中心'}</span>}
               </button>
             )
           })}
@@ -593,13 +596,12 @@ export function CityMap({
             {compact(hovered.name)}　{hovered.town}
           </b>
           <span>
-            {hovered.center ? '处置单位' : '液位 ' + (hovered.level ?? '—') + '%'}　{hovered.batch.length}{' '}
-            批　{hovered.alarms.length} 单预警
+            {hovered.center ? '处置单位' : '液位 ' + (hovered.level ?? '—') + '%'}　{model.waterOnly ? hovered.water.length + ' 单' : hovered.batch.length + ' 批'}　{hovered.alarms.length} 单预警
           </span>
         </div>
       )}
       {!planning && !active.length && <div className="ds-zero">当前图层或筛选下没有点位</div>}
-      {mode === 'forecast' && (
+      {mode === 'forecast' && (!model.waterOnly || model.rows.some(r=>r.week!=null)) && (
         <div className="ds-strategy">
           {['液位', '周预测'].map((tab) => (
             <button key={tab} aria-pressed={loadTab === tab} onClick={() => setLoadTab(tab)}>
@@ -630,7 +632,7 @@ export function CityMap({
               <Icon name="Building2" size={14} />
               处置
             </span>
-            {mode === 'overview' && !historyTrip && (
+            {mode === 'overview' && !historyTrip && !model.waterOnly && (
               <>
                 <span className="dc-moving">
                   <Icon name="Truck" size={14} />
@@ -675,7 +677,7 @@ export function CityMap({
             {mode === 'dispatch' && (
               <span>
                 <i className="gold" />
-                待派车
+                待调度
               </span>
             )}
             {mode === 'device' && (
@@ -686,8 +688,8 @@ export function CityMap({
             )}
             {mode === 'water' && (
               <span>
-                <i className="red" />
-                联单量差
+                <i className="gold" />
+                现场偏差
               </span>
             )}
           </div>

@@ -299,7 +299,6 @@ export function FleetPanel({
 
 export function WaterPanel({ hideModule, model, month, setMonth, totals, focus, mode, changeMode }) {
   const tickets = [...totals.waiting, ...totals.gaps, ...totals.matched]
-  const estimated = model.waterOutlook.filter((row) => row.pickupWeekT != null)
   return (
     <section className="ds-panel ds-water">
       <Head onHide={() => hideModule('water')} icon="Droplets" title="废水转移" href={'balance/' + month}>
@@ -339,12 +338,6 @@ export function WaterPanel({ hideModule, model, month, setMonth, totals, focus, 
         </span>
       </div>
       <div className="ds-scroll">
-        {model.waterOutlook.length > 0 && (
-          <a className="ds-row dw-water-next" href="#balance" title="按业务日次日起七天，查看各企业近月收运记录与测算依据">
-            <div><strong>未来 7 日收运参考</strong><b>{estimated.length ? amount(total(estimated, 'pickupWeekT')) + ' 吨' : '待核对'}</b></div>
-            <p>{estimated.length}/{model.waterOutlook.length} 家可测算 · 查看企业月报依据 →</p>
-          </a>
-        )}
         {tickets.length ? (
           tickets.map((t) => (
             <button
@@ -695,7 +688,7 @@ export function Details({
                         {s.code}　{s.storage}　{s.capacity} 吨
                       </p>
                       <p>
-                        液位 {s.level}%　用水 {s.water} m³
+                        液位 {s.level}%
                       </p>
                       <Bar percent={s.level} color={s.level >= 85 ? 'red' : 'aqua'} />
                       <p>

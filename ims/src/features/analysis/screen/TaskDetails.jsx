@@ -3,7 +3,7 @@ import { csv } from '../../../components/operations/download'
 import { offerAssignment } from '../../logistics/actions/assignment'
 import { driverNext, driverRecord } from '../../logistics/actions/driver'
 import { openReceipt } from '../../logistics/actions/receipt'
-import { canBook, canProcess, workflow } from '../../logistics/domain/stages'
+import { canBook, canDispatch, canProcess, workflow } from '../../logistics/domain/stages'
 import { bestPlan, useDispatchPlan } from '../../logistics/domain/useDispatchPlan'
 import { amount, compact, total } from './screenData'
 import { auditTrail, evidenceLabel, exportTable, taskEta } from './taskCenterData'
@@ -68,7 +68,7 @@ function DispatchAction({ row, c, startPlan }) {
   const eta = group && taskEta(row, group)
   const estimate = group?.serviceBreakdown.find((item) => item.id === row.id)
   const shared = group?.order.filter((id) => id !== row.id)
-  const canAssign = c.can('调度员')
+  const canAssign = canDispatch(c, row)
   const conflict = (plan || output?.plans[0])?.checks.find((item) => item.hard && item.status === '不通过')
   function confirm() {
     if (!canAssign || !group || output.version !== c.version) return
@@ -147,7 +147,7 @@ function DispatchAction({ row, c, startPlan }) {
         <button className={!canAssign ? 'tc-primary' : ''} onClick={() => startPlan([row.id])}>
           查看方案
         </button>
-        {canBook(c) && <button onClick={() => c.next('rebook', row.id)}>调整预约</button>}
+        {canBook(c, row) && <button onClick={() => c.next('rebook', row.id)}>调整预约</button>}
       </div>
     </>
   )
@@ -196,7 +196,7 @@ function WorkflowAction({ row, c, openBatch }) {
         )}
         {active && <button onClick={() => openBatch(row)}>跟踪运输</button>}
         {driver && <button onClick={() => driverRecord(c, row, '异常')}>上报异常</button>}
-        {row.status === '已派车' && c.can('调度员') && (
+        {row.status === '已派车' && canDispatch(c, row) && (
           <button onClick={() => offerAssignment(row, c, true)}>改派车辆</button>
         )}
         {row.received != null && <button onClick={() => openReceipt(row, c)}>查看回单</button>}
@@ -232,7 +232,7 @@ function CurrentAction({ row, c, startPlan, openBatch, openRisk }) {
           <strong>准入待补</strong>
           <p>{row.evidence.preflight.join(' · ')}</p>
           <a href={'#governance/'+row.id}>核对缺件与办理岗位 →</a>
-          {canBook(c)&&<button onClick={()=>c.next('rebook',row.id)}>调整预约</button>}
+          {canBook(c, row)&&<button onClick={()=>c.next('rebook',row.id)}>调整预约</button>}
         </> : <DispatchAction {...{ row, c, startPlan }} />
       ) : (
         <WorkflowAction {...{ row, c, openBatch }} />

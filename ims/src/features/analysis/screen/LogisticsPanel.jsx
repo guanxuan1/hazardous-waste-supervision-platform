@@ -1,5 +1,5 @@
 import { Icon } from '../../../components/icons/Icon'
-import { canBook, canProcess, workflow } from '../../logistics/domain/stages'
+import { canBook, canDispatch, canProcess, workflow } from '../../logistics/domain/stages'
 import { vehicleLoad } from '../../logistics/components/VehicleLoad'
 import { canCombine } from '../../logistics/domain/vehiclePlans'
 import { offerAssignment } from '../../logistics/actions/assignment'
@@ -92,7 +92,7 @@ export function BatchPanel({
   const waiting = row.status === '待派车'
   const next = driver ? driverNext(row) : ''
   const allowDriver = driver && c.can('驾驶员')
-  const schedule = c.can('调度员')
+  const schedule = canDispatch(c, row)
   const alerts = model.issues.filter((a) => a.batch === row.id || a.source === row.id)
   const available = vehicles && !vehicles.data ? null : options?.available
   const companions = waiting && available ? model.queue.filter((r) => canCombine(row, r, options.options)) : []
@@ -103,7 +103,7 @@ export function BatchPanel({
   const footer = (
     <>
       <button onClick={() => c.detail(row.id)}>记录与凭证</button>
-      {waiting && canBook(c) && <button onClick={() => c.next('rebook', row.id)}>调整预约</button>}
+      {waiting && canBook(c, row) && <button onClick={() => c.next('rebook', row.id)}>调整预约</button>}
       {driverStep && (
         <button className="ds-run" onClick={() => driverRecord(c, row, next)}>
           {next}

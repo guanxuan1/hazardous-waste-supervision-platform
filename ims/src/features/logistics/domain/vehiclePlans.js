@@ -26,6 +26,7 @@ export function activeLoads(batches, plate, currentId) {
 // Always derive available payload from the current manifest and uncompleted journeys.
 export function vehiclePlans(r, c, verified) {
   return c.data.vehicles
+    .filter(v => !r.canDispatch || c.dispatchPlates?.includes(v.plate))
     .map((v) => {
       const busy = activeLoads(c.data.batches, v.plate, r.id)
       const remain = +(

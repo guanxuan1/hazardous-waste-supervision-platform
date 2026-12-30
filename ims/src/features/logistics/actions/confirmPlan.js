@@ -17,7 +17,7 @@ export function confirmPlan(c, plan, controls) {
       },
     ],
     async ({ note }) => {
-      if (!c.can('调度员')) throw Error('请由调度员办理派车')
+      if (!c.can('调度员') && !groups.every(g => g.rows.every(row => row.canDispatch))) throw Error('请由调度员办理派车')
       return await controls.apply(note)
     },
     '确认派车',

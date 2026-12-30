@@ -1,0 +1,69 @@
+.ds-screen.d1-dispatch {
+  padding:14px 18px 8px;gap:12px;--d1-rule:#244959;
+  & > header, & .d1-stages, & .d1-map nav, & h1 {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  & h1 {font-size:20px;white-space:nowrap}
+  & :is(header,nav,aside,.d1-stages) :is(select,input,button) {cursor:pointer;padding:8px 14px;border-radius:7px;border:1px solid var(--d1-rule);background:#0e2534;display:flex;align-items:center;gap:6px;justify-content:center}
+  & > header input {cursor:text;width:clamp(160px,18vw,400px)}
+  & > header > button {white-space:nowrap}
+  & > header > button[aria-label] {padding:9px}
+  & .d1-spaces {display:flex;margin-right:auto;border:1px solid var(--d1-rule);padding:3px;gap:3px;border-radius:9px}
+  & .d1-spaces button {border-color:transparent;background:transparent;padding:6px 10px;white-space:nowrap}
+  & :is(header,nav,aside,.d1-stages) button:is(:hover,[aria-pressed=true],[aria-current=page]),
+  & .d1-extra[data-active=true] {color:#85ffed;border-color:#3dbfb6;background:#104248}
+  & .d1-extra {align-self:stretch}
+  & .d1-stage-picker {display:none}
+  & .d1-stages button {flex:1;min-width:max-content;color:#b4cddc;font-size:14px;gap:10px}
+  & .d1-stages strong {font-size:22px;color:var(--aqua);font-variant-numeric:tabular-nums}
+  & .d1-map-grid {min-height:0;flex:1;display:grid;grid-template-columns:clamp(270px,23vw,440px) minmax(0,1fr);gap:14px}
+  & .d1-map-grid.map-only {grid-template-columns:minmax(0,1fr)}
+  & .d1-map-grid aside[hidden] {display:none}
+  & :is(aside,.d1-map) {border:1px solid var(--d1-rule);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;min-height:0;background:#0c2231}
+  & aside>div:first-child {display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--d1-rule);padding:12px 16px;gap:6px;font-size:15px}
+  & .d1-stop-list {overflow:auto;padding:10px;overscroll-behavior:contain}
+  & .d1-stop-list button {width:100%;align-items:stretch;flex-direction:column;text-align:left;padding:13px 14px;background:#102d3d;margin-bottom:9px}
+  & .d1-stop-list :is(span,small) {color:var(--muted);font-size:13px;display:flex;justify-content:space-between;gap:5px;flex-wrap:wrap}
+  & .d1-stop-list em {color:var(--aqua);font-weight:550}
+  & .d1-stop-list strong {font-size:15px}
+  & .d1-map nav {gap:3px;padding:6px;border-top:1px solid var(--d1-rule)}
+  & .d1-map nav button {flex:1;white-space:nowrap;min-width:max-content;border-color:transparent;padding:8px}
+  & .d1-map .ds-map {background:#091c29}
+  & footer {color:var(--muted);font-size:12px;text-align:right}
+}
+@media (max-width:1200px) {
+  .ds-screen.d1-dispatch {
+    & > header {gap:7px}
+    & > header :is(select,input,button) {padding-inline:8px}
+    & > header input {min-width:145px;flex:1;max-width:240px}
+    & .d1-spaces button {padding-inline:6px}
+    & .d1-stages {gap:6px}
+    & .d1-stages button {padding-inline:8px;gap:5px}
+  }
+}
+@media (max-width:980px) {
+  .ds-screen.d1-dispatch {
+    & .d1-spaces {order:1;flex:1 0 100%}
+    & .d1-spaces button {flex:1}
+    & > header > :is(span,select) {margin-right:auto}
+  }
+}
+@media (max-width:650px) {
+  .ds-screen.d1-dispatch {
+    & > header input, & > header > button:not([aria-label]) {order:2}
+    & > header input {max-width:none;min-width:0}
+    & > header select {max-width:42vw}
+    & .d1-spaces button {padding:8px 1px;font-size:clamp(11px,3vw,13px)}
+    & .d1-stages > :is(button,select) {display:none}
+    & .d1-stage-picker {display:flex;align-items:center;gap:10px;flex:1}
+    & .d1-stage-picker select {flex:1}
+  }
+}
+@media (max-width:850px) {
+ .ds-screen.d1-dispatch {padding:9px;overflow:auto;display:block}
+ .ds-screen.d1-dispatch .d1-map-grid {display:flex;flex-direction:column-reverse;gap:9px}
+ .ds-screen.d1-dispatch .d1-map {min-height:440px}
+ .ds-screen.d1-dispatch aside {max-height:65vh}
+ .ds-screen.d1-dispatch .d1-stages {margin-block:10px;gap:5px}
+ .ds-screen.d1-dispatch .d1-stages button {font-size:12px;padding:5px 8px}
+ .ds-screen.d1-dispatch h1 {font-size:17px}
+ .ds-screen.d1-dispatch .d1-map nav button {font-size:12px;flex-basis:29%}
+}

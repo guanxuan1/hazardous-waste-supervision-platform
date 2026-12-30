@@ -1,3 +1,4 @@
+import { groupTrips, manifests, tonnes, waterTotals as summarizeWater } from '../../workspace/waterTotals'
 import { cityPoint, points, shortest, isCity } from '../../logistics/domain/roadNetwork.js'
 import { previewTrip } from '../../logistics/domain/tripState.js'
 import { routePlan, tripPercent, sitePoint } from '../../logistics/domain/routePlan.js'
@@ -34,9 +35,8 @@ function position(c, center, site, city) {
 }
 const active = (b) => b.status === '已派车' || b.status === '在途'
 const mismatch = (d) =>
-  d.collected != null &&
-  d.received != null &&
-  Math.round(d.collected * 1000) !== Math.round(d.received * 1000)
+  d.collected != null && d.amount != null &&
+  Math.round(d.collected * 1000) !== Math.round(d.amount * 1000)
 const includes = (c, r) => c.name === r.company || c.name === r.destination
 
 // Prefer the origin of a matched task over its receiving center.
@@ -88,7 +88,7 @@ export function buildModel(snapshot, zone) {
     .sort((a, b) => (a.submittedAt || a.date || '').localeCompare(b.submittedAt || b.date || '') || a.id.localeCompare(b.id))
   const waiting = pickups.filter((r) => r.status === '转移中' && r.received == null)
   const gaps = pickups.filter(mismatch)
-  const tickets = [...waiting, ...gaps, ...pickups.filter((r) => !waiting.includes(r) && !gaps.includes(r))]
+  const tickets = [...new Set([...waiting, ...gaps, ...pickups])]
   const rows = companies.filter(inZone).map((c) => {
     const own = (r) => r.company === c.name
     const related = (r) => includes(c, r)
@@ -117,7 +117,7 @@ export function buildModel(snapshot, zone) {
       c.industry,
       c.address,
       ...batch.flatMap((b) => [b.id, b.plate, b.manifest, b.receipt, b.waste, b.driver]),
-      ...docs.flatMap((w) => [w.id, w.manifestNo, w.reference, w.plate, w.waterType]),
+      ...docs.flatMap((w) => [w.id, w.tripNo, w.receipt, w.manifestNo, w.reference, w.plate, w.waterType]),
       ...[...labs, ...hardware, ...alarms, ...agreements].flatMap((x) => [x.name, x.id]),
     ]
       .join(' ')
@@ -180,7 +180,6 @@ export function buildModel(snapshot, zone) {
     gaps,
     hardware,
     today,
-    waterOutlook: snapshot.waterOutlook?.rows.filter(inZone) ?? [],
     version: snapshot.version,
     zones: [
       ...new Set([...companies, ...batches, ...forecast.rows].map((r) => r.zone).filter(Boolean)),
@@ -199,14 +198,13 @@ export function buildModel(snapshot, zone) {
 }
 
 export function waterTotals(tickets, month) {
-  const collected = tickets.filter((t) => t.collectDay?.startsWith(month))
-  const received = tickets.filter((t) => t.receiveDay?.startsWith(month))
+  const { stops, received } = summarizeWater(tickets, month)
   return {
-    inflow: total(collected, 'collected'),
-    received: total(received, 'received'),
-    waiting: collected.filter((t) => t.received == null),
-    gaps: received.filter(mismatch),
-    matched: received.filter((t) => t.received != null && t.collected != null && !mismatch(t)),
+    inflow: tonnes(stops, 'collected'),
+    received: tonnes(received, 'received'),
+    waiting: stops.filter((t) => t.received == null),
+    gaps: stops.filter(mismatch),
+    matched: stops.filter((t) => t.amount != null && !mismatch(t)),
   }
 }
 
@@ -233,9 +231,35 @@ export function recordedTrip(snapshot, id) {
 }
 
 export function waterRoute(t) {
-  if (!located(t.company) || !located(t.destination)) return null
-  const leg = shortest(cityPoint(t.company), cityPoint(t.destination), 'km')
-  return { ...t, km: leg.km, mins: leg.mins, path: leg.via.map((i) => points[i]), kind: 'water' }
+  return waterLeg(t, t.destination)
+}
+
+function waterLeg(t, target) {
+  if (!located(t.company) || !located(target) || cityPoint(t.company) === cityPoint(target)) return null
+  const leg = shortest(cityPoint(t.company), cityPoint(target), 'km')
+  return { ...t, target, km: leg.km, mins: leg.mins, path: leg.via.map((i) => points[i]), kind: 'water' }
+}
+
+// Follow the assigned sequence. Selecting one stop should not create a fictitious direct trip.
+export function dispatchPaths(tickets, selected) {
+  const ids = new Set(selected.filter(t => t.plate && t.status !== '已接收').map(t => t.id))
+  return groupTrips(tickets.filter(t => t.plate && ['待转移','转移中'].includes(t.status)))
+    .flatMap(({stops}) => stops.map((t,i) => {
+      if (!ids.has(t.id)) return null
+      const next = stops[i + 1]
+      if (next && Number(next.stopIndex) !== Number(t.stopIndex) + 1) return null
+      return waterLeg(t, next?.company || t.destination)
+    })).filter(Boolean)
+}
+
+// Keep map counts, point labels and highlighted paths on the same filtered set as the list.
+export function waterMap(model, selected) {
+  const tickets = manifests(selected)
+  const rows = model.rows.map(point => {
+    const water = tickets.filter(t => includes(point,t))
+    return { ...point, water, transferring: water.filter(t => t.status==='转移中'), diff: water.filter(mismatch) }
+  })
+  return { ...model, waterOnly:true, rows, byName:new Map(rows.map(r=>[r.name,r])) }
 }
 
 export const routeColor = (i) => ['#ffc162', '#59ead0', '#acb7ff', '#73c9ff', '#ff9985'][i % 5]

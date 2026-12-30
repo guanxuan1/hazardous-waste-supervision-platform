@@ -230,6 +230,7 @@ function Planner({ snapshot, current, model, scene, actions, openTasks }) {
   const [initial] = useState(resume?.ids ?? all)
   const ids = scene.state.ids ?? initial
   const selected = ids.map((id) => byId.get(id)).filter(Boolean)
+  const canConfirm = c.can('调度员') || (selected.length > 0 && selected.every(row => row.canDispatch))
   const changed = selected.length !== ids.length
   const active = ids.includes(focusId) ? focusId : selected[0]?.id
   const options = { plate, ordered, weights }
@@ -259,7 +260,7 @@ function Planner({ snapshot, current, model, scene, actions, openTasks }) {
           ? '正在计算三套方案…'
           : blocked
             ? '无法派车 · ' + (plan?.reasons.join('、') || '请检查约束')
-            : !c.can('调度员')
+            : !canConfirm
               ? '只读预演 · 调度员可确认派车'
               : groups.some((g) => g.order.length > g.added.length)
                 ? '合并后将更新同车站序，请核对执行顺序。'
@@ -331,7 +332,7 @@ function Planner({ snapshot, current, model, scene, actions, openTasks }) {
     c.toast('已恢复本标签页的预演，尚未派车。')
   }
   function confirm() {
-    if (blocked || actions.pending || output.version !== c.version || !c.can('调度员')) return
+    if (blocked || actions.pending || output.version !== c.version || !canConfirm) return
     const normalized = batchPlan(c, selected, output).plans[metric]
     confirmPlan(c, normalized, {
       changes: [
@@ -376,7 +377,7 @@ function Planner({ snapshot, current, model, scene, actions, openTasks }) {
           <PlanningMap {...{ model, scene, output, selected, active, focus, metric, choose, groups }} />
           <PlanResult
             {...{ plan, output, selected, metric, choose, best, message, save, retry, confirm }}
-            disabled={blocked || actions.pending || !c.can('调度员')}
+            disabled={blocked || actions.pending || !canConfirm}
           />
           <div className="pc-row">
             <small>路线及限行数据为模拟，正式派车前请核对。</small>

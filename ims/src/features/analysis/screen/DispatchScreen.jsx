@@ -1,3 +1,4 @@
+import { canDispatch } from '../../logistics/domain/stages'
 import { businessEnd } from '../../../router/audience'
 import { useState, useMemo, useEffect, useLayoutEffect } from 'react'
 import { Accounts } from '../../../layouts/dialogs/Accounts'
@@ -107,7 +108,7 @@ export function DispatchScreen({ snapshot, current, entry, renderNavigation, ine
   const totals = waterTotals(model.tickets, month)
   const selected = useMemo(() => model.queue.filter((r) => ids === null || ids.includes(r.id)), [model, ids])
   const row = selection?.work === 'batch' ? snapshot.data.batches.find((b) => b.id === selection.id) : null
-  const vehicles = useVehicles(row?.status === '待派车' && c.can('调度员') ? row.id : '', snapshot.version)
+  const vehicles = useVehicles(row?.status === '待派车' && canDispatch(c, row) ? row.id : '', snapshot.version)
   const options = useMemo(() => batchRoutes(row, snapshot, vehicles?.data), [row, snapshot, vehicles?.data])
   const routeMetric = selection?.metric || (row?.status === '待派车' ? options?.available?.trip?.metric || row.routeMetric || 'km' : undefined)
   function changeView(area, stage = '') {

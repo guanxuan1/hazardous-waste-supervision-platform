@@ -1,4 +1,6 @@
 import { btn, esc, fmt, kv } from '../../../components/operations/ui.js'
+import { demoForm, isDemo } from '../../traceability/demo-pc.js'
+import { canDispatch } from '../domain/stages.js'
 import { info, tons } from '../components/shared.js'
 import { vehicleLoad } from '../components/VehicleLoad.js'
 import { vehiclePlans } from '../domain/vehiclePlans.js'
@@ -41,10 +43,10 @@ function conflicts(blocked, canAssign) {
   </details>`
 }
 
-export async function offerAssignment(r, c, reassign = false) {
+export async function offerAssignment(r, c, reassign = false, alternatives = false) {
   if(r.evidence?.preflight?.length) return c.modal('暂不可派车 · '+r.id,
     '<p>'+esc(r.evidence.preflight.join('、'))+'</p><a class="btn primary" href="#governance/'+encodeURIComponent(r.id)+'">核对准入条件</a>')
-  if (!c.can('调度员')) return c.toast('请由调度员办理')
+  if (!canDispatch(c, r)) return c.toast('请由调度员办理')
   const label = reassign ? '改派' : '派车'
   const title = label + ' · ' + r.id
   c.modal(title, '<p role="status" data-vehicle-check>正在核对车辆、站序、预约窗口和司机工时…</p>')
@@ -93,6 +95,22 @@ export async function offerAssignment(r, c, reassign = false) {
   }
   const eligible = options.filter((o) => !o.problems.length)
   const blocked = options.filter((o) => o.problems.length)
+  const mobile = eligible.find(o => o.v.plate === c.demoDriverPlate)
+  if (isDemo(c,r) && !reassign && !alternatives && mobile) {
+    const { v, trip, busy, remain } = mobile
+    const note = '东莞测试版 · 选用已接入的移动端司机和车辆，核对配载与预约时段'
+    return demoForm(c, '确认派车 · '+r.id, [],
+      () => c.act('assign', 'batches', r.id, {
+        plate:v.plate, driver:v.driver, previewModel:verified.model, metric:trip.metric, note,
+      }), '确认派车', () => [
+        v.plate+' · '+v.driver+' · 司机移动端',
+        r.company+' → '+r.destination,
+        r.slot+' · '+r.waste+' '+tons(r.amount),
+        '装载后 '+tons(+r.amount + +v.capacity - remain)+' / '+tons(v.capacity)+
+          (busy.length ? ' · 与 '+busy.map(b => b.id).join('、')+' 拼车' : ''),
+        summary(trip),
+      ], [], { label:'查看其他车辆及冲突', open:() => offerAssignment(r,c,false,true) })
+  }
   const tripDetails = kv([
     ['企业', r.company],
     ['收运量', tons(r.amount) + ' · ' + r.code],
