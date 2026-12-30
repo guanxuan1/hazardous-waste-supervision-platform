@@ -279,7 +279,7 @@ try {
     }
     if(accountId==='demo06'){
       const scoped=await read()
-      assert.ok(scoped.data.batches.every(r=>r.zone===scoped.current.zone))
+      assert.deepEqual(new Set(scoped.data.batches.map(r=>r.zone)),new Set(["东部园区","西部园区","北部园区"]))
     }
   }
   for(const profile of profiles) {
@@ -290,11 +290,11 @@ try {
   assert.deepEqual(errors,[])
   if(output) await writeFile(join(output,'核验结果.json'),JSON.stringify({
     testedAt:new Date().toISOString(),temporary:true,profiles,browserErrors:errors,
-    checks:['原页面四端切换已移除','账号对应菜单及工作台','分局辖区隔离','同端菜单一致，驾驶员可补证、无权发起对账',
+    checks:['原页面四端切换已移除','账号对应菜单及工作台','分局全市可见','同端菜单一致，驾驶员可补证、无权发起对账',
       '批次检索和计量','企业收件箱原位办理','390 像素首页不横向溢出','矩阵版本冻结及 15 节点校验',
       '8 笔单据补证前 3 吨、补证后 4 吨，SQL 独立复算','重复补证拦截和对账确认','CSV 及七项指标'],
   },null,2))
-  console.log('通过四端登录、辖区隔离、矩阵版本冻结、15 节点校验、8 批 3 吨 → 补证 4 吨、重复拦截、SQL 复算、CSV、七指标和移动端核查')
+  console.log('通过四端登录、全市可见、矩阵版本冻结、15 节点校验、8 批 3 吨 → 补证 4 吨、重复拦截、SQL 复算、CSV、七指标和移动端核查')
 } catch (err) {
   console.error(err)
   if(browser)console.error((await browser.contexts()[0].pages()[0].locator('body').innerText()).slice(0,400))

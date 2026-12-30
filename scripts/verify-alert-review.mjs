@@ -51,18 +51,12 @@ await withReviewSession(async ({ read, request, base, sessions, login }) => {
   const inspect = { owner: '核查员', note: '现场核实企业记录和原始磅单' }
   const review = { basis: '复核原始磅单和电子回执', conclusion: '材料一致', account: '伪造', time: '旧时间' }
   const zone = get(issue).zone
-  // The seed ticket belongs to a different jurisdiction. Switch the demo accounts only after checking isolation.
-  assert.equal(get(issue, await read(inspector)), undefined)
-  assert.equal(get(issue, await read(reviewer)), undefined)
-  await act(inspector, 'inspect', issue, inspect, 403)
-  await act(reviewer, 'close', issue, review, 403)
   for (const account of [inspector, reviewer]) {
-    const { id } = state.data.users.find((u) => u.account === account)
-    await request(admin, { version: state.version, action: 'save', key: 'users', id, fields: { zone } })
-    state = await read(admin)
-    await login(account)
-    assert.equal(get(issue, await read(account)).zone, zone)
+    const view = await read(account)
+    assert.notEqual(view.current.zone, zone)
+    assert.equal(get(issue, view).zone, zone)
   }
+  await act(reviewer, 'inspect', issue, inspect, 403)
   await act(inspector, 'close', issue, review, 403)
   await act(reviewer, 'close', issue, { note: '不能跳过依据及结论' }, 400)
   await act(reviewer, 'return', issue, { basis: review.basis, conclusion: ' ' }, 400)
@@ -84,7 +78,7 @@ await withReviewSession(async ({ read, request, base, sessions, login }) => {
   assert.match(decision.receipt, /HZ-2612-086/)
   assert.ok(state.data.logs.some((l) => l.target === issue && l.action === '复核办结'
     && l.account === reviewer && l.note.includes(review.basis) && l.note.includes(review.conclusion)))
-  assert.equal(get(issue, await read('demo02')), undefined)
+  assert.equal(get(issue, await read('demo02')).status, '已办结')
   const visible = get(issue, await read(company)).reviews[0]
   assert.equal(visible.conclusion, review.conclusion)
   assert.equal(visible.basis, undefined)
@@ -129,7 +123,7 @@ await withReviewSession(async ({ read, request, base, sessions, login }) => {
   const alert = state.data.alerts.find((r) => r.batch === batch && r.type === '账实偏差')
   assert.equal(alert.evidencePack.referralEligible, true)
   assert.equal(alert.status, '待核查')
-  assert.equal(get(alert.id, await read('demo02')), undefined)
+  assert.equal(get(alert.id, await read('demo02')).status, '待核查')
   assert.equal(get(alert.id, await read(company)).evidencePack, undefined)
   await act(inspector, 'inspect', alert.id, inspect)
   if (process.argv.includes('--browser')) await verifyForm(base, sessions.get(reviewer), alert.id)

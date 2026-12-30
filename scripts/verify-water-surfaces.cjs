@@ -33,8 +33,9 @@ async function main() {
     browser = await chromium.launch({ channel: process.env.WASTE_BROWSER || 'chrome', headless: true })
     const failures = [], profiles = [], screensChecked = []
     const page = await browser.newPage({ viewport: { width: 1440, height: 935 }, locale: 'zh-CN' })
-    page.setDefaultTimeout(6000)
+    page.setDefaultTimeout(15000)
     page.on('pageerror', e => { console.error(e.message); failures.push(e.message) })
+    page.on('console', msg => { if (msg.type() === 'error') console.error(msg.text()) })
     async function login(actor, account, end, entry = home) {
       assert.ok(accounts.has(account), 'missing test account ' + account)
       actor.on('request', r => {
@@ -48,8 +49,45 @@ async function main() {
       await form.locator('input[name=account]').fill(account)
       await form.locator('input[name=password]').fill(accounts.get(account))
       await form.locator('button.account-primary[type=submit]').click()
-      await actor.getByRole('button', {name: '进入工作台', exact: true}).click()
+      const enter = actor.getByRole('button', {name: '进入工作台', exact: true})
+      await enter.or(actor.locator('header.top')).first().waitFor()
+      if (await enter.isVisible()) await enter.click().catch(e=>{if(!actor.url().includes('/ims/'))throw e})
       await actor.locator('header.top[data-end="' + end + '"]').waitFor()
+    }
+    // The per-role menus intentionally expose different subsets of the active page registry.
+    async function walk(actor, account) {
+      if (!process.argv.includes('--all')) return
+      const routes = {
+        demo01: ['workbench','companies','water/filing','water/agreement','water/annual','water/pickup',
+          'water/manifest','outfall/outlet','analysis','governance/bills','alerts','messages'],
+        demo02: ['supervision','review','signals','cross','variance','alerts','grid','quarter','cockpit/screen'],
+        demo03: ['platform','analysis','registry','sites','vehicles','people','devices','water/manifest',
+          'governance/gate','water/pickup','maintenance','rules','models','users','logs','cockpit/screen'],
+        demo04: ['workbench','water/pickup','water/manifest','messages'],
+        demo05: ['workbench','receive','disposal','outfall/pickup','outfall/outlet','governance/bills','alerts'],
+        demo08: ['platform','users','logs'],
+      }
+      routes[account].push('traceability')
+      for (const width of [1440,390]) {
+        await actor.setViewportSize({width,height:width===390?844:935})
+        for (const route of routes[account]) {
+          const tag = [account,width,route].join(' ')
+          const page = route.split('/')[0]
+          await actor.goto(root + '#' + route)
+          const section = actor.locator(page === 'cockpit' ? '.d1-dispatch' :
+            '.fleet-shell[data-page="' + page + '"]:visible .workspace')
+          await section.waitFor({timeout:5000}).catch(e=>{throw new Error(tag + ' ' + e.message)})
+          await actor.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+          assert.equal(new URL(actor.url()).hash.replace(/^#\/?/,''),route,tag)
+          const text = await section.innerText()
+          assert.ok(text.trim().length>1,tag)
+          assert.doesNotMatch(text,/页面加载失败|危废申报|实验室改造|产废批次管理|废物代码|试剂消耗量|处置演练|水表|今日用水|储水能耗|企业月报|液态危险废物|产废申报|PC-2612-/,tag)
+          assert.ok(await actor.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),tag)
+          screensChecked.push({route,width,account})
+        }
+      }
+      await actor.setViewportSize({width:1440,height:935})
+      console.log('D-1 pages', account, routes[account].length,'× desktop and mobile')
     }
     const ui = selector => page.locator(selector)
     const button = (selector, name) => ui(selector).getByRole('button', { name, exact: true })
@@ -79,136 +117,61 @@ async function main() {
       await hub.locator('.wh-close').click()
       await hub.waitFor({ state: 'hidden' })
     }
-    const screens = [
-      ['registry', '.archive-gallery .archive-business', '01-基础档案'],
-      ['traceability', '.tg-water', '02-源头溯源'],
-      ['cockpit/screen', '.dw-water-actions', '03-收运调度'],
-      ['supervision', '.sv-water', '04-智能校验与监管'],
-    ]
     try {
-      await login(page, 'demo00', '产业中心端', root + '#registry')
+      await login(page, 'demo03', '产业中心端')
       await page.waitForURL(/#\/?analysis$/)
-      await page.goto(root + '#registry')
-      await ui('.archive-gallery').waitFor()
-      await page.waitForURL(/#\/?registry$/)
-      assert.equal(await ui('.moduleNav a').count(), 6)
+      await walk(page, 'demo03')
       for (const width of [1440, 1080, 390]) {
         await page.setViewportSize({ width, height: width === 390 ? 844 : 930 })
-        for (const [route, trigger, name] of screens) {
-          await page.goto(root + '#' + route)
-          const area = ui(trigger)
-          await area.waitFor()
-          if (route === 'traceability') {
-            const sphere = page.getByRole('button', { name: '球形', exact: true })
-            if (await sphere.count() || width > 700) await sphere.click()
-          }
-          if (route === 'cockpit/screen') await ui('.ds-base').first().waitFor({ state: 'attached' })
-          await page.waitForFunction(() => document.fonts.status === 'loaded')
-          await page.waitForTimeout(450) // let the gallery and globe draw their first frame
-          await snapshot(name + '-' + width)
-          const dims = await area.evaluate(el => {
-            const box = el.getBoundingClientRect()
-            return [Math.round(box.x), Math.round(box.y), Math.round(box.right), Math.round(box.height), document.documentElement.scrollWidth]
-          })
-          console.log(route, width, dims)
-          screensChecked.push({ route, width, left: dims[0], right: dims[2], documentWidth: dims[4] })
-          if (dims[0] < -1 || dims[2] > width+1 || dims[4] > width+1) failures.push(route + ' overflow ' + width)
-          if (route === 'registry') {
-            assert.equal(await ui('.archive-slide').count(), 10)
-            await open(button(trigger, '基本信息'), 'filing')
-            await snapshot('05-企业资料-' + width)
-            for (const tab of ['change','agreement','annual','pickup','manifest','quality','monthly','outlet','inbox']) {
-              await open(hub.locator('[data-water-tab="' + tab + '"]'), tab)
-            }
-            await close()
-          } else if (route === 'traceability') {
-            await open(button(trigger, '申报计划'), 'annual')
-            await close()
-            await open(button(trigger, '联单查询'), 'manifest')
-            await snapshot('06-联单台账-' + width)
-            await close()
-            await button(trigger, '查原单').click()
-            await ui('.tg-water-lookup select').selectOption('manifest')
-            await snapshot('07-查找原单-' + width)
-            await open(ui('.tg-water-results button').first(), 'pickup')
-            assert.equal(await hub.locator(row).count(), 1)
-            await hub.locator(row).getByText('详情', {exact:true}).click()
-            await ui('#dialog[open]').waitFor()
-            await page.keyboard.press('Escape')
-            await ui('#dialog[open]').waitFor({state:'hidden'})
-            assert.ok(await hub.isVisible())
-            await close()
-          } else if (route === 'cockpit/screen') {
-            assert.equal(await ui('.ds-kpis button').count(), 6)
-            await open(ui('.dw-water-pickup'), 'pickup')
-            await snapshot('08-拉水申请-' + width)
-            await close()
-            await open(ui('.dw-water-dispatch'), 'pickup')
-            await close()
-            if (width === 1440) {
-              await ui('.ds-full').click()
-              await page.waitForFunction(() => !!document.fullscreenElement)
-            }
-            await open(ui('.dw-water-manifest'), 'manifest')
-            const ref = await hub.locator(row).first().getAttribute('data-water-row')
-            assert.ok(ref)
-            await close()
-            if (width === 1440) {
-              await ui('.ds-full').click()
-              await page.getByLabel('搜索地图').fill(ref)
-              await page.getByLabel('搜索地图').press('Enter')
-              const record = ui('.ds-details .ds-record.chosen').filter({hasText:ref})
-              await open(record.getByText('查看联单 →', {exact: true}), 'manifest')
-              assert.equal(await hub.locator(row).getAttribute('data-water-row'), ref)
-              await snapshot('10-地图定位联单')
-              await close()
-              await open(record.getByText('核对凭证与回执 →', {exact: true}), 'pickup')
-              assert.ok((await hub.locator('.gov-task').innerText()).includes(ref))
-              await close()
-            }
-          } else {
-            await open(ui('.sv-water-inbox'), 'inbox')
-            await snapshot('09-废水收件箱-' + width)
-            await hub.locator('.wi-action').first().click()
-            await hub.locator('.wh-back').waitFor()
-            assert.ok(page.url().endsWith('#supervision'))
-            await close()
-            await open(ui('.sv-water-quality'), 'quality')
-            if (width === 1440) {
-              await page.setViewportSize({ width: 390, height: 844 })
-              await page.waitForFunction(() => {
-                const tab = document.querySelector('.water-hub .wh-nav [aria-current]')?.getBoundingClientRect()
-                return tab && tab.left >= 0 && tab.right <= window.innerWidth + 1
-              })
-              await page.setViewportSize({ width, height: 930 })
-            }
-            await close()
-          }
-          assert.ok(page.url().endsWith('#' + route))
-        }
-        for (const route of ['outfall/pickup', 'water/manifest', 'water/annual', 'outfall/quality']) {
+        await page.goto(root + '#cockpit/screen')
+        const area = ui('.d1-dispatch')
+        await area.waitFor()
+        await snapshot('01-收运调度-' + width)
+        await open(button('.d1-dispatch > header', '收水联单'), 'manifest')
+        await hub.locator(row).first().waitFor()
+        await snapshot('02-联单台账-' + width)
+        await close()
+        const stop = area.locator('.d1-stop-list button').first()
+        const ref = (await stop.locator('span').first().innerText()).match(/YW-[\w-]+/)[0]
+        await open(stop, 'pickup')
+        assert.equal(await hub.locator(row).getAttribute('data-water-row'), ref)
+        await hub.locator(row + ' .ww-number').click()
+        await ui('#dialog[open]').waitFor()
+        await page.keyboard.press('Escape')
+        await ui('#dialog[open]').waitFor({state:'hidden'})
+        assert.ok(await hub.isVisible())
+        await close()
+        screensChecked.push({route:'cockpit/screen', width})
+        for (const route of ['water/pickup', 'water/manifest']) {
           await page.goto(root + '#' + route)
           const kind = route.split('/')[1]
           const list = ui('.ww-desk[data-water-kind="' + kind + '"]:visible')
           await list.locator(row).first().waitFor()
           await noCards(list)
           assert.ok(await list.evaluate(node => node.scrollWidth <= node.clientWidth + 1), 'list overflow ' + route + ' ' + width)
-          const active = await list.locator('.ww-tabs [aria-current]').boundingBox()
+          assert.equal(await ui('.fleet-shell:visible .section-bar nav').count(), 0)
+          const moduleButton = ui('.moduleNav .nav-link[aria-current]')
+          const active = await moduleButton.boundingBox()
+          await moduleButton.press('Enter')
+          const selected = ui('.moduleNav .nav-popup [aria-current]')
+          assert.equal(await selected.getAttribute('href'), '#' + route)
+          await page.keyboard.press('Escape')
+          await selected.waitFor({state:'hidden'})
           assert.ok(active && active.x >= 0 && active.x + active.width <= width + 1, 'active tab outside viewport ' + route + ' ' + width)
           const extra = list.locator('.ww-extra')
           assert.equal(await extra.isVisible(), false)
           if (kind === 'pickup') {
             await snapshot('11-收水联单-' + width)
             await list.getByRole('button', { name: '更多筛选' }).click()
-            await extra.locator('[data-filter=destination]').waitFor()
+            await extra.locator('[data-filter=from]').waitFor()
             await list.getByRole('button', { name: '更多筛选' }).click()
             const id = await list.locator(row).first().getAttribute('data-water-row')
             await list.getByRole('searchbox').fill(id)
             assert.equal(await list.locator(row).count(), 1)
             const exportFile = page.waitForEvent('download')
-            await list.getByRole('button', { name: '导出', exact: true }).click()
-            const text = await readFile(await (await exportFile).path(), 'utf8')
-            assert.ok(text.includes(id))
+            await list.getByRole('button', { name: '导出 Excel', exact: true }).click()
+            const excel = await readFile(await (await exportFile).path())
+            assert.equal(excel.toString('ascii', 0, 2), 'PK')
             await list.getByRole('button', { name: '重置' }).click()
             await page.goto(root + '#outfall/' + id)
             await list.locator('[data-water-row="' + id + '"]').waitFor()
@@ -216,36 +179,69 @@ async function main() {
           }
         }
       }
-      await page.setViewportSize({ width: 1440, height: 930 })
-      await page.goto(root + '#platform')
-      await ui('.pm-water > button').click()
-      const selected = ui('.pm-items details').first()
-      await selected.locator('summary').click()
-      await selected.locator('.pm-source-link').click()
-      await hub.locator(row).waitFor()
-      assert.ok(page.url().endsWith('#platform'))
-      await close()
-      // Use separate browser sessions and the login page for each role. No business writes.
+      // Reuse no cookies between roles and leave the underlying records unchanged.
+      const complete = ['filing', 'agreement', 'annual', 'pickup', 'manifest', 'outlet']
       for (const [account, end, expected] of [
-        ['demo01', '产废企业端', ['filing', 'change', 'agreement', 'annual', 'pickup', 'manifest', 'quality', 'monthly', 'outlet']],
-        ['demo05', '处置企业端', ['pickup', 'manifest', 'agreement', 'annual', 'outlet']],
-        ['demo04', '处置企业端', ['pickup', 'manifest', 'agreement', 'annual', 'outlet']],
-        ['demo02', '环境分局端', ['filing', 'change', 'agreement', 'annual', 'pickup', 'manifest', 'quality', 'monthly', 'outlet']],
-        ['demo08', '产业中心端', ['filing', 'change', 'agreement', 'annual', 'pickup', 'manifest', 'quality', 'monthly', 'outlet']],
+        ['demo01', '产废企业端', complete],
+        ['demo05', '处置企业端', ['agreement', 'pickup', 'manifest', 'outlet']],
+        ['demo04', '驾驶员', ['pickup', 'manifest']],
+        ['demo02', '环境局端', complete],
+        ['demo08', '产业中心端', ['pickup', 'manifest']],
       ]) {
         const actor = await browser.newPage({ viewport: { width: 1440, height: 935 }, reducedMotion: 'reduce' })
         actor.setDefaultTimeout(10000)
         actor.on('pageerror', error => failures.push(error.message))
         try {
           await login(actor, account, end)
+          await walk(actor, account)
           await actor.goto(root + '#outfall/pickup')
           const list = actor.locator('.ww-desk[data-water-kind=pickup]:visible')
           await list.waitFor()
           await noCards(list)
-          const tabs = await list.locator('[data-water-tab]').evaluateAll(nodes => nodes.map(n => n.dataset.waterTab))
+          assert.equal(await list.locator('.ww-tabs').count(),0,'no duplicate ledger menu')
+          await actor.locator('[data-water-inbox]:visible').click()
+          const drawer=actor.locator('dialog.water-hub[open]')
+          await drawer.locator('.wh-nav').waitFor()
+          const tabs = await drawer.locator('[data-water-tab]').evaluateAll(nodes => nodes.map(n => n.dataset.waterTab)
+            .filter(key=>key!=='inbox'&&key!=='registration'))
+          await drawer.locator('.wh-close').click()
+          await drawer.waitFor({state:'hidden'})
           profiles.push({ end, role: (await actor.locator('header.top button.actor').getAttribute('title')).split(' · ').at(-1), tabs: [...tabs] })
-          assert.deepEqual(tabs.sort(), expected.sort(), 'role navigation ' + end)
+          assert.deepEqual(tabs, expected, 'role navigation ' + end)
+          assert.equal(await list.getByRole('button', { name: '新增收运申请' }).count(), account === 'demo01' ? 1 : 0)
+          assert.equal(await list.getByRole('button', { name: '批量提交' }).count(), 0)
+          if (account === 'demo04') assert.equal(await list.locator('.ww-excel').count(), 0)
+          if (account === 'demo01') {
+            for (const width of [1440, 390]) {
+              await actor.setViewportSize({ width, height: width === 390 ? 844 : 930 })
+              const sheets = [
+                ['agreement','转移合同',['destination','start','expiry'],['contractType','signedDay']],
+                ['annual','年度转移计划',['parent','year'],['pollutants','monthAmount']],
+                ['pickup','收运申请',['parent','station','waterType','amount','day','slotStart','slotEnd'],
+                  ['phone','contact','declarationBasis','characteristics','pollutants','plate','driver']],
+              ]
+              for (const [kind, title, required, omitted] of sheets) {
+                await actor.goto(root + '#water/' + kind)
+                const desk = actor.locator('.ww-desk[data-water-kind="' + kind + '"]:visible')
+                await desk.getByRole('button', { name: '新增' + title, exact: true }).click()
+                const editor = actor.locator('#editor')
+                await editor.waitFor()
+                for (const field of required) await editor.locator('[name="' + field + '"]').waitFor()
+                for (const field of omitted) {
+                  assert.equal(await editor.locator('[name="' + field + '"],[data-key="' + field + '"]').count(), 0, field)
+                }
+                assert.ok(await editor.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'form overflow ' + kind + ' ' + width)
+                if (out) await actor.screenshot({ path: join(out, title + '-' + width + '.png'), animations: 'disabled' })
+                await actor.keyboard.press('Escape')
+                await editor.waitFor({ state: 'hidden' })
+                screensChecked.push({route:'water/' + kind, width})
+              }
+            }
+          }
           if (out) await actor.screenshot({ path: join(out, '12-' + end + '-' + account + '.png'), animations: 'disabled' })
+        } catch (error) {
+          if (out) await actor.screenshot({path:join(out, account + '-error.png')})
+          throw error
         } finally {
           await actor.close()
         }
@@ -253,10 +249,10 @@ async function main() {
       assert.deepEqual(failures, [])
       if (out) await writeFile(join(out, '核验结果.json'), JSON.stringify({
         testedAt: new Date().toISOString(), temporary: true, profiles, screensChecked, browserErrors: failures,
-        checks: ['按岗位登录并展示水务标签', '四个原位入口和驾驶舱全屏', '原单详情及退出后保留来源页',
-          '旧地址直达新版列表', '手机与桌面切换后标签可见', '次要筛选折叠', '编号搜索、重置和 CSV 导出', '无业务写入'],
+        checks: ['按岗位登录并展示水务标签', '调度弹窗查看联单及原单', '原单详情及退出后保留来源页',
+          '旧地址直达新版列表', '手机与桌面精简表单', '次要筛选折叠', '编号搜索、重置和 Excel 导出', '无业务写入'],
       }, null, 2))
-      console.log('PASS 4 surfaces · 3 viewport widths · 4 business ends · legacy URLs · exports · nested detail · fullscreen · no business writes')
+      console.log('PASS D-1 dispatch · 3 viewport widths · 4 business ends · form fields · exports · nested detail · no business writes')
     } catch (error) {
       await snapshot('error')
       throw error

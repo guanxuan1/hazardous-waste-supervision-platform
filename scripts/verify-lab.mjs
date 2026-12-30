@@ -84,7 +84,7 @@ try {
     // The seed task belongs to a different enterprise, driver and center than the three demo tenants.
     const assignedDriver = key === 'dossiers' && role === '驾驶员'
     const actor = !assignedDriver && ['企业经办人', '驾驶员', '处置员'].includes(role) && expected !== 403 ? admin : role
-    const session = actor === '审批员' ? actor + state.data[key].find((r) => r.id === id).zone : actor
+    const session = actor === '审批员' ? '审批员东部园区' : actor
     const next = await request('action', { version, action, key, id, fields, role: actor }, expected, session)
     if (expected === 200) {
       assert.equal(next.version, state.version + 1)
@@ -219,20 +219,10 @@ try {
     await permit(id)
   }
   await request('models/dispatch?ids='+ids.join(','),undefined,409)
-  const branchUser=state.data.users.find(u=>u.account==='demo06')
-  const zone=branchUser.zone
-  async function inspectionArea(area) {
-    if (state.data.users.find(u=>u.account==='demo06').zone!==area) {
-      await act('save','users',branchUser.id,{zone:area},admin)
-      await login('demo06')
-    }
-  }
   for(const a of state.data.alerts.filter(a=>ids.includes(a.batch)&&a.status==='待核查')){
-    await inspectionArea(a.zone)
     await act('inspect','alerts',a.id,{owner:'样本现场核查',note:'逐项核对'},'核查员')
     await act('close','alerts',a.id,{basis:'逐项核对现场记录与申报材料',conclusion:'试点复核完成'},admin)
   }
-  await inspectionArea(zone)
   const proposal = await optimize(ids)
   if (ports) {
     const seed = JSON.parse(await readFile(
@@ -278,14 +268,16 @@ try {
     const other = west.data.batches.find(b => ids.includes(b.id))
     for (const role of ['审批员东部园区', '审批员西部园区', '审批员北部园区', '核查员', '复核员']) {
       const branch = await view(role)
-      for (const key of ['companies', 'people', 'sites', 'vehicles', 'batches', 'alerts', 'dossiers', 'messages', 'reports'])
-        assert.ok(branch.data[key].every(r => r.zone === branch.current.zone), role + ' ' + key)
-      assert.ok(branch.data.companies.length && branch.data.batches.length)
-      assert.equal(branch.data.messages.length, state.data.messages.filter(m => m.zone === branch.current.zone).length)
-      const hidden = branch.current.zone === own.zone ? other : own
-      await request('trace?ref=' + hidden.id, undefined, 404, role)
+      for (const key of ['companies', 'people', 'sites', 'vehicles', 'batches', 'alerts', 'dossiers', 'messages', 'reports']) {
+        const expected = state.data[key].filter(r => key !== 'dossiers' || r.status !== '草稿' ||
+          (role.startsWith('审批员') && r.kind === 'pickup' && r.requestedAt))
+        assert.deepEqual(branch.data[key].map(r => r.id), expected.map(r => r.id), role + ' ' + key)
+      }
+      assert.equal(branch.data.users.length + branch.data.logs.length, 0)
+      const cross = branch.current.zone === own.zone ? other : own
+      assert.equal((await request('trace?ref=' + cross.id, undefined, 200, role)).batch.id, cross.id)
       await request('action', {
-        version: state.version, key: 'batches', action: 'approve', id: hidden.id, fields: {},
+        version: state.version, key: 'batches', action: 'assign', id: cross.id, fields: {},
       }, 403, role)
     }
     const ownPlates = new Set(local.data.vehicles.map(v => v.plate))
@@ -814,7 +806,7 @@ try {
     const task = assigned.data.batches.find(b => b.id === extra)
     assert.equal(task.status, '已派车')
     assert.ok(assigned.data.vehicles.some(v => v.plate === task.plate && v.driver === task.driver))
-    console.log('四端账号、分局辖区、处置单位车辆与调度、跨单位拒绝验证通过')
+    console.log('四端账号、分局全市可见、处置单位车辆与调度、跨单位拒绝验证通过')
   }
   console.log(
     JSON.stringify({
