@@ -1,21 +1,15 @@
 import { Component, type ComponentType, type ReactNode } from 'react'
 import { OperationPage, type Renderer } from '../components/operations/OperationPage'
 import type { Operations } from '../features/supervision/operations'
-import { defaultPage, identify, titles } from './navigation'
+import { components, controllers } from './pageEntries'
+import { defaultPage, titles } from './navigation'
 
 type Props = { context: Operations }
-const components = import.meta.glob<{ default: ComponentType<Props> }>('../features/*/pages/*Page.tsx', {
-  eager: true,
-})
-const controllers = import.meta.glob<{ default: Renderer }>('../features/*/pages/*Page.js', { eager: true })
 
-// Only pre-registered menus can select a module. Never import a path from a URL.
 function resolvePage(page: string): ComponentType<Props> {
-  const { feature } = identify(page)
-  const path = `../features/${feature}/pages/${page[0].toUpperCase()}${page.slice(1)}Page`
-  const component = components[path + '.tsx']
-  if (component) return component.default
-  const render = controllers[path + '.js']?.default
+  const component: ComponentType<Props> | undefined = components[page]
+  if (component) return component
+  const render: Renderer = controllers[page]
   return function Operation({ context }) {
     return <OperationPage context={context} render={render} />
   }

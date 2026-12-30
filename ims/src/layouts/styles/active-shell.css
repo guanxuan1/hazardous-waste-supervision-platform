@@ -59,9 +59,6 @@ body.ims:before {
   letter-spacing: 1.85px;
   color: #abd3d7;
 }
-.identity-scope {
-  color: var(--muted);
-}
 .topTools button:hover,
 .bell:hover {
   color: var(--at-accent);
@@ -87,7 +84,6 @@ body.ims:before {
   color: var(--at-accent);
   box-shadow: inset 0 0 0 1px #88fff54f;
 }
-#rail .railScroll,
 .fleet-desk .lg-work .scroll,
 .ims .scroll {
   scrollbar-color: #375461 transparent;
@@ -156,9 +152,6 @@ body.ims dialog :focus-visible {
     transition:
       box-shadow 0.4s,
       border-color 0.35s;
-  }
-  #rail .sub a:hover {
-    transform: translateX(3px);
   }
   .fleet-desk-heading.at-enter {
     animation: heading-in 0.52s var(--at-ease);

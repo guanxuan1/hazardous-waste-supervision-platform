@@ -15,11 +15,7 @@
     },
     {
       "id": "sites",
-      "title": "实验室与产废点档案"
-    },
-    {
-      "id": "storage",
-      "title": "暂存设施档案"
+      "title": "收运站点"
     },
     {
       "id": "vehicles",
@@ -32,18 +28,12 @@
     {
       "id": "devices",
       "title": "设备档案"
-    },
-    {
-      "id": "wastes",
-      "title": "废水分类与代码"
-    },
-    {
-      "id": "contracts",
-      "title": "合同与资质管理"
-    },
-    {
-      "id": "labs",
-      "title": "实验室改造档案"
     }
+  ],
+  "retired": [
+    "contracts",
+    "storage",
+    "wastes",
+    "labs"
   ]
 }

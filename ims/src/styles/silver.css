@@ -5,11 +5,9 @@ body.ims:has(.fleet-shell:not([hidden]) :is(.archive-gallery, .tg-root:not(.tg-l
   --muted: #ccc;
   --line: #ffffff38;
 
-  .brand small, .deskHome, .topShortcut { color: #e4e4e4; }
-  .deskHome:hover, .topShortcut:hover {
-    color: white;
-    background: linear-gradient(0deg, #ffffff1c, transparent);
-  }
+  --menu-bg: #242527;
+  --menu-hover: #ffffff1c;
+  .brand small { color: #e4e4e4; }
   .searcher, .actor i {
     color: #eee;
     background: #242527;

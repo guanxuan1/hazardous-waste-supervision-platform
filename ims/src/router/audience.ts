@@ -1,9 +1,14 @@
 import { businessEnd, landingFor, type Identity } from '../../../frontend/src/components/account/audience'
-import { identify, menus, titles } from './navigation'
+import { identify, titles } from './navigation'
 
 export { businessEnd, landingFor }
-type Item = { path: string; title: string }
-export type BusinessModule = { name: string; icon: string; items: Item[] }
+export type Item = { path: string; title: string }
+export type BusinessModule = {
+  name: string
+  icon: string
+  items: Item[]
+  columns?: [string, string, number]
+}
 type Link = string | [path: string, title: string]
 const group = (name: string, icon: string, ...links: Link[]): BusinessModule => ({
   name, icon,
@@ -11,55 +16,73 @@ const group = (name: string, icon: string, ...links: Link[]): BusinessModule => 
     ? { path: link, title: titles[link] }
     : { path: link[0], title: link[1] }),
 })
-const pages = (landing: string) => Object.keys(menus.find(([, , items]) => Object.hasOwn(items, landing))![2])
-const archives = pages('registry')
-const trace = pages('traceability')
-const analysis = pages('analysis')
-const supervision = pages('supervision')
-const platform = pages('platform')
-const disposal = pages('disposalOverview').filter(id => id !== 'outfall')
-const dispatch: Link = ['cockpit/screen', '调度驾驶舱']
-const messages = group('消息中心', 'Bell', ['messages', '业务消息'], 'notices', 'alerts')
-const records: Link[] = [['water/filing', '基本信息'], ['water/change', '信息变更'], ['water/agreement', '合同管理']]
-const documents: Link[] = [['water/annual', '申报计划'], ['outfall/quality', '检测报告']]
-const water: Link[] = [...records, ...documents, ['water/manifest', '收水联单'],
-  ['water/monthly', '储水能耗'], ['outfall/outlet', '处理排放']]
-const oversight: Link[] = [['governance/gate', '准入核查'], ['governance/bills', '运营对账']]
+const agreement: Link = ['water/agreement', '转移合同']
+const manifest: Link = ['water/manifest', '收水联单']
+const trace = 'traceability'
+const bills: Link = ['governance/bills', '联单对账']
+const desk = group('工作台', 'Gauge', ['workbench', '业务待办'])
+const tracing = group('联单追溯', 'ScanLine', trace, manifest, ['outfall/outlet', '处理去向'])
 const producer = [
-  group('企业档案', 'FolderOpen', ...archives.filter(id => id !== 'vehicles'), ...records),
-  group('产废申报', 'ClipboardList', ['approval', '危废申报'], ...documents, 'reagents', 'profiles', 'monitor', ['outfall/outlet', '排放记录']),
-  group('收运预约', 'Truck', ['water/pickup', '拉水申请'], ['batches', '危废预约与交接']),
-  group('联单追溯', 'ScanLine', 'traceability', 'manifests', ['water/manifest', '收水联单'], 'receipts', 'destinations'),
-  group('台账报表', 'ChartNoAxesCombined', 'generation', 'balance', ['water/monthly', '储水能耗'], ['governance/bills', '对账确认'], 'summary'),
-  messages,
+  desk,
+  group('企业档案', 'FolderOpen', ['water/filing', '入驻与报备'], ['companies', '企业信息'], agreement),
+  group('计划与收运', 'Truck', ['water/annual', '年度转移计划'], ['water/pickup', '收运申请']),
+  tracing,
+  group('台账与对账', 'ChartNoAxesCombined', ['analysis', '业务台账'], bills),
 ]
 const processor = [
-  group('基础档案', 'FolderOpen', ...archives.filter(id => !['sites', 'storage', 'labs'].includes(id))),
-  group('业务受理', 'ClipboardCheck', ['outfall/pickup', '收水受理'], ['water/agreement', '转移合同'], ['water/annual', '关联计划'], 'batches'),
-  group('收运调度', 'Truck', dispatch, ['cockpit/screen?view=driver', '司机任务'], ['cockpit/screen?view=handover', '现场交接'], 'manifests', ['water/manifest', '收水联单'], 'traceability'),
-  group('处置管理', 'Recycle', ...disposal, ['outfall/outlet', '处理排放'], ['governance/bills', '发起对账']),
-  group('运营分析', 'ChartNoAxesCombined', ...analysis),
-  messages,
+  desk,
+  group('业务受理', 'ClipboardCheck', ['outfall/pickup', '收运受理'], ['water/agreement', '合同确认']),
+  group('整车接收', 'Truck', ['receive', '到厂核验与接收']),
+  group('处置管理', 'Recycle', ['disposal', '处理记录与回执'], bills),
+  tracing,
+  group('运营分析', 'ChartNoAxesCombined', ['analysis', '接收与处置统计']),
 ]
-const branch = [
-  group('辖区档案', 'FolderOpen', ...archives),
-  group('业务审批', 'ClipboardCheck', ['approval', '危废审批'], ['workbench', '分局待办'], ...records, ...documents,
-    ['water/pickup', '收水核查'], ['governance/gate', '准入核查']),
-  group('源头溯源', 'ScanLine', ...trace.filter(id => !['approval','water'].includes(id)), ['water/manifest', '收水联单']),
-  group('收运监管', 'Truck', ['cockpit/screen', '收运监控'], ['outfall/pickup', '收水记录'], ...disposal, ['outfall/outlet', '排放记录']),
-  group('智能校验与监管', 'ShieldCheck', ...supervision, 'rules', 'models', 'messages'),
-  group('统计分析', 'ChartNoAxesCombined', ...analysis, ['water/monthly', '储水能耗']),
+const branch: BusinessModule[] = [
+  group('监管总览', 'Gauge', 'supervision'),
+  group('辖区档案', 'FolderOpen', 'registry', 'companies', agreement),
+  group('业务审批', 'ClipboardCheck', ['workbench', '审批待办'], ['water/filing', '准入审核'],
+    ['water/annual', '计划审批'], ['water/pickup', '收运核查']),
+  tracing,
+  group('收运监管', 'Truck', ['cockpit/screen', '调度监控'], ['receive', '整车接收记录']),
+  { ...group('智能监管', 'ShieldCheck', 'quarter', 'cross', ['variance', '现场偏差分析'],
+    'signals', 'alerts', 'grid', ['review', '核查与复核']), columns: ['数据校验', '风险处置', 3] },
+  group('统计分析', 'ChartNoAxesCombined', ['analysis', '收运与处置统计']),
 ]
-const center = [
-  group('基础档案', 'FolderOpen', ...archives),
-  group('源头溯源', 'ScanLine', ...trace.filter(id => id !== 'water'), ...water),
-  group('收运调度', 'Truck', dispatch, ['outfall/pickup', '拉水申请'], ...disposal),
-  group('智能校验与监管', 'ShieldCheck', ...supervision, ...oversight),
-  group('运营分析', 'ChartNoAxesCombined', ...analysis, ['governance/metrics', '运营验收'], ['governance/decisions', '改派复盘']),
-  group('平台管理', 'Settings', ...platform, ['governance/matrix', '规则矩阵']),
+const center: BusinessModule[] = [
+  group('运营总览', 'ChartNoAxesCombined', ['analysis', '运营总览']),
+  { ...group('基础档案', 'FolderOpen', 'registry', 'companies', 'sites', 'vehicles', 'people', 'devices'),
+    columns: ['单位与站点', '人员与装备', 3] },
+  group('收运调度', 'Truck', ['cockpit/screen', '调度大屏'], ['water/pickup', '收运调度台账']),
+  group('联单追溯', 'ScanLine', trace, manifest, ['governance/gate', '证据查询']),
+  group('风险校验', 'ShieldCheck', 'alerts', 'cross', ['variance', '现场偏差分析']),
+  { ...group('平台管理', 'Settings', 'platform', 'maintenance', 'rules', 'models', 'users', 'logs'),
+    columns: ['平台与规则', '模型与权限', 3] },
+]
+const driver = [
+  group('任务', 'Truck', ['workbench', '我的任务']),
+  group('作业', 'ClipboardCheck', ['water/pickup', '站点作业']),
+  group('联单', 'ScanLine', manifest, trace),
+  group('通知', 'Bell', ['messages', '作业通知']),
 ]
 
+export function utilityGroups(actor: Identity) {
+  const role = typeof actor === 'string' ? actor : actor.role
+  const end = businessEnd(actor)
+  const notices: Item[] = []
+  if (!['驾驶员', '网格员'].includes(role) && end !== '访客' && end !== '未授权') {
+    notices.push({ path: 'messages', title: '业务通知' })
+    if (end === '产废企业端' || end === '处置企业端') notices.push({ path: 'alerts', title: '关联工单' })
+    else notices.unshift({ path: 'alerts', title: '风险预警' })
+  }
+  const account: Item[] = []
+  if (end === '处置企业端') account.push({ path: 'companies', title: '单位信息' })
+  if (end === '产业中心端' && role !== '驾驶员') account.push({ path: 'workbench', title: '我的待办' })
+  return { notices, account }
+}
+
 function catalog(actor: Identity) {
+  if ((typeof actor === 'string' ? actor : actor.role) === '网格员') return [group('网格巡查','MapPin','grid')]
+  if ((typeof actor === 'string' ? actor : actor.role) === '驾驶员') return driver
   switch (businessEnd(actor)) {
     case '产废企业端': return producer
     case '处置企业端': return processor
@@ -84,27 +107,27 @@ export function canVisit(actor: Identity, target: string): boolean {
   const end = businessEnd(actor)
   const role = typeof actor === 'string' ? actor : actor.role
   if (end === '访客' || end === '未授权') return false
-  if (page === 'workbench' || role === '演示管理员') return true
-  if (page === 'analysis' && id === 'trial') return end === '产业中心端'
-  if (page === 'notices' || page === 'messages') return true
+  if (role === '网格员') return page === 'grid' && !id
+  if (page === 'workbench' || page === 'messages') return true
+  // Moving a link to the bell or account menu must not change direct URL access.
+  const { notices, account } = utilityGroups(actor)
+  const links = [...catalog(actor).flatMap(mod => mod.items), ...notices, ...account]
   if (page === 'water' || page === 'outfall') {
-    if (!id || /^YW-/.test(id) || ['pickup', 'manifest'].includes(id)) return true
-    if (end !== '处置企业端') return true
-    return ['agreement','annual','outlet'].includes(id)
+    if (!id || /^YW-[A-Za-z0-9-]+$/.test(id)) return true
+    if (id === 'closure') return end === '产废企业端' || end === '环境分局端'
+    return links.some(item => item.path === 'water/' + id || item.path === 'outfall/' + id)
   }
   if (page === 'governance') {
-    if (/^(YW|PC)-/.test(id)) return true
-    if (['matrix', 'metrics', 'decisions'].includes(id)) return end === '产业中心端'
-    if (['bills','eligible','confirm','paid','adjust'].includes(id)) return end !== '环境分局端'
-    return true
+    if (/^YW-[A-Za-z0-9-]+$/.test(id)) return true
+    if (id === 'gate') return end === '产业中心端' && role !== '驾驶员'
+    return ['bills','eligible','confirm','paid','adjust'].includes(id) && (end === '产废企业端' || end === '处置企业端')
   }
   if (page === 'dispatch') {
-    const view = params.get('view') || (['cockpit','dispatch'].includes(first) ? '' : first)
-    if (end === '产废企业端') return ['tracking', 'booking', 'handover'].includes(view) || (!view && !!(params.get('id') || first === 'dispatch' && id))
-    if (end === '环境分局端' && ['routes', 'campus', 'booking', 'driver', 'weekly'].includes(view)) return false
-    return true
+    return ['cockpit','dispatch'].includes(first) && (!id || id === 'screen') &&
+      !params.get('view') && links.some(link => link.path === 'cockpit/screen')
   }
-  return catalog(actor).some(mod => mod.items.some(item => item.path.split('/')[0] === page))
+  if (page === 'analysis' && id) return false
+  return links.some(item => item.path.split('/')[0] === page)
 }
 
 export function modulesFor(actor: Identity) {
@@ -113,25 +136,35 @@ export function modulesFor(actor: Identity) {
     .filter(mod => mod.items.length)
 }
 
-export function activeModule(modules: BusinessModule[], target: string) {
+export function activeItem(modules: BusinessModule[], target: string) {
   const { page, path, id } = address(target)
-  const exact = modules.find(mod => mod.items.some(item => item.path.split('?')[0] === path))
+  const items = modules.flatMap(group => group.items)
+  const exact = items.find(item => item.path === path)
   if (exact) return exact
-  if (page === 'outfall' || page === 'water') {
+  if (page === 'water' || page === 'outfall') {
     const kind = id || (page === 'outfall' ? 'pickup' : 'filing')
-    const alias = modules.find(mod => mod.items.some(item => item.path.endsWith('/' + kind)))
-    if (alias) return alias
+    if (kind === 'closure') {
+      const bureau = items.some(item => item.path === 'supervision')
+      return items.find(item => item.path === (bureau ? 'workbench' : 'water/filing'))
+    }
+    return items.find(item => item.path.endsWith('/' + kind))
   }
-  if (page === 'dispatch') return modules.find(mod => mod.items.some(item => item.path.startsWith('cockpit/screen')))
+  if (page === 'dispatch') return items.find(item => item.path === 'cockpit/screen')
   if (page === 'governance' && ['eligible', 'confirm', 'paid', 'adjust'].includes(id))
-    return modules.find(mod => mod.items.some(item => item.path === 'governance/bills'))
-  return modules.find(mod => mod.items.some(item => item.path.split('/')[0] === page))
+    return items.find(item => item.path === 'governance/bills')
+  return items.find(item => item.path.split('/')[0] === page)
+}
+
+export function activeModule(modules: BusinessModule[], target: string) {
+  const item = activeItem(modules, target)
+  return item && modules.find(mod => mod.items.includes(item))
 }
 
 export function workbenchTitle(actor: Identity) {
+  if ((typeof actor === 'string' ? actor : actor.role) === '驾驶员') return '我的收运任务'
   switch (businessEnd(actor)) {
     case '产废企业端': return '企业业务总览'
-    case '处置企业端': return '收运与处置待办'
+    case '处置企业端': return '受理与处置待办'
     case '环境分局端': return '辖区监管待办'
     case '产业中心端': return '产业中心工作台'
     default: return '监管工作台'

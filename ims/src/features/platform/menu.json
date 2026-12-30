@@ -14,16 +14,8 @@
       "title": "政企协同"
     },
     {
-      "id": "reports",
-      "title": "数据报送"
-    },
-    {
       "id": "maintenance",
       "title": "设备运维"
-    },
-    {
-      "id": "interfaces",
-      "title": "接口管理"
     },
     {
       "id": "models",
@@ -40,10 +32,10 @@
     {
       "id": "logs",
       "title": "系统审计日志"
-    },
-    {
-      "id": "services",
-      "title": "分角色办事指南"
     }
+  ],
+  "retired": [
+    "reports",
+    "interfaces"
   ]
 }

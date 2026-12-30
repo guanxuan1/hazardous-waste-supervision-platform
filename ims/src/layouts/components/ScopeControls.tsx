@@ -20,7 +20,7 @@ export function ScopeControls({ context: c }: { context: Operations }) {
   const zones = [...new Set(c.data.companies.map((item) => item.zone))]
   return (
     <div className="scope flex">
-      <label>
+      {!c.demoJurisdiction && <label>
         <Icon name="MapPin" size={16} />
         <select
           aria-label="筛选辖区"
@@ -33,7 +33,7 @@ export function ScopeControls({ context: c }: { context: Operations }) {
             <option key={zone}>{zone}</option>
           ))}
         </select>
-      </label>
+      </label>}
       <label>
         <select
           name="span"

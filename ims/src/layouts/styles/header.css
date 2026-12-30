@@ -41,7 +41,9 @@ body.ims:has(.top) {
   scrollbar-width: none;
   white-space: nowrap;
 }
-.top .moduleNav a {
+.top .moduleNav .nav-link {
+  display: flex;
+  align-items: center;
   position: relative;
   flex: none;
   gap: 6px;
@@ -50,15 +52,15 @@ body.ims:has(.top) {
   color: #e4e4e4;
   font-weight: 500;
 }
-.top .moduleNav a:focus-visible {
+.top .moduleNav .nav-link:focus-visible {
   outline-offset: -3px;
 }
-.top .moduleNav a:hover,
-.top .moduleNav a.selected {
+.top .moduleNav .nav-link:hover,
+.top .moduleNav .nav-link.selected {
   color: #fff;
   background: linear-gradient(0deg, #ffffff1c, transparent);
 }
-.top .moduleNav a.selected:after {
+.top .moduleNav .nav-link.selected:after {
   content: '';
   position: absolute;
   inset: auto 10px 0;
@@ -66,21 +68,6 @@ body.ims:has(.top) {
   border-radius: 3px 3px 0 0;
   background: currentColor;
   box-shadow: 0 -2px 12px #fff6;
-}
-.deskHome,
-.topShortcut {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 36px;
-  flex-shrink: 0;
-  border-radius: 9px;
-  color: #b4cbd6;
-}
-.deskHome:is([aria-current], :hover),
-.topShortcut:is([aria-current], :hover) {
-  background: #144143;
-  color: var(--at-accent);
 }
 .topTools button:hover,
 .bell:hover {
@@ -91,9 +78,6 @@ body.ims:has(.top) {
   gap: 8px;
   flex-shrink: 0;
   flex-wrap: nowrap;
-}
-@media (max-width: 390px) {
-  .top .topShortcut[title="使用帮助"] { display: none; }
 }
 .searcher {
   border-radius: 24px;
@@ -148,10 +132,6 @@ kbd {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.identity-scope {
-  white-space: nowrap;
-  font-size: 13px;
-}
 @media (max-width: 1880px) {
   .searcher span,
   .searcher kbd {
@@ -167,20 +147,12 @@ kbd {
     max-width: 6em;
   }
 }
-@media (max-width: 1610px) {
-  .identity-scope {
-    display: none;
-  }
-}
 @media (max-width: 1400px) {
-  .top .moduleNav a svg {
-    display: none;
-  }
-  .top .moduleNav a {
+  .top .moduleNav .nav-link {
     padding: 0 9px;
   }
 }
-@media (max-width: 1220px) {
+@media (max-width: 1080px) {
   :root {
     --top: 108px;
   }
@@ -198,7 +170,8 @@ kbd {
     height: 47px;
     border-top: 1px solid var(--at-line);
   }
-  .top .moduleNav a {
+  .top .moduleNav > * { flex: 1 0 auto; }
+  .top .moduleNav .nav-link {
     flex: 1 0 auto;
     justify-content: center;
   }
@@ -216,7 +189,6 @@ kbd {
     width: 30px;
   }
   .brand small,
-  .actor > .glyph,
   .actor i {
     display: none;
   }
@@ -231,7 +203,7 @@ kbd {
   .topTools {
     gap: 1px;
   }
-  .top .moduleNav a {
+  .top .moduleNav .nav-link {
     font-size: 14px;
     padding-inline: 12px;
   }
@@ -244,13 +216,10 @@ kbd {
     gap: 3px;
   }
   .actor span {
-    max-width: 3em;
+    max-width: 5em;
   }
 }
 @media (max-width: 350px) {
-  .actor span {
-    max-width: 2em;
-  }
   .topTools {
     gap: 0;
   }

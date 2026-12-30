@@ -3,39 +3,22 @@
   "title": "源头溯源",
   "icon": "ScanLine",
   "banner": "meter",
-  "landing": "traceability",
+  "landing": "water",
   "pages": [
     {
       "id": "traceability",
-      "title": "溯源图谱"
-    },
-    {
-      "id": "reagents",
-      "title": "试剂管理"
-    },
-    {
-      "id": "profiles",
-      "title": "产废画像"
-    },
-    {
-      "id": "monitor",
-      "title": "产废监测"
-    },
-    {
-      "id": "approval",
-      "title": "产废申报与审批"
-    },
-    {
-      "id": "batches",
-      "title": "产废批次管理"
-    },
-    {
-      "id": "manifests",
-      "title": "电子联单关联"
+      "title": "溯源球"
     },
     {
       "id": "water",
-      "title": "零散废水申报"
+      "title": "废水业务"
     }
+  ],
+  "retired": [
+    "reagents",
+    "profiles",
+    "approval",
+    "batches",
+    "manifests"
   ]
 }

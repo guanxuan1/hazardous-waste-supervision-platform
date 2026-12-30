@@ -1,88 +1,81 @@
-/* Keep the workbench and notices full width when no module menu is open. */
-body.ims:not(:has(#rail)) {
-  --side: 0px;
-}
-#rail {
-  position: fixed;
-  inset: var(--top) auto 0 0;
-  z-index: 16;
-  width: var(--side);
+body.ims { --side: 0px; }
+.top .nav-unit {
   display: flex;
-  flex-direction: column;
-  background: linear-gradient(180deg, #0c1f25, #0a141b 50%, #101523);
-  border-right: 1px solid #7998ad32;
+  align-items: stretch;
+  flex-shrink: 0;
+  height: 100%;
 }
-.navTop {
-  padding: 16px 12px 14px 20px;
-  border-bottom: 1px solid var(--at-line);
-}
-.navTop span {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  font-size: 16px;
-  font-weight: 600;
+.top .moduleNav .nav-link[aria-expanded=true] {
   color: var(--at-ink);
+  background: var(--menu-hover, var(--at-raised));
 }
-.navTop span svg {
-  color: var(--at-accent);
+.nav-link[aria-expanded=true] .glyph,
+.top .actor[aria-expanded=true] > .glyph {
+  transform: rotate(180deg);
 }
-.railScroll {
+.top .nav-popup {
+  position: fixed;
+  z-index: 1;
+  top: calc(var(--top) + 5px);
+  max-height: calc(100dvh - var(--top) - 16px);
   overflow: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
-  padding: 12px;
+  min-width: min(220px, calc(100vw - 20px));
+  max-width: calc(100vw - 20px);
+  padding: 7px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--menu-bg, var(--at-panel));
+  box-shadow: 0 14px 36px #01090d99;
+  text-align: left;
+  white-space: normal;
+  color: var(--at-ink);
 }
-#rail .sub a {
+.top .nav-popup h3 {
+  padding: 8px 12px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+.top .nav-popup :is(a, button) {
   display: flex;
   align-items: center;
-  position: relative;
-  border-radius: 8px;
-  color: #b4cbd6;
-  padding: 10px 8px 10px 24px;
+  gap: 10px;
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 12px;
   font-size: 14px;
-  line-height: 1.5;
-  margin-bottom: 3px;
+  text-align: left;
+  border-radius: 6px;
+  color: var(--at-ink);
 }
-#rail .sub a:hover {
+.top .nav-popup :is(a, button):is(:hover, :focus-visible, [aria-current]) {
+  background: var(--menu-hover, var(--at-raised));
   color: var(--at-accent);
-  background: #8bc8eb0e;
+  outline-offset: -2px;
 }
-#rail .sub a.on {
-  color: var(--at-accent);
-  background: linear-gradient(105deg, #174347, #16303b 78%, #133039);
-  box-shadow: inset 0 0 0 1px #7debda38;
-  font-weight: 600;
+.top .nav-popup a[aria-current] { font-weight: 600; }
+.top .nav-popup a .glyph + .glyph { margin-left: auto; }
+.top .nav-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  width: min(440px, calc(100vw - 38px));
 }
-#rail .sub a.on:before {
-  content: '';
-  position: absolute;
-  left: 10px;
-  width: 4px;
-  height: 14px;
-  border-radius: 4px;
-  background: var(--at-accent);
-  box-shadow: 0 0 9px #88fff591;
+.top .nav-columns section:first-child { padding-right: 6px; }
+.top .nav-columns section + section {
+  padding-left: 6px;
+  border-left: 1px solid var(--line);
 }
-.drawerOpen .backdrop {
-  position: fixed;
-  inset: var(--top) 0 0;
-  background: #020c15a1;
-  z-index: 14;
+.topTools .selected { color: var(--at-accent); }
+.topTools .warning { position: fixed; top: var(--top); right: 10px; }
+:root:has(.top[data-compact=true]) { --top: 60px; }
+@media (max-width: 1080px) {
+  .top .moduleNav .nav-unit { height: 100%; }
+  .top .nav-popup :is(a,button) { min-height: 44px; }
 }
-@media (max-width: 960px) {
-  #rail {
-    display: none;
-    width: min(260px, 86vw);
-    z-index: 30;
-  }
-  .drawerOpen #rail {
-    display: flex;
-  }
-  .drawerOpen {
-    overflow: hidden;
-  }
-  #rail .sub a {
-    min-height: 44px;
-  }
+@media (max-width: 500px) {
+  .top .nav-columns { grid-template-columns: 1fr; }
+  .top .nav-columns section:first-child { padding: 0; }
+  .top .nav-columns section + section { padding: 0; border: 0; border-top: 1px solid var(--line); }
+  .top .nav-popup { max-height: calc(100dvh - var(--top) - 20px); }
 }

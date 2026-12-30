@@ -67,7 +67,8 @@ export function identify(pathname: string, search = '') {
   const key =
     requested === 'trace' ? 'traceability' : dispatchEntries.includes(requested) ? 'dispatch' : requested
   const transitOnly = key === 'dispatch' && (rawId === 'in-transit' || (requested === 'tracking' && !rawId))
-  const fallback = !routes.has(key)
+  const retiredBatch = key === 'traceability' && /^PC-/i.test(rawId || '')
+  const fallback = !routes.has(key) || retiredBatch
   const page = fallback ? (requested === 'home' ? 'registry' : defaultPage) : key
   const pageId = !fallback && !transitOnly && rawId && /^[a-zA-Z0-9_-]+$/.test(rawId) ? rawId : ''
   const { section, feature, banner } = routes.get(page)!

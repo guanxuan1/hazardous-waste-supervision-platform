@@ -1,41 +1,29 @@
 {
   "order": 4,
+  "portal": false,
   "title": "处置监管",
   "icon": "Recycle",
   "banner": "plant",
-  "landing": "disposalOverview",
+  "landing": "receive",
   "pages": [
     {
-      "id": "disposalOverview",
-      "title": "处置总览"
-    },
-    {
       "id": "receive",
-      "title": "末端接收"
-    },
-    {
-      "id": "stock",
-      "title": "入库与库存管理"
+      "title": "整车接收"
     },
     {
       "id": "disposal",
-      "title": "处置记录"
-    },
-    {
-      "id": "reuse",
-      "title": "资源化利用"
-    },
-    {
-      "id": "receipts",
-      "title": "处置凭证"
-    },
-    {
-      "id": "destinations",
-      "title": "最终去向查询"
+      "title": "处理记录与回执"
     },
     {
       "id": "outfall",
-      "title": "收水与处理排放"
+      "title": "收运受理"
     }
+  ],
+  "retired": [
+    "disposalOverview",
+    "stock",
+    "reuse",
+    "receipts",
+    "destinations"
   ]
 }

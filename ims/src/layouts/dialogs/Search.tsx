@@ -2,8 +2,8 @@ import { Icon } from '../../components/icons/Icon'
 import type { DialogProps } from '../ShellDialogs'
 import { useState } from 'react'
 import { resourceDetail } from '../../features/registry/records.js'
-import { dispatchViews, titles } from '../../router/navigation'
-import { canVisit, modulesFor, workbenchTitle } from '../../router/audience'
+import { titles } from '../../router/navigation'
+import { canVisit, modulesFor, utilityGroups, workbenchTitle } from '../../router/audience'
 
 function search(c: DialogProps['context'], q: string) {
   const actor = c.current ?? c.role
@@ -18,10 +18,7 @@ function search(c: DialogProps['context'], q: string) {
     )
       hits.push({ label, category, run })
   }
-  for (const [view, title] of Object.entries(dispatchViews)) {
-    if (!canVisit(actor, 'cockpit/screen?view=' + view)) continue
-    hit(title, '收运调度大屏', () => c.go('cockpit/screen?view=' + view))
-  }
+  const { notices, account } = utilityGroups(actor)
   const routes = new Set<string>()
   for (const group of modulesFor(actor)) {
     for (const [index, { path, title }] of group.items.entries()) {
@@ -31,11 +28,17 @@ function search(c: DialogProps['context'], q: string) {
       hit(title, group.name, () => c.go(path), index === 0 ? group.name : undefined)
     }
   }
-  if (!routes.has('workbench')) hit(workbenchTitle(actor), '工作台', () => c.go('workbench'))
-  if (!routes.has('notices')) hit(titles.notices, '工作台', () => c.go('notices'))
-  c.data.batches.forEach((b) => hit(b.id + '　' + b.company, b.status, () => c.go('traceability/' + b.id), b))
+  for (const item of [...notices, ...account]) {
+    if (routes.has(item.path) || !canVisit(actor, item.path)) continue
+    routes.add(item.path)
+    hit(item.title, notices.includes(item) ? '消息中心' : '个人中心', () => c.go(item.path))
+  }
+  if (canVisit(actor, 'workbench') && !routes.has('workbench')) hit(workbenchTitle(actor), '工作台', () => c.go('workbench'))
   c.data.dossiers.forEach((d) => {
-    if (d.batchNo) hit(d.id + '　' + d.name, d.status, () => c.go('traceability/' + d.batchNo), d)
+    const item = d as typeof d & {company?: string; kind?: string; tripNo?:string; receipt?:string; plate?:string; manifestNo?:string}
+    if (!item.kind || !canVisit(actor, 'water/' + item.kind)) return
+    const label = [item.id, item.company, item.tripNo, item.receipt].filter(Boolean).join('　')
+    hit(label, item.status, () => c.go('water/' + item.id), [item.plate, item.manifestNo])
   })
   for (const key of ['companies', 'vehicles', 'sites', 'devices'] as const) {
     if (!canVisit(actor, key)) continue
@@ -62,7 +65,7 @@ export function Search({ context: c, close }: DialogProps) {
           id="finder"
           type="search"
           value={value}
-          placeholder="搜索功能、企业、批次、车牌、联单或回执"
+          placeholder="搜索功能、企业、车次、车牌、联单或回执"
           aria-label="关键词"
           onChange={(e) => set(e.currentTarget.value)}
           onKeyDown={(e) => {

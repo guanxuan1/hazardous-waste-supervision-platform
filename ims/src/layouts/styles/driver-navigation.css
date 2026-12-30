@@ -1,0 +1,115 @@
+:root:has(.driver-nav) {
+  --driver-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+  --driver-views: 56px;
+  scroll-padding-bottom: var(--driver-bottom);
+}
+
+body.ims:has(.driver-nav) .workspace-flow {
+  padding-bottom: var(--driver-bottom);
+
+  .fleet-desk {
+    min-height: calc(100svh - var(--top) - var(--driver-bottom));
+  }
+
+  .fleet-desk:has(> .driver-manifest-views) {
+    --driver-reserved: calc(var(--driver-bottom) + var(--driver-views));
+  }
+}
+
+.driver-nav,
+.driver-manifest-views {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  color: var(--at-muted);
+
+  a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    gap: 6px;
+    color: inherit;
+  }
+
+  a:hover,
+  a[aria-current] {
+    color: var(--at-accent);
+  }
+
+  a[aria-current] { font-weight: 600; }
+  a:focus-visible { outline-offset: -3px; }
+}
+
+.driver-nav {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 13;
+  height: var(--driver-bottom);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--at-panel);
+  border-top: 1px solid var(--at-line);
+
+  a {
+    flex: 1 1 0;
+    max-width: 190px;
+    height: 100%;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 13px;
+  }
+}
+
+.driver-manifest-views {
+  height: var(--driver-views);
+  padding: 6px 12px;
+  gap: 4px;
+
+  a {
+    flex: 1;
+    max-width: 168px;
+    height: 100%;
+    border-radius: 7px;
+    font-size: 14px;
+  }
+
+  a[aria-current] { background: var(--at-raised); }
+}
+
+.driver-return {
+  justify-content: flex-start;
+  padding-inline: clamp(14px, 2.1vw, 46px);
+  a { justify-content: flex-start; }
+  svg { transform: rotate(180deg); }
+}
+
+@media (max-width: 740px) {
+  body.ims:has(.driver-nav) .workspace-flow {
+    .wb-queue .wb-line[data-work-id],
+    .ww-desk .ww-row {
+      margin-block: 12px;
+      padding: 14px;
+      border: 1px solid var(--at-line);
+      border-radius: 12px;
+      background: var(--at-panel);
+    }
+
+    .wb-line[data-work-id] > span:nth-child(2) { grid-column: 1 / -1; }
+    .wb-line[data-work-id] > button {
+      grid-column: 1 / -1;
+      width: 100%;
+      margin-top: 10px;
+      border-radius: 7px;
+      font-weight: 600;
+      background: var(--at-accent);
+      color: var(--at-bg);
+    }
+
+    .wb-line[data-work-id] > button,
+    .ww-desk .ww-row .btn:not(.ww-number) { min-height: 44px; }
+  }
+}
+
+@media print {
+  .driver-nav, .driver-manifest-views { display: none; }
+}

@@ -11,11 +11,10 @@
     },
     {
       "id": "governance",
-      "title": "分类与闭环管理"
-    },
-    {
-      "id": "notices",
-      "title": "系统公告"
+      "title": "联单核对"
     }
+  ],
+  "retired": [
+    "notices"
   ]
 }

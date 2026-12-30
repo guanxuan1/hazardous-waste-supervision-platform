@@ -5,13 +5,11 @@
   "banner": "river",
   "landing": "supervision",
   "pages": [
+    { "id": "grid", "title": "网格巡查" },
+    { "id": "quarter", "title": "季度理论产废量" },
     {
       "id": "supervision",
       "title": "监管总览"
-    },
-    {
-      "id": "theory",
-      "title": "理论产废核算"
     },
     {
       "id": "cross",
@@ -19,11 +17,7 @@
     },
     {
       "id": "variance",
-      "title": "账实偏差分析"
-    },
-    {
-      "id": "anomalies",
-      "title": "AI 异常识别"
+      "title": "现场偏差分析"
     },
     {
       "id": "alerts",
@@ -34,16 +28,14 @@
       "title": "核查工单与人工复核"
     },
     {
-      "id": "checks",
-      "title": "双随机抽查"
-    },
-    {
-      "id": "mobile",
-      "title": "移动执法"
-    },
-    {
       "id": "signals",
       "title": "风险线索排查"
     }
+  ],
+  "retired": [
+    "theory",
+    "anomalies",
+    "checks",
+    "mobile"
   ]
 }
