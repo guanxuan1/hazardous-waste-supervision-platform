@@ -35,8 +35,11 @@ public class RegistryController {
     }
 
     @GetMapping("/state")
-    public Result<StateResponse> state(@RequestAttribute(AccountController.ACTOR) Actor actor) {
-        return Result.success(StateResponse.from(query.state(actor), actor));
+    public Result<StateResponse> state(@RequestAttribute(AccountController.ACTOR) Actor actor,
+                                       @CookieValue(AccountController.COOKIE) String token,
+                                       @RequestParam(name="d1", defaultValue="false") boolean d1) {
+        var dispatch = sessions.dispatch(token, actor);
+        return Result.success(StateResponse.from(query.state(actor), actor, dispatch, command.demoPc(), sessions.mobileDriver(dispatch), d1));
     }
 
     @GetMapping("/models/forecast")
@@ -47,12 +50,13 @@ public class RegistryController {
     @GetMapping("/models/dispatch")
     public Result<Map<String,Object>> dispatch(
             @RequestAttribute(AccountController.ACTOR) Actor actor,
+            @CookieValue(AccountController.COOKIE) String token,
             @RequestParam(required=false) List<String> ids,
             @RequestParam(defaultValue="") String plate,
             @RequestParam(defaultValue="false") boolean manual,
             @RequestParam(defaultValue="false") String ordered,
             @RequestParam(defaultValue="") String weights) {
-        return Result.success(query.optimize(actor, ids == null ? List.of() : ids,
+        return Result.success(query.optimize(actor, sessions.dispatch(token, actor), ids == null ? List.of() : ids,
                 Map.of("plate", plate, "ordered", ordered, "weights", weights, "manual", manual)));
     }
 
@@ -66,10 +70,12 @@ public class RegistryController {
     @PostMapping(value="/action", consumes=MediaType.APPLICATION_JSON_VALUE)
     public Result<StateResponse> act(@RequestAttribute(AccountController.ACTOR) Actor actor,
                                      @CookieValue(AccountController.COOKIE) String token,
+                                     @RequestParam(name="d1", defaultValue="false") boolean d1,
                                      @RequestBody ActionRequest request) {
-        var registry = command.execute(request.operation(), actor);
+        var dispatch = sessions.dispatch(token, actor);
+        var registry = command.execute(request.operation(), actor, dispatch);
         if ("users".equals(request.key())) sessions.refreshPlatformLogins();
-        return Result.success(StateResponse.from(registry, sessions.require(token)));
+        return Result.success(StateResponse.from(registry, sessions.require(token), dispatch, command.demoPc(), sessions.mobileDriver(dispatch), d1));
     }
 
     @GetMapping("/file/{id}")

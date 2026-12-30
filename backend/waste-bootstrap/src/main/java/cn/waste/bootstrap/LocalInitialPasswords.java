@@ -1,6 +1,7 @@
 package cn.waste.bootstrap;
 
 import cn.waste.regulation.application.BootstrapPasswords;
+import cn.waste.regulation.domain.model.Actor;
 import cn.waste.regulation.infrastructure.persistence.SqliteRegistry;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -14,6 +15,12 @@ final class LocalInitialPasswords implements BootstrapPasswords {
     private final SecureRandom random = new SecureRandom();
     private final SqliteRegistry repository;
     private final Path file;
+    private final Path staffFile;
+    private final boolean mobile;
+    private static final Map<String,String> DESKS = Map.of(
+            "desk1.localhost", "demo01", "desk2.localhost", "demo05",
+            "desk3.localhost", "demo02", "desk4.localhost", "demo08");
+    private static final Map<String,String> WEST = Map.of("dg-west-dispatch", "调度员", "dg-west-driver", "驾驶员");
     private final Map<String,String> passwords = new LinkedHashMap<>();
     private final Map<String,Map<String,Object>> samples = new HashMap<>();
     private volatile Map<String,String> names = Map.of();
@@ -22,7 +29,7 @@ final class LocalInitialPasswords implements BootstrapPasswords {
     private static final Map<String,DemoEnd> ENDS = Map.of(
             "demo01", new DemoEnd("产废企业端", "12345601"),
             "demo05", new DemoEnd("处置企业端", "12345605"),
-            "demo02", new DemoEnd("环境分局端", "12345602"),
+            "demo02", new DemoEnd("环境局端", "12345602"),
             "demo08", new DemoEnd("产业中心端", "12345608"));
 
     private static final Map<String,String> SHORT_NAMES = Map.ofEntries(
@@ -31,7 +38,9 @@ final class LocalInitialPasswords implements BootstrapPasswords {
             Map.entry("demo06","核查"), Map.entry("demo07","复核"), Map.entry("demo09","核查二"),
             Map.entry("demo00","管理员"), Map.entry("demo10","西部审批"), Map.entry("demo11","北部审批"));
 
-    LocalInitialPasswords(SqliteRegistry repository, Path directory, String instance, boolean localDemo) {
+    LocalInitialPasswords(SqliteRegistry repository, Path directory, String instance, boolean localDemo, boolean mobile) {
+        this.mobile = mobile;
+        this.staffFile = localDemo ? staffFile(directory, instance) : null;
         this.repository = repository;
         this.file = directory.resolve("platform-" + instance.substring(0, 12) + ".txt");
         if (localDemo) {
@@ -67,6 +76,66 @@ final class LocalInitialPasswords implements BootstrapPasswords {
 
     @Override public String demoDefault(String account, String alias) {
         return alias != null && alias.equals(names.get(account)) ? ENDS.get(account).password() : null;
+    }
+
+    // Opt in per database using a path relative to the private local directory.
+    private static Path staffFile(Path directory, String instance) {
+        Path reference = directory.resolve("workspace-" + instance.substring(0, 12) + ".path");
+        if (!Files.isRegularFile(reference, LinkOption.NOFOLLOW_LINKS)) return null;
+        try {
+            Path relative = Path.of(Files.readString(reference).strip());
+            if (relative.isAbsolute() || relative.getNameCount() != 2 || relative.startsWith("..")
+                    || !relative.endsWith("西部测试账号.txt")) return null;
+            Path source = directory.resolve(relative).toRealPath();
+            return source.startsWith(directory.toRealPath()) && Files.isRegularFile(source) ? source : null;
+        } catch (IOException | InvalidPathException ex) {
+            return null;
+        }
+    }
+
+    @Override public Map<String,String> workspaceAccounts() {
+        var enabled = new TreeMap<String,String>();
+        DESKS.forEach((host, account) -> {
+            if (names.containsKey(account)) enabled.put(host, account);
+        });
+        if (!enabled.isEmpty() && staffFile != null && Files.isRegularFile(staffFile)) {
+            if (westEmployee("dg-west-driver")) enabled.put("driver.localhost", "dg-west-driver");
+        }
+        return enabled;
+    }
+
+    // The local operations account can use this dispatch position, never open it as a separate desk.
+    @Override public String dispatchAccount(Actor operator) {
+        return staffFile != null && names.containsKey("demo08") && "demo08".equals(operator.account())
+                && "platform".equals(operator.type()) && "运维员".equals(operator.role())
+                && westEmployee("dg-west-dispatch") ? "dg-west-dispatch" : null;
+    }
+
+    @Override public Actor workspaceDriver() {
+        if (!mobile || staffFile == null || !Files.isRegularFile(staffFile)) return null;
+        return westActor("dg-west-driver");
+    }
+
+    private boolean westEmployee(String account) { return westActor(account) != null; }
+
+    private Actor westActor(String account) {
+        var entry = repository.findLogin(account);
+        if (entry == null) return null;
+        var actor = entry.actor();
+        return "employee".equals(actor.type()) && account.equals(actor.account()) && !actor.initial()
+                && "东莞西部处理中心（模拟）".equals(actor.company()) && actor.role().equals(WEST.get(account)) ? actor : null;
+    }
+
+    @Override public String workspacePassword(String account) {
+        if (DESKS.containsValue(account)) return demoDefault(account, names.get(account));
+        if (staffFile == null || !WEST.containsKey(account) || !westEmployee(account)) return null;
+        try (var lines = Files.lines(staffFile)) {
+            String prefix = WEST.get(account) + "\t" + account + "\t";
+            return lines.filter(line -> line.startsWith(prefix)).map(line -> line.substring(prefix.length()))
+                    .filter(value -> !value.isBlank()).findFirst().orElse(null);
+        } catch (IOException | java.io.UncheckedIOException ex) {
+            return null;
+        }
     }
 
     private String generate() {

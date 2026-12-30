@@ -2,6 +2,7 @@ package cn.waste.regulation.interfaces.dto;
 
 import cn.waste.regulation.domain.Values;
 import cn.waste.regulation.domain.Clearance;
+import cn.waste.regulation.domain.TransportFeedback;
 import cn.waste.regulation.domain.RegulationPolicy;
 import cn.waste.regulation.domain.WaterOutlook;
 import cn.waste.regulation.domain.WaterInbox;
@@ -11,14 +12,71 @@ import cn.waste.regulation.domain.model.Registry;
 import cn.waste.regulation.domain.model.Actor;
 import cn.waste.regulation.domain.AccessPolicy;
 import cn.waste.regulation.domain.BatchTrace;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public record StateResponse(long version, String today, Map<String,List<Map<String,Object>>> data, AccountView current,
                             Map<String,Object> forecast, Map<String,Object> waterOutlook, String dispatchModel,
-                            List<Map<String,Object>> matrix, String asOf, List<MonthlyGeneration> waterGeneration) {
+                            List<Map<String,Object>> matrix, String asOf, List<MonthlyGeneration> waterGeneration, List<String> dispatchPlates, Boolean demoPc,
+                            String demoDriverPlate, String demoJurisdiction, List<Map<String,Object>> gridOfficers) {
     public record MonthlyGeneration(String company, String zone, String period, Number generated) {}
+
+    private static final Set<String> WATER_RECORDS = Set.of("filing", "change", "supplement", "closure",
+            "waterTemplate", "agreement", "annual", "pickup", "waterPermit", "gridTask", "quarterMaterial");
+    private static final Set<String> WATER_ALERTS = Set.of("收水交接异议");
+
+    private static boolean waterRoute(Map<?,?> rule) {
+        return "零散工业废水".equals(rule.get("route")) || "排入水体废水".equals(rule.get("route"));
+    }
+
+    // Narrow the authorised snapshot only. Contracts and notices live on water dossiers and their events.
+    private static Registry waterView(Registry authorised) {
+        var data = new LinkedHashMap<>(authorised.data());
+        for (String key : List.of("batches", "wastes", "reagents", "contracts", "messages", "checks",
+                "reports", "interfaces")) data.put(key, List.of());
+        data.put("models",data.get("models").stream().filter(r -> "D-1".equals(r.get("scope"))).toList());
+        data.put("dossiers", data.get("dossiers").stream()
+                .filter(row -> WATER_RECORDS.contains(Values.text(row.get("kind")))).toList());
+        var devices = data.get("devices");
+        data.put("devices",devices.stream().filter(cn.waste.regulation.domain.D1Operations::device).toList());
+        var sources = new HashSet<Object>();
+        for (String key : List.of("dossiers", "devices", "sites")) {
+            for (var row : data.get(key)) sources.add(row.get("id"));
+        }
+        // An investigator may see a water case without permission to read the source report.
+        data.put("alerts", data.get("alerts").stream()
+                .filter(row -> Values.text(row.get("batch")).isEmpty())
+                .filter(row -> !Clearance.obsoleteWeighingSample(row))
+                .filter(row -> sources.contains(row.get("source")) || WATER_ALERTS.contains(Values.text(row.get("type")))).toList());
+        data.put("rules", data.get("rules").stream()
+                .filter(row -> row.get("policy") instanceof Map<?,?> rule ? waterRoute(rule)
+                        : "暂存监测".equals(row.get("type")) || "在途监控".equals(row.get("type"))).toList());
+        // Drop activity for retired collections and filtered records. Keep account and deletion audit history.
+        var excluded = new HashSet<Object>();
+        for (String key : List.of("dossiers", "devices", "alerts", "rules", "models")) {
+            for (var row : authorised.data().get(key)) excluded.add(row.get("id"));
+            for (var row : data.get(key)) excluded.remove(row.get("id"));
+        }
+        data.put("logs", data.get("logs").stream().filter(log -> {
+            String target=Values.text(log.get("target"));
+            return !excluded.contains(target) && !target.matches("(PC|FW|SJ|HT|JC|BG|JK|XX)-.*")
+                    && !Values.text(log.get("note")).contains("水表") && !Values.text(log.get("action")).contains("水表");
+        }).toList());
+        return new Registry(authorised.version(), data);
+    }
+
+    private static List<Map<String,Object>> withoutFields(List<Map<String,Object>> rows, String... names) {
+        return rows.stream().map(row -> {
+            Map<String,Object> copy = new LinkedHashMap<>(row);
+            for (String name : names) copy.remove(name);
+            return copy;
+        }).toList();
+    }
 
     // Each producer files one report per month. The operations role gets only the four ranking fields.
     private static List<MonthlyGeneration> monthlyGeneration(Registry registry, Registry visible, Actor actor) {
@@ -35,25 +93,63 @@ public record StateResponse(long version, String today, Map<String,List<Map<Stri
                         (String) r.get("period"), (Number) r.get("generated"))).toList();
     }
 
-    public static StateResponse from(Registry registry, Actor actor) {
-        var visible = AccessPolicy.view(registry, actor);
+    public static StateResponse from(Registry registry, Actor actor, Actor dispatch, boolean demoPc, String mobileDriver, boolean d1) {
+        var scope = AccessPolicy.dispatchScope(registry, dispatch);
+        var authorised = AccessPolicy.view(registry, actor);
+        var visible = d1 ? waterView(authorised) : authorised;
         // Derive from the same authorised view as /trace. No derived fields enter the write model.
         BatchTrace.describe(visible);
         var data = new LinkedHashMap<>(visible.data());
+        // Compute flags on the original record after access checks. Redacting files must not reset progress.
+        var reads = new java.util.HashMap<Object,Object>();
+        for (var mark : authorised.data().get("messages"))
+            if ("d1Read".equals(mark.get("kind")) && actor.id().equals(mark.get("ownerId"))) reads.put(mark.get("source"),mark.get("readCount"));
+        var originals = new java.util.HashMap<Object,Map<String,Object>>();
+        for (var row : registry.data().get("dossiers"))
+            if ("pickup".equals(row.get("kind"))) originals.put(row.get("id"),row);
         data.put("dossiers",data.get("dossiers").stream().map(r -> {
-            if (!"pickup".equals(r.get("kind"))) return WaterInbox.describe(r,actor);
+            if (reads.containsKey(r.get("id"))) r.put("readCount",reads.get(r.get("id")));
+            if (!"pickup".equals(r.get("kind"))) return WaterInbox.describeContract(r,actor,registry.data().get("dossiers"));
             Map<String,Object> row = new LinkedHashMap<>(r);
-            row.put("evidence",Clearance.describe(visible,r));
+            row.put("evidence",Clearance.describe(registry, originals.get(r.get("id"))));
+            if (TransportFeedback.manages(actor)) row.put("canManageTransport", true);
+            if (scope.tasks().contains(row.get("id")) && "待调度".equals(row.get("status"))) {
+                row.put("canDispatch", true);
+                return WaterInbox.describe(row, dispatch);
+            }
             return WaterInbox.describe(row,actor);
         }).toList());
+        String asOf = java.time.LocalDateTime.now().withNano(0).toString();
+        var generation = d1 ? List.<MonthlyGeneration>of() : monthlyGeneration(registry, visible, actor);
+        var matrix = RegulationPolicy.catalog(visible);
+        var plates = data.get("vehicles").stream()
+                .filter(v -> demoPc && !mobileDriver.isBlank() && mobileDriver.equals(v.get("driver"))
+                        && scope.plates().contains(v.get("plate")) && "在线".equals(v.get("status")))
+                .map(v -> Values.text(v.get("plate"))).toList();
+        if (d1) {
+            // Strip only view fields. Existing archive records keep their original identifiers and codes.
+            data.put("sites", withoutFields(data.get("sites"), "code", "reagentGroup", "labProjects","water","samples"));
+            data.put("vehicles", withoutFields(data.get("vehicles"), "codes"));
+            // Keep the snapshot contract without running the laboratory forecast or exposing its samples.
+            var forecast = Map.<String,Object>of("version", visible.version(), "rows", List.of(), "backtest", Map.of());
+            return new StateResponse(visible.version(), Values.TODAY, data, AccountView.from(actor),
+                    forecast, null, null, matrix.stream().filter(StateResponse::waterRoute).toList(),
+                    asOf, generation, scope.plates(), null, plates.size() == 1 ? plates.getFirst() : null,
+                    demoPc && (!AccessPolicy.isBranch(actor) || actor.dongguanReviewer()) ? Actor.DONGGUAN : null, cn.waste.regulation.domain.D1Operations.officers(registry, actor, demoPc));
+        }
         data.put("batches", data.get("batches").stream().map(b -> {
             Map<String,Object> row = new LinkedHashMap<>(b);
             row.put("evidence", Clearance.describe(visible,b));
+            if (scope.tasks().contains(row.get("id"))) row.put("canDispatch", true);
+            // A driver's scoped view intentionally omits the site register. Disclose only availability.
+            if (demoPc && ("驾驶员".equals(actor.role()) || "运维员".equals(actor.role()))
+                    && ("已派车".equals(b.get("status")) || "在途".equals(b.get("status")))) {
+                row.put("canSimulateCollection", Clearance.canSimulateCollection(registry, b));
+            }
             return row;
         }).toList());
         return new StateResponse(visible.version(), Values.TODAY, data, AccountView.from(actor),
                 LabForecast.run(visible), WaterOutlook.run(visible), LoadOptimizer.MODEL,
-                RegulationPolicy.catalog(visible),java.time.LocalDateTime.now().withNano(0).toString(),
-                monthlyGeneration(registry, visible, actor));
+                matrix, asOf, generation, scope.plates(), demoPc, plates.size() == 1 ? plates.getFirst() : "", null, null);
     }
 }

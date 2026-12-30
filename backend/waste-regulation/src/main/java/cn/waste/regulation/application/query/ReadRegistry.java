@@ -34,14 +34,20 @@ public record ReadRegistry(RegistryRepository repository) {
         return LabForecast.run(visible(actor));
     }
 
-    public Map<String,Object> optimize(Actor actor, List<String> ids, Map<String,Object> options) {
+    public Map<String,Object> optimize(Actor actor, Actor dispatch, List<String> ids, Map<String,Object> options) {
+        var registry = state();
+        // Keep city-wide read-only planning. Western jobs use the same fleet for preview and confirmation.
+        if (dispatch != null && (Boolean.TRUE.equals(options.get("manual")) ||
+                (!ids.isEmpty() && AccessPolicy.dispatchScope(registry, dispatch).tasks().containsAll(ids)))) {
+            actor = dispatch;
+        }
         if (Boolean.TRUE.equals(options.get("manual"))) {
             require(actor != null && ("调度员".equals(actor.role()) || ADMIN.equals(actor.role())),
                     "请由调度员核对车辆", 403);
             require(ids.size() == 1, "手动选车请指定一笔任务");
-            return LoadOptimizer.manualOptions(AccessPolicy.forPlanning(state(),actor,ids), ids.getFirst());
+            return LoadOptimizer.manualOptions(AccessPolicy.forPlanning(registry,actor,ids), ids.getFirst());
         }
-        return LoadOptimizer.run(AccessPolicy.forPlanning(state(), actor, ids), ids, options);
+        return LoadOptimizer.run(AccessPolicy.forPlanning(registry, actor, ids), ids, options);
     }
 
     public Evidence download(String id) {

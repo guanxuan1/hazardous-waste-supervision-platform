@@ -59,8 +59,8 @@ public class WasteApplication {
     }
 
     @Bean
-    ExecuteAction executeAction(RegistryRepository repository) {
-        return new ExecuteAction(repository);
+    ExecuteAction executeAction(RegistryRepository repository, Environment env) {
+        return new ExecuteAction(repository, localDemo(env));
     }
 
     private static String instance(Settings settings) {
@@ -72,7 +72,10 @@ public class WasteApplication {
     BootstrapPasswords initialPasswords(SqliteRegistry repository, Settings settings, Environment env) {
         String base = System.getenv().getOrDefault("LOCALAPPDATA", System.getProperty("user.home"));
         Path dir = Path.of(env.getProperty("waste.initial-dir", Path.of(base, "WasteSupervision").toString()));
-        return new LocalInitialPasswords(repository, dir, instance(settings), localDemo(env));
+        String portal = env.getProperty("waste.portal", "");
+        boolean mobile = (!portal.isBlank() && Files.isRegularFile(Path.of(portal, "driver", "index.html")))
+                || !env.getProperty("waste.driver", "").isBlank();
+        return new LocalInitialPasswords(repository, dir, instance(settings), localDemo(env), mobile);
     }
 
     private static boolean localDemo(Environment env) {
