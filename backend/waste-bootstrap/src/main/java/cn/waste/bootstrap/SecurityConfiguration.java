@@ -34,9 +34,10 @@ class SecurityConfiguration {
     private static final String[] COMMANDS = {ACTION, "/api/v1/account/update", "/api/v1/account/employees",
             "/api/v1/account/review"};
     private static final String[] QUERIES = {"/api/v1/state", "/api/v1/file/*", "/api/v1/trace",
-            "/api/v1/models/forecast", "/api/v1/models/dispatch", "/api/v1/account/registrations"};
+            "/api/v1/models/forecast", "/api/v1/models/dispatch", "/api/v1/account/registrations",
+            "/api/v1/account/registration-file/*/*"};
     // Each local window has its own host-only session cookie. Keep the origin check exact.
-    private static final Pattern HOST = Pattern.compile("(?i)(?:127\\.0\\.0\\.1|(?:desk[1-4]\\.)?localhost)(?::\\d{1,5})?");
+    private static final Pattern HOST = Pattern.compile("(?i)(?:127\\.0\\.0\\.1|(?:(?:desk[1-4]|driver)\\.)?localhost)(?::\\d{1,5})?");
     private static final Pattern ORIGIN = Pattern.compile("(?i)https?://" + HOST.pattern());
 
     @Bean
@@ -55,7 +56,7 @@ class SecurityConfiguration {
                 .requestMatchers(HttpMethod.GET, PUBLIC_QUERIES).permitAll()
                 .requestMatchers(HttpMethod.HEAD, PUBLIC_QUERIES).permitAll()
                 .requestMatchers(HttpMethod.POST, PUBLIC_COMMANDS).permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/v1/account/demo-pin").access((auth, context) ->
+                .requestMatchers(HttpMethod.POST, "/api/v1/account/demo-pin", "/api/v1/account/workspace-login").access((auth, context) ->
                         new AuthorizationDecision(!passwords.demoLogins().isEmpty()
                                 && context.getRequest().getHeader("Origin") != null))
                 .requestMatchers(HttpMethod.GET, QUERIES).access(signedIn)
@@ -78,7 +79,7 @@ class SecurityConfiguration {
         String path = req.getServletPath();
         boolean write = java.util.Arrays.asList(COMMANDS).contains(path) || java.util.Arrays.asList(PUBLIC_COMMANDS).contains(path);
         if (write || java.util.Arrays.asList(QUERIES).contains(path) || java.util.Arrays.asList(PUBLIC_QUERIES).contains(path)
-                || path.startsWith("/api/v1/file/")) {
+                || path.startsWith("/api/v1/file/") || path.startsWith("/api/v1/account/registration-file/")) {
             if (write ? "POST".equals(req.getMethod()) : "GET".equals(req.getMethod()) || "HEAD".equals(req.getMethod())) {
                 error(res, json, 401, "UNAUTHENTICATED", "请先登录，或重新登录已过期的账号");
                 return;
@@ -120,7 +121,13 @@ class SecurityConfiguration {
                     return;
                 }
                 long size = req.getContentLengthLong();
-                if (size <= 0 || size > (ACTION.equals(req.getServletPath()) ? 1500000 : 8192)) {
+                long maxSize=switch (req.getServletPath()) {
+                    case ACTION -> 1_500_000;
+                    // Two base64-encoded originals of up to 1 MiB each plus the registration fields.
+                    case "/api/v1/account/register","/api/v1/account/progress" -> 2_810_000;
+                    default -> 8192;
+                };
+                if (size <= 0 || size > maxSize) {
                     error(res, json, 413, "PAYLOAD_TOO_LARGE", "请求长度不符合要求");
                     return;
                 }

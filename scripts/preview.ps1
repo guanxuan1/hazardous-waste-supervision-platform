@@ -9,7 +9,7 @@ $ProgressPreference = 'SilentlyContinue'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $root
 $useDemoLogins = $false
-$landingPath = if ($Landing -eq 'screen') { 'ims/#cockpit/screen' } else { 'ims/#cockpit' }
+$landingPath = if ($Landing -eq 'screen') { 'ims/#cockpit/screen' } else { 'ims/#analysis' }
 if ($Landing -in 'dongguan','screen') {
     $env:WASTE_SCENARIO = 'dongguan'
     if (!$Database) {
@@ -51,7 +51,7 @@ function Show-WastePortal {
     } else { Write-Host ("Workspace " + $base + "ims/") }
     $folder = if ($env:WASTE_INITIAL_DIR) { $env:WASTE_INITIAL_DIR } else { Join-Path $env:LOCALAPPDATA 'WasteSupervision' }
     Write-Host ("Local role passwords: " + (Join-Path $folder ("platform-" + $instance.Substring(0,12) + ".txt")))
-    $url = if ($Landing -eq 'screen') { $base + $landingPath } elseif ($Landing -eq 'forecast') { $base + 'ims/#forecast' } else { $base }
+    $url = if ($Landing -eq 'screen') { $base + $landingPath } elseif ($Landing -eq 'forecast') { $base + 'ims/#cockpit/screen' } else { $base }
     if (!$NoBrowser) { Start-Process -FilePath $url }
 }
 

@@ -18,10 +18,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 
-/** Optional same-origin preview. Only the two built Vite distributions are eligible. */
+/** Serve built front ends only. The mobile window uses the regular same-origin session. */
 @RestController
 final class PreviewController {
-    static final String[] ROUTES = {"/", "/index.html", "/app.html", "/assets/**", "/ims", "/ims/",
+    static final String[] ROUTES = {"/driver/", "/", "/index.html", "/app.html", "/assets/**", "/ims", "/ims/",
             "/ims/index.html", "/ims/assets/**", "/ims/lucide-LICENSE.txt"};
     private static final Map<String,String> TYPES = Map.ofEntries(
             Map.entry("js", "text/javascript;charset=UTF-8"), Map.entry("css", "text/css;charset=UTF-8"),
@@ -36,6 +36,16 @@ final class PreviewController {
         this.sessions = sessions;
         portal = distribution(env.getProperty("waste.portal"), settings);
         ims = distribution(env.getProperty("waste.ims"), settings);
+    }
+
+    @GetMapping("/driver/")
+    ResponseEntity<Resource> driverPreview(HttpServletRequest request) throws IOException {
+        if (portal == null || !"driver.localhost".equalsIgnoreCase(request.getServerName())) throw missing();
+        // This shell handles sign-in itself. Task data stays behind the authenticated D-1 API.
+        Path file = portal.resolve("driver/index.html");
+        if (!Files.isRegularFile(file) || !file.toRealPath().startsWith(portal)) throw missing();
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .header("Content-Type", TYPES.get("html")).body(new FileSystemResource(file));
     }
 
     private static Path distribution(String path, WasteApplication.Settings settings) throws IOException {
