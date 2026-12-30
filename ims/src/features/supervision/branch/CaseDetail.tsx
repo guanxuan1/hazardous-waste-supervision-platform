@@ -16,7 +16,7 @@ function Steps({ steps, item }: { steps: ChainStep[]; item: Case }) {
   const cursor = picked ?? (first < 0 ? Math.max(last, 0) : first)
   const current = steps[cursor]
   if (!current) return null
-  const canOpen = current.id && current.kind && current.kind !== 'registration'
+  const canOpen = current.id && current.id !== item.id && current.kind && current.kind !== 'registration'
   return <section className="br-journey">
     <header>
       <h4>全流程进度</h4>
@@ -38,7 +38,7 @@ function Steps({ steps, item }: { steps: ChainStep[]; item: Case }) {
       </div>
       <p>{current.detail || '等待上一步完成'}</p>
       {canOpen && <button onClick={() => openWaterHub(current.kind!, current.id)}>
-        {current.id === item.id ? '查看原单' : '关联原单'} · {current.id}<Icon name="ArrowUpRight" size={14}/>
+        关联原单 · {current.id}<Icon name="ArrowUpRight" size={14}/>
       </button>}
       {current.kind === 'registration' && <small>{current.id}</small>}
     </div>
@@ -62,18 +62,23 @@ function Records({ item }: { item: Case }) {
 
 function Facts({ item }: { item: Case }) {
   const row = item.record
-  let pairs: [string, string | undefined][] = [['所属辖区', row.zone], ['最近更新', dateLabel(item.date)]]
+  let pairs: [string, string | undefined][] = [['最近更新', dateLabel(item.date)]]
   if ('name' in row) {
     if (row.kind === 'pickup') {
-      pairs = [['废水类别', row.waterType], ['接收单位', row.destination], ['申请量', mass(row.amount)],
-        ['现场核验', mass(row.verifiedAmount)], ['收运量', mass(row.collected)], ['接收量', mass(row.received)]]
+      pairs = [['废水类别', row.waterType], ['接收单位', row.destination], ['申请量', mass(row.amount)]]
+      const measured = row.collected ?? row.verifiedAmount
+      if (measured != null) pairs.push(['本站实测量', mass(measured)])
+      if (row.tripNo) pairs.push(['车次号', row.tripNo])
+      if (row.received != null) pairs.push([row.tripNo ? '整车实收量' : '接收量', mass(row.received)])
+      if (row.disposed != null) pairs.push(['处理量', mass(row.disposed)])
+      if (row.billingAmount != null) pairs.push(['本站对账量', mass(row.billingAmount)])
     } else {
       if (row.parent) pairs.push(['上游单号', row.parent])
       if (row.destination) pairs.push(['接收单位', row.destination])
       if (row.year) pairs.push(['计划年度', String(row.year)])
     }
   } else {
-    pairs = [['所属辖区', row.zone], ['申请时间', dateLabel(row.submittedAt)]]
+    pairs = [['申请时间', dateLabel(row.submittedAt)]]
     if (row.reviewedAt) pairs.push(['审核时间', dateLabel(row.reviewedAt)])
   }
   return <dl className="br-facts">{pairs.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v || '未登记'}</dd></div>)}</dl>
@@ -81,7 +86,7 @@ function Facts({ item }: { item: Case }) {
 
 function PickupLinks({ row }: { row: WaterRow }) {
   return <div className="br-proofs">
-    <span>{[row.plate, row.driver, row.receipt, row.billing].filter(Boolean).join(' · ')}</span>
+    <span>{[row.plate, row.driver, row.receiveId, row.receipt, row.billing].filter(Boolean).join(' · ')}</span>
     {row.evidence && <button onClick={() => openWaterHub('evidence', row.id)}>核对证据<Icon name="ArrowUpRight" size={14}/></button>}
   </div>
 }

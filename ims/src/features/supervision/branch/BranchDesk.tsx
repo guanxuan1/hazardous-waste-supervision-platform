@@ -1,6 +1,8 @@
 import { useMemo, useRef, useState } from 'react'
+import { Refresh } from '../../../layouts/components/ScopeControls'
 import { Icon } from '../../../components/icons/Icon'
 import { openWaterHub } from '../../shared/water/hub'
+import { waterKinds } from '../../shared/water/sections'
 import { useRegistrationQueue } from '../../workspace/useRegistrationQueue'
 import type { View } from '../operations'
 import { useWorkspace } from '../stores/workspace'
@@ -9,14 +11,13 @@ import { cases, dateLabel, filters, matches, type Filter } from './queue'
 import './branch-desk.css'
 
 const shortcuts = [
-  ['registration', '入驻审核', 'BadgeCheck'], ['filing', '报备审核', 'Building2'],
-  ['agreement', '合同查询', 'FileCheck2'], ['annual', '年度计划', 'CalendarDays'],
-  ['pickup', '收水核查', 'ScanLine'], ['manifest', '联单查询', 'ClipboardList'],
-  ['quality', '检测备案', 'Gauge'],
+  ['filing', '准入审核', 'Building2'],
+  ['agreement', '转移合同', 'FileCheck2'], ['annual', '计划审批', 'CalendarDays'],
+  ['pickup', '收运核查', 'ScanLine'], ['manifest', '收水联单', 'ClipboardList'],
 ]
 const badges: [Filter, string, string][] = [
   ['mine', '待我办理', 'ClipboardCheck'], ['late', '超时事项', 'TriangleAlert'],
-  ['pickup', '拉水申请', 'Droplets'], ['done', '已确认对账', 'CheckCheck'],
+  ['pickup', '收运申请', 'Droplets'], ['done', '已对账', 'CheckCheck'],
 ]
 const tabs: Filter[] = ['all', 'mine', 'pending', 'late']
 const size = 6
@@ -35,14 +36,16 @@ export function BranchDesk({ context: c, onRisk }: View & { onRisk: () => void }
     const known = new Set(approved.map(r => r.id))
     return [...approved, ...intake.rows.filter(r => !known.has(r.id))]
   }, [c.data.companies, intake.rows])
-  const all = useMemo(() => cases(c.data.dossiers, registrations), [c.data.dossiers, registrations])
+  const kinds = useMemo(() => waterKinds(c.current), [c.current])
+  const all = useMemo(() => cases(c.data.dossiers, registrations)
+    .filter(r => r.kind === 'registration' || kinds.includes(r.kind)), [c.data.dossiers, registrations, kinds])
   const results = all.filter(r => filters[filter].test(r) && (!type || type === r.kind) && matches(r, query))
   const pages = Math.max(1, Math.ceil(results.length / size))
   const index = results.findIndex(r => r.id === selected)
   const position = index >= 0 ? Math.floor(index / size) : Math.min(page, pages - 1)
   const visible = results.slice(position * size, (position + 1) * size)
   const active = index >= 0 ? results[index] : visible[0]
-  const labels = new Map(all.map(r => [r.kind, r.kind === 'registration' ? '入驻审核' : r.title]))
+  const labels = new Map(all.map(r => [r.kind, r.kind === 'registration' ? '入驻审核' : r.kind === 'pickup' ? '收运申请' : r.title]))
   const reset = (n = 0) => { select(''); turn(n) }
   function choose(f: Filter) {
     setFilter(f)
@@ -61,12 +64,12 @@ export function BranchDesk({ context: c, onRisk }: View & { onRisk: () => void }
   }
   const counts = (key: Filter) => all.filter(filters[key].test).length
   const risks = c.data.alerts.filter(a => a.status !== '已办结').length
-  return <section className="branch-desk" aria-label="环境分局工作台">
+  return <section className="branch-desk" aria-label="环境局工作台">
     <header className="br-hero">
       <div className="br-heading">
-        <div><Icon name="ShieldCheck" size={16}/>环境分局端<i/>{c.current.zone}<i/>{c.role}</div>
-        <h2>零散废水监管</h2>
-        <span>业务日 {c.today}　·　辖区企业 {c.data.companies.filter(r => r.type === '产废企业').length} 家</span>
+        <div><Icon name="ShieldCheck" size={16}/>环境局端<i/>{c.demoJurisdiction || c.current.zone}<i/>{c.role}</div>
+        <h1>零散废水监管</h1>
+        <span>业务日 {c.today}　·　辖区企业 {c.data.companies.length} 家</span>
       </div>
       <div className="br-metrics">
         {badges.map(([key, title, icon]) => <button key={key} type="button" aria-pressed={filter === key}
@@ -76,20 +79,35 @@ export function BranchDesk({ context: c, onRisk }: View & { onRisk: () => void }
         </button>)}
       </div>
     </header>
-    <nav className="br-links" aria-label="分局业务入口">
-      {shortcuts.map(([kind, title, icon]) => <button key={kind}
-        className={'sv-water-' + (kind === 'pickup' ? 'inspect' : kind)}
-        disabled={pending || kind === 'registration' && !intake.allowed}
-        title={kind === 'registration' && !intake.allowed ? '仅审批员可核验企业入驻' : title}
-        onClick={() => openWaterHub(kind)}><Icon name={icon} size={17}/>{title}</button>)}
+    <div className="br-links" role="group" aria-label="环境局业务入口">
+      {intake.allowed && <button className="sv-water-registration" disabled={pending}
+        onClick={() => openWaterHub('registration')}><Icon name="BadgeCheck" size={17} />入驻审核</button>}
       <button onClick={onRisk} className="br-risk"><Icon name="ShieldAlert" size={17}/>风险与校验<b>{risks}</b></button>
-    </nav>
+      <details onBlur={e => {
+        if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false
+      }} onKeyDown={e => {
+        if (e.key === 'Escape') {
+          e.currentTarget.open = false
+          e.currentTarget.querySelector('summary')?.focus()
+        }
+      }}>
+        <summary>更多业务<Icon name="ChevronDown" size={14} /></summary>
+        <div>
+          {shortcuts.filter(([kind]) => kinds.includes(kind)).map(([kind, title, icon]) =>
+            <button key={kind} disabled={pending} onClick={event => {
+              const disclosure = event.currentTarget.closest('details')!
+              disclosure.open = false
+              disclosure.querySelector('summary')?.focus()
+              openWaterHub(kind)
+            }}><Icon name={icon} size={17}/>{title}</button>)}
+        </div>
+      </details>
+      <Refresh />
+    </div>
     {intake.error && <div role="alert">{intake.error} <button onClick={intake.reload}>重新加载入驻申请</button></div>}
     <div className="br-body">
       <section className="br-list" aria-label="辖区业务">
-        <header><h3>辖区业务<small>{results.length}</small></h3>
-          <button className="sv-water-inbox" onClick={() => openWaterHub('inbox')}>废水收件箱<Icon name="ArrowUpRight" size={15}/></button>
-        </header>
+        <header><h3>辖区业务<small>{results.length}</small></h3></header>
         <div className="br-options">
           <label><Icon name="Search" size={16}/><input type="search" aria-label="搜索企业或单号" placeholder="搜索企业或单号"
             value={query} onChange={e => { search(e.target.value); reset() }}/></label>
@@ -111,11 +129,11 @@ export function BranchDesk({ context: c, onRisk }: View & { onRisk: () => void }
           </button>)}
           {!active && <div className="br-empty">没有符合条件的事项<button onClick={() => choose('all')}>查看全部</button></div>}
         </div>
-        <footer><span>共 {results.length} 条</span><div>
+        {pages > 1 && <footer><div>
           <button aria-label="上一页" disabled={!position} onClick={() => reset(position - 1)}>‹</button>
           {position + 1} / {pages}
           <button aria-label="下一页" disabled={position + 1 >= pages} onClick={() => reset(position + 1)}>›</button>
-        </div></footer>
+        </div></footer>}
       </section>
       <div ref={details} className="br-side" tabIndex={-1}>
         <button className="br-to-list" onClick={() => {

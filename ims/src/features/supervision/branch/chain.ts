@@ -1,6 +1,7 @@
 import type { Registration } from '../../../../../frontend/src/components/account/registrationApi'
 import type { Row } from '../api/supervision.api'
 import { applications, type Application } from '../../workspace/water-tasks'
+import { stationStep } from '../../shared/water/records.js'
 
 type Entry = Pick<Registration, 'id' | 'kind' | 'status' | 'company' | 'companyId' | 'zone' | 'submittedAt' | 'reviewedAt'>
 type Attachment = { purpose: string; task?: string; sha256?: string; time?: string; receipt?: string; received?: number }
@@ -8,11 +9,13 @@ type Document = Application & {
   companyId?: string; parent?: string; profileId?: string; profileVersion?: number; effective?: boolean
   agreementId?: string; year?: string; returnReason?: string; submissionReceipt?: string
   requestedAt?: string; repliedAt?: string; workSlot?: string; plate?: string; driver?: string
-  pickupStage?: string; pickupFlowVersion?: number; acceptedAt?: string; arrivedAt?: string
+  pickupStage?: string; pickupFlowVersion?: number; meteringVersion?: number; acceptedAt?: string; arrivedAt?: string
   waterType?: string; verifiedType?: string; verifiedAmount?: number; verifiedAt?: string; verifiedSource?: string
   collectType?: string; collected?: number; collectDay?: string; collectSource?: string
   receiveType?: string; received?: number; receiveDay?: string; receiveSource?: string
   disposed?: number; disposedAt?: string; files?: Attachment[]
+  tripNo?: string; receiveId?: string; handoverAt?: string; billingAmount?: number
+  disposeDay?: string; discharge?: string; destinationAfter?: string
   billHistory?: { state: string; receipt?: string; amount?: number; time?: string }[]
   evidence?: { determined?: boolean; permitted?: boolean; proofAt?: string; preflight?: string[]; missing?: string[] }
 }
@@ -28,9 +31,9 @@ export type ChainStep = {
 const enterprise = '企业经办人', branch = '审批员', center = '处置员', driver = '驾驶员'
 const steps = [
   ['企业注册', enterprise], ['环保审核', branch], ['基本信息报备', enterprise], ['合同签订', enterprise],
-  ['年度计划审批', branch], ['拉水申请与资质核验', enterprise], ['调度派车', '调度员 / 处置员'],
+  ['年度计划审批', branch], ['收运申请与资质核验', enterprise], ['受理与派车', '产业中心'],
   ['司机接单', driver], ['到达现场', driver], ['核验废水类别与水量', driver], ['上传现场影像', driver],
-  ['运输', driver], ['中心接收复核', center], ['处理回执', center], ['上传处置凭证', center], ['企业确认对账', enterprise],
+  ['运输', driver], ['整车接收', center], ['处理登记', center], ['处置凭证与回执', center], ['企业确认对账', enterprise],
 ]
 const info = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(' · ')
 const profile = (r: Document) => r.kind === 'filing' || r.kind === 'change'
@@ -136,8 +139,8 @@ export function branchChain(row: Application | Entry, dossiers: readonly Row[], 
     }
   }
   if (!pickup) {
-    if (multiple === 6) set(chain[5], 'unknown', '关联多笔拉水申请，请选择具体联单')
-    else set(chain[5], 'current', '待申请拉水')
+    if (multiple === 6) set(chain[5], 'unknown', '关联多笔收运申请，请选择具体联单')
+    else set(chain[5], 'current', '待申请收运')
   } else {
     const route = chain.slice(5)
     for (const step of route) Object.assign(step, { id: pickup.id, kind: pickup.kind })
@@ -153,11 +156,11 @@ function transport(r: Document, route: ChainStep[]) {
   const inTransit = status === '转移中'
   const received = status === '已接收'
   const departed = inTransit || received
-  const confirmed = status === '处理中心确认'
+  const confirmed = ['处理中心确认', '待确认时段', '待调度'].includes(status)
   const preflight = e?.preflight || []
   const requested = info(r.id, r.submissionReceipt, r.requestedAt)
-  if (status === '退回修改') {
-    set(request, 'blocked', info(requested, status, r.returnReason, '补正重提'))
+  if (['退回修改', '已拒收', '已终止'].includes(status)) {
+    set(request, 'blocked', info(requested, status, r.returnReason, status === '退回修改' ? '补正重提' : ''))
     return
   }
   const review = status === '待定性暂存/核查' || taskRole === branch ||
@@ -176,17 +179,17 @@ function transport(r: Document, route: ChainStep[]) {
   }
   if (!onSite && !departed) {
     if (!review) set(dispatch, preflight.length ? 'blocked' : 'current',
-      info(r.workDay, r.workSlot, r.repliedAt, preflight.join('、') || taskLabel || (r.workDay ? '待受理派车' : '待回复作业时间')),
+      info(r.workDay, r.workSlot, r.repliedAt, preflight.join('、') || taskLabel || status),
       taskRole || dispatch.owner)
     return
   }
 
-  const assignment = info(r.manifestNo, r.plate, r.driver, r.workDay, r.workSlot)
-  if (r.manifestNo || (r.plate && r.driver)) set(dispatch, 'done', assignment)
+  const assignment = info(r.tripNo || r.manifestNo, r.plate, r.driver, r.workDay, r.workSlot)
+  if (r.plate && r.driver) set(dispatch, 'done', assignment)
   else set(dispatch, 'unknown', info(assignment, '缺少派车记录'))
 
   // Legacy manifests did not require accept, arrival, or a separate verification. Do not invent those events.
-  const modern = r.pickupFlowVersion === 2
+  const modern = (r.pickupFlowVersion ?? 0) >= 2 || !!r.tripNo
   const accepted = r.acceptedAt || r.events?.find(event => event.action === '驾驶员接单')?.time
   const arrived = r.arrivedAt || r.events?.find(event => event.action === '驾驶员到达')?.time
   const advance = (step: ChainStep, action: string) => {
@@ -202,7 +205,8 @@ function transport(r: Document, route: ChainStep[]) {
   const type = modern ? r.verifiedType : r.collectType
   const quantity = modern ? r.verifiedAmount : r.collected
   const verified = type && type === r.waterType && mass(quantity)
-  if (onSite && modern && stage === '已到达') return advance(check, '待核验类别与水量')
+  if (onSite && modern && stage === '已到达') return advance(check,
+    r.meteringVersion ? '待' + stationStep(r).label : '待核验类别与水量')
   if (verified) set(check, 'done', info(type, mass(quantity), modern ? r.verifiedSource : r.collectSource,
     modern ? r.verifiedAt : r.collectDay))
   else if (modern || departed) {
@@ -216,6 +220,10 @@ function transport(r: Document, route: ChainStep[]) {
   else set(photo, 'unknown', '无本联单现场影像')
   if (onSite) {
     if (!modern) return advance(check, '待确认废水类别与收水量')
+    if (verified && r.tripNo && !r.handoverAt) {
+      set(check, 'current', info(type, mass(quantity), '待企业提交核量意见'), enterprise)
+      return
+    }
     if (verified) advance(trip, '待驾驶员确认收水发运')
     return
   }
@@ -225,33 +233,31 @@ function transport(r: Document, route: ChainStep[]) {
     set(receive, 'current', info(r.destination, taskLabel || '待确认接收'), taskRole || center)
     return
   }
-  if (r.receiveType && r.receiveType !== r.waterType) set(receive, 'blocked', '接收类别与联单不符')
-  else if (mass(r.received)) set(receive, 'done', info(r.receiveDay, r.receiveType || '未记录接收类别', mass(r.received), r.receiveSource,
-    r.collected != null && r.collected !== r.received ? '收运与接收量有差异' : ''))
+  if (mass(r.received)) set(receive, 'done', info(r.receiveId, r.receiveDay, mass(r.received), r.receiveSource))
   else set(receive, 'unknown', '无实际接收量')
-  if (!r.receipt || r.disposed == null) {
-    set(receipt, 'current', '待登记处理回执')
+  if (r.disposed == null) {
+    set(receipt, 'current', '待登记处理结果')
     return
   }
-  if (r.disposed !== r.received) {
-    set(receipt, 'blocked', info(r.receipt, '处理量与接收量不符'))
-    return
-  }
-  set(receipt, 'done', info(r.receipt, mass(r.disposed), r.disposedAt))
+  set(receipt, 'done', info(r.disposeDay || r.disposedAt, mass(r.disposed), r.discharge, r.destinationAfter))
   const uploadedAt = e?.proofAt ?? files.find(file => file.purpose === '处置凭证' &&
     file.receipt === r.receipt && file.received === r.received)?.time
-  if (!uploadedAt) {
+  if (!uploadedAt || !r.receipt) {
     set(proof, 'current', info(r.receipt, '待上传对应处置凭证'))
     return
   }
   set(proof, 'done', info(r.receipt, uploadedAt))
   const last = r.billHistory?.at(-1)
-  if (e?.closed === false) {
+  if (r.billing === '对账待核实') {
+    set(billing, 'blocked', info(r.receipt, '核实对账异议'), center)
+  } else if (e?.closed === false) {
     set(billing, 'blocked', e.missing?.join('、') || '待补证或复核', preflight.includes('关联异常待复核') ? '复核员' : center)
   } else if (r.billing === '已确认' || r.billing === '待企业确认') {
-    if (last && (last.receipt !== r.receipt || last.amount !== r.disposed || last.state !== r.billing))
+    const billed = r.collected ?? r.billingAmount
+    if (billed == null || (r.billingAmount != null && billed !== r.billingAmount) ||
+        (last && (last.receipt !== r.receipt || last.amount !== billed || last.state !== r.billing)))
       set(billing, 'blocked', '对账记录与当前回执不一致', center)
-    else set(billing, r.billing === '已确认' ? 'done' : 'current', info(r.billing, r.receipt, last?.time))
+    else set(billing, r.billing === '已确认' ? 'done' : 'current', info(r.billing, r.receipt, mass(billed), last?.time))
   } else if (e?.closed) set(billing, 'current', r.billing === '待更正' ? '待重新发起对账' : '待处理中心发起对账', center)
   else set(billing, 'unknown', '缺少对账条件校验结果')
 }

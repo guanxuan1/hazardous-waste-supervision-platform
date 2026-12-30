@@ -33,9 +33,9 @@ describe('按授权单据还原废水进度', () => {
     for (const row of [registration, ...dossiers]) {
       const chain = branchChain(row, dossiers, [registration])
       expect(chain.map(step => step.title)).toEqual([
-        '企业注册', '环保审核', '基本信息报备', '合同签订', '年度计划审批', '拉水申请与资质核验', '调度派车',
-        '司机接单', '到达现场', '核验废水类别与水量', '上传现场影像', '运输', '中心接收复核', '处理回执',
-        '上传处置凭证', '企业确认对账',
+        '企业注册', '环保审核', '基本信息报备', '合同签订', '年度计划审批', '收运申请与资质核验', '受理与派车',
+        '司机接单', '到达现场', '核验废水类别与水量', '上传现场影像', '运输', '整车接收', '处理登记',
+        '处置凭证与回执', '企业确认对账',
       ])
       expect(chain.every(step => step.state === 'done')).toBe(true)
       expect(chain.slice(0, 6).map(step => step.id)).toEqual(['ZR-1', 'ZR-1', 'YW-1', 'YW-2', 'YW-3', 'YW-4'])
@@ -79,11 +79,11 @@ describe('按授权单据还原废水进度', () => {
       .toMatchObject({ state: 'blocked', owner: '企业经办人', detail: expect.stringContaining('补附件') })
     expect(current({ ...annual, status: '审核中' })).toEqual([['年度计划审批', '审批员']])
     expect(current({ ...pickup, status: '草稿', withdrawnAt: '09:00', submissionReceipt: 'YW-4-1' }))
-      .toEqual([['拉水申请与资质核验', '企业经办人']])
+      .toEqual([['收运申请与资质核验', '企业经办人']])
     expect(current({ ...pickup, status: '待定性暂存/核查', taskRole: '审批员', taskLabel: '核查定性' }))
-      .toEqual([['拉水申请与资质核验', '审批员']])
+      .toEqual([['收运申请与资质核验', '审批员']])
     expect(current({ ...pickup, status: '处理中心确认', taskRole: '处置员', taskLabel: '回复作业时间' }))
-      .toEqual([['调度派车', '处置员']])
+      .toEqual([['受理与派车', '处置员']])
   })
 
   it.each([
@@ -92,9 +92,9 @@ describe('按授权单据还原废水进度', () => {
     [{ ...pickup, pickupStage: '已到达', arrivedAt: '09:30' }, '核验废水类别与水量', '驾驶员'],
     [verified, '上传现场影像', '驾驶员'],
     [{ ...verified, evidence: { ...ready, photo: true } }, '运输', '驾驶员'],
-    [{ ...delivered, status: '转移中' }, '中心接收复核', '处置员'],
-    [delivered, '处理回执', '处置员'],
-    [{ ...delivered, receipt: 'HZ-1', disposed: 2 }, '上传处置凭证', '处置员'],
+    [{ ...delivered, status: '转移中' }, '整车接收', '处置员'],
+    [delivered, '处理登记', '处置员'],
+    [{ ...delivered, receipt: 'HZ-1', disposed: 2 }, '处置凭证与回执', '处置员'],
     [{ ...complete, billing: undefined }, '企业确认对账', '处置员'],
     [{ ...complete, billing: '待企业确认', billHistory: undefined }, '企业确认对账', '企业经办人'],
   ])('下一步 %s → %s', (row, title, owner) => {
@@ -110,6 +110,15 @@ describe('按授权单据还原废水进度', () => {
     expect(current({ ...old, evidence: { ...ready, photo: true } })).toEqual([['核验废水类别与水量', '驾驶员']])
   })
 
+  it('净重模式在核验站点后直接开始接水，监管展示实际来源与本站净重', () => {
+    const onSite = { ...pickup, meteringVersion: 1, pickupStage:'已到达', arrivedAt:'09:30', siteCheckedAt:'09:31' }
+    expect(progress(onSite)[9]).toMatchObject({ state:'current', detail:'待开始接水' })
+    expect(progress({...onSite,pumpingAt:'09:32'})[9]).toMatchObject({ state:'current', detail:'待登记实测量' })
+    const row = { ...verified, meteringVersion:1, measurementMode:'net', verifiedSource:'驾驶员申报本站净重' }
+    expect(progress(row)[9]).toMatchObject({ state:'done', detail:expect.stringContaining('2 吨 · 驾驶员申报本站净重') })
+    expect(current(row)).toEqual([['上传现场影像','驾驶员']])
+  })
+
   it('佐证只采用本任务的现场影像与当前回执、接收量一致的处置凭证', () => {
     const file = { purpose: '处置凭证', task: pickup.id, receipt: 'HZ-1', received: 2, sha256: '示例摘要', time: '13:00' }
     const row = { ...complete, evidence: { ...ready, closed: true } }
@@ -123,6 +132,15 @@ describe('按授权单据还原废水进度', () => {
     const chain = progress({ ...row, files: [file, { ...photo, task: pickup.id }] })
     expect(chain[10].state).toBe('done')
     expect(chain[14].state).toBe('done')
+  })
+
+  it('同车多站或车载预处理导致磅单重量变化，企业仍按本站收水量对账', () => {
+    const legacy = { ...complete, received: 1.8, disposed: 1.7 }
+    expect(progress(legacy)[15].state).toBe('done')
+    expect(progress({...legacy, billingAmount:1.7})[15].state).toBe('blocked')
+    const trip = { ...complete, tripNo: 'CC-1', received: 7.6, disposed: 6.9, billingAmount: 2 }
+    expect(progress(trip).every(s => s.state === 'done')).toBe(true)
+    expect(progress({ ...trip, billHistory: [{ ...trip.billHistory[0], amount: 6.9 }] })[15].state).toBe('blocked')
   })
 
   it('对账受证据和异常影响，失效回执不能作为企业确认凭据', () => {

@@ -25,7 +25,7 @@
 .br-heading div,.br-metrics span,.br-links button,.br-list header,.br-detail header>div,.br-next,.br-key,.br-journey header,.br-options,.br-options label,.br-row>span,.br-proofs,.br-switch,.br-step-info>div,.br-list footer,.br-list footer div {display:flex;align-items:center}
 .br-heading div {gap:5px;color:#a2f1db;font-size:13px;font-weight:550}
 .br-heading i {height:11px;border-left:1px solid #82c4af65;margin:0 5px}
-.br-heading h2 {font-size:clamp(22px,1.8vw,30px);letter-spacing:.04em;font-weight:700;color:#efffff;line-height:1.4;margin:4px 0}
+.br-heading h1 {font-size:clamp(22px,1.8vw,30px);letter-spacing:.04em;font-weight:700;color:#efffff;line-height:1.4;margin:4px 0}
 .br-heading>span {font-size:12px;color:#c4dcd9}
 .br-metrics {display:grid;grid-template-columns:repeat(4,1fr);padding:14px 12px 14px 0}
 .br-metrics button {position:relative;text-align:left;padding-left:clamp(12px,2.4vw,48px);border-radius:8px}
@@ -37,8 +37,15 @@
 .br-metrics svg,.br-metrics button:first-child strong {color:var(--br-accent)}
 .br-metrics button:nth-child(2) :is(svg,strong) {color:var(--br-orange)}
 .br-metrics button:nth-child(3) svg {color:#81cbff}
-.br-links {display:flex;gap:4px;padding:8px 0;flex-wrap:wrap}
-.br-links button {font-weight:500;justify-content:center;gap:7px;flex:1 0 auto;padding:10px 8px;border-radius:7px;color:#d8e8ef}
+.branch-desk {padding-top:16px}
+.br-links {display:flex;align-items:center;gap:8px;padding:10px 0;flex-wrap:wrap}
+.br-links .lime {margin-left:auto}
+.br-links details {position:relative}
+.br-links summary {display:flex;gap:6px;align-items:center;cursor:pointer;padding:10px 6px}
+.br-links details > div {position:absolute;z-index:5;top:100%;right:0;min-width:158px;
+  background:var(--br-panel);border:1px solid var(--br-line);border-radius:8px;padding:6px}
+.br-links details button {width:100%;justify-content:flex-start;min-height:40px}
+.br-links button {font-weight:500;justify-content:center;gap:7px;padding:10px 8px;border-radius:7px;color:#d8e8ef}
 .br-links button:hover,.br-tabs button:hover,.br-chain button:hover {background:#87dfde0e}
 .br-links svg {color:#70d3c1}
 .br-links .br-risk {color:#a6ddd9;border:1px solid var(--br-line);background:#152a34}
@@ -148,7 +155,7 @@
   .br-heading {padding:12px 18px}
   .br-metrics {padding:0 8px 10px}
   .br-metrics strong {font-size:24px}
-  .br-links {display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+  .br-links {font-size:13px}
   .br-side {scroll-margin-top:105px}
 }
 @media(max-width:600px) {
@@ -160,7 +167,8 @@
   .br-metrics span svg {display:none}
   .br-metrics strong {font-size:22px;margin-right:3px}
   .br-links {gap:2px}
-  .br-links button {display:flex;flex-direction:column;padding:8px 0;font-size:12px;gap:5px}
+  .br-links button,.br-links summary {padding:9px 4px;font-size:12px;gap:3px}
+  .br-links > button svg {display:none}
   .br-risk b {display:none}
   .br-list,.br-side {padding:13px}
   .br-cases {max-height:258px;overflow:auto}
