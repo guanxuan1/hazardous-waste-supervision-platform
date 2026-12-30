@@ -1,0 +1,41 @@
+.ww-editor .dispatch-compare {
+  grid-template-columns: minmax(0,1fr);
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.dispatch-compare select { width: fit-content }
+.dispatch-routes {
+  display: grid;
+  gap: 7px;
+  position: relative;
+  contain: paint;
+  min-height: 0;
+  max-height: min(225px,28dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.dispatch-routes button {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--line, #335262);
+  background: transparent;
+  text-align: start;
+  color: inherit;
+  padding: 10px 12px;
+  display: grid;
+  gap: 4px;
+  border-radius: 8px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.dispatch-routes button[aria-pressed=true] {
+  border-color: var(--accent, #40cbb4);
+  background: rgb(24 187 164 / 12%);
+}
+.dispatch-routes span { font-size: .92em }
+.ww-editor:has(.dispatch-routes) > .flex.end {
+  position: relative;
+  z-index: 1;
+  flex-wrap: wrap;
+}
