@@ -40,6 +40,13 @@ public record RegistrationController(RegistrationService service, AccountSession
         return Result.success(sessions.attempt("applicant-" + text(fields.get("id")), () -> service.progress(fields)));
     }
 
+    @GetMapping(value="/registration-file/{id}/{key}", produces=MediaType.APPLICATION_OCTET_STREAM_VALUE)
+    public org.springframework.http.ResponseEntity<byte[]> attachment(@RequestAttribute(AccountController.ACTOR) Actor actor,
+            @PathVariable String id, @PathVariable String key) {
+        return org.springframework.http.ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore())
+                .header("Content-Disposition","attachment").body(service.attachment(actor,id,key));
+    }
+
     @GetMapping("/registrations")
     public Result<List<Map<String,Object>>> pending(@RequestAttribute(AccountController.ACTOR) Actor actor) {
         return Result.success(service.pending(actor));
