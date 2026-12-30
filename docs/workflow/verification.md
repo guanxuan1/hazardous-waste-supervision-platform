@@ -1,5 +1,98 @@
 # 工程整理验收记录
 
+## D-1 五端交付复验 · 2026-12-30
+
+在 Windows、Node.js 22.22.2、npm 12.2.0、JDK 21 和 Chrome 下复验。两次构建均在隔离目录完成，未停止本机演示服务。
+
+| 检查 | 本次结果 |
+| --- | --- |
+| 仅导出待提交文件，运行 `node scripts/workspace.mjs check` | 门户及司机页、工作台和后端构建成功，工作台 24 个文件共 146 项通过。按仓库约定，独立测试目录不随仓库分发。 |
+| 加入本机测试目录再运行相同检查 | 门户 22 项、工作台 157 项、司机端 26 项、Java 44 项通过。未安装微信编译器，跳过 WXML 和 WXSS 两项。 |
+| `node tests/dev.cjs`、`node tests/integration.cjs all`、`node tests/integration.cjs flow` | 开发代理、三种视口下的导航与大屏、表单导出、跨岗联办和会话隔离通过。 |
+| `node scripts/verify-dongguan-collaboration.mjs --fresh` 及本机东莞库临时副本 | 五窗口均从新企业注册走到确认对账。司机只修改本站净重，企业认可后确认收水。申请 2 吨、本站 1.9 吨、到厂 1.7 吨、处理 1.6 吨，按 1.9 吨对账。 |
+| `node scripts/verify-water.mjs --extended --browser`、`node scripts/verify-water-history.mjs` | 744 次请求通过，历史单补证后按本站实测量结算。 |
+| `node scripts/verify-registration.mjs`、`node scripts/verify-account-menus.mjs --demo-logins` | 桌面与触屏误触保护、入驻退回补正和审批、12 个账号菜单和会话检查通过。 |
+| `node scripts/smoke.mjs` | 本机 18850 的匿名访问拦截与公共资源通过只读检查。 |
+
+五端手册保留 9 页、36 步，复核 PDF 的页面链接数为零。司机端离线地图与样本在隔离目录重新生成，与仓库内三份数据文件一致。容器镜像及微信真机未验证。
+
+历史脚本 `verify-center-dispatch.mjs` 在当前应用等待已退役的 `#batches` 页面时超时。它和 `verify-pc-walkthrough.mjs` 保留作旧 PC 版记录。当前收运派车、司机接单和回执对账由上表的 D-1 五端脚本验证。
+
+## D-1 导航验收
+
+- `node scripts/verify-account-menus.mjs` 和 `node scripts/verify-account-menus.mjs --demo-logins` 检查各端顶栏、分组下拉、单页直达、铃铛与账号菜单、司机底栏、权限和退出后的界面隔离。
+- `node scripts/verify-water-surfaces.cjs --all` 检查当前栏目高亮、键盘展开与 Esc 关闭、联单台账与收运大屏。使用 1440、1080 和 390 像素的视口。
+- `node scripts/verify-dongguan-collaboration.mjs` 在东莞库临时副本中验证环境局原窗口切换网格员及五窗口跨端办理。司机从底栏进入任务、作业、联单和通知，处置端通过账号下拉访问单位信息。
+
+## 东莞本机五窗口协作验收
+
+- `node scripts/verify-dongguan-collaboration.mjs` 使用 SQLite 在线备份复制原东莞演示库，写入仅发生在临时副本。在同一 Chrome 浏览器打开产废企业、处置企业、环境局、产业中心和司机五个窗口。新企业在门户注册，环境局按东莞市受理。审核前禁止登录，审核后允许进入。
+- 在环境局“网格巡查”页面切换网格员和监管员。核对切换前后的岗位、本人任务范围和其他窗口会话，确保多端协作入口没有单独的网格巡查窗口。
+- `node scripts/verify-water-history.mjs` 在临时库验证 47 张历史接收单保留缺项，选一单分岗补证后按现场 2.00 吨对账。整车 1.80 吨、处理 1.70 吨分别记载。
+- 新企业获批年度计划后发起收运。环境局核查定性与资质，企业确认提交，处置企业受理，产业中心派车。驾驶员在 390 × 844 窗口接单、上报异常、到达、核验并上传照片。产业中心核实办结，拒绝重复提交及越权处置。企业核量后完成收运、接收、处理和回执。企业退出后核对其余四个窗口的会话。
+- 增加 `--batch` 验证对账页选单、处置员批量发起、企业逐单确认。协作脚本同时验证网格上报、原号补充、转工单、协查回传、季度估算、已读隔离与水表过滤。
+- `node scripts/verify-water.mjs --dispatch` 通过 562 次请求，覆盖改期与终止、取消和补位、站序、改派、旧司机失权、预占与末站处理。
+- `node scripts/verify-water-chain.mjs --materials` 验证原件用途和版本、审批与补件、拒签重提、旧证拦截、按责任方补证、申诉与核查续办。
+- `node scripts/verify-water-chain.mjs` 验证新企业从注册到结清注销，补测旧企业认领、改密和调岗、辖区外数据隔离、交接异议转环境局分岗复核、产业中心办结和再次对账。跨端操作应先等待最新待办，旧版本提交会被拒绝。
+- `node scripts/verify-branch-desk.mjs` 关闭本机演示快捷授权，校验普通账号的属地限制和核查、复核权限。
+
+## D-1 废水工作台精简验收
+
+- 页面索引已改为 8 组菜单、30 个在用页面及 10 个门户目标。`node scripts/check-pages.mjs --write` 同步各模块 README 与工作台页面入口。转移合同、收运申请、联单和回执分别使用同一来源。
+- 使用不包含用户库的独立副本运行 `node scripts/workspace.mjs check`。门户 18 项、工作台 135 项、Java 35 项通过。测试目录包含本地忽略的测试源文件，干净检出时请以实际发现的测试数为准。
+- `node scripts/verify-account-menus.mjs` 及 `--demo-logins` 检查 12 个账号的菜单、首页、手机导航、旧链接及独立登录。普通登录不显示四端选项，演示窗口从多端协作进入。
+- `node scripts/verify-registration.mjs` 和 `node scripts/verify-branch-desk.mjs` 在临时库中验证注册、找回、审批、跨区限制、现场偏差导出及核查复核分岗。
+- `node scripts/verify-water.mjs --extended --browser` 通过 744 次请求。覆盖驾驶员排班、罐容和核载、D-1 和兼容视图对照、合同年度类别查重、时段协商、同车两站 1.90 吨和 1.50 吨、整车实收 3.10 吨、实际处理 3.00 吨、回执与单站异议。
+- `node scripts/verify-water-chain.mjs --browser` 通过多窗口交接。现场 4.80 吨、到厂 4.50 吨、处理 4.30 吨，按 4.80 吨确认对账。
+- `node scripts/verify-water-surfaces.cjs --all` 覆盖 6 个账号、57 组账号与页面组合（含溯源球）、桌面和 390 像素窗口，以及 1080 像素调度大屏。检查旧字段、原单弹窗、表单、导出和页面错误。
+- 本地开发和集成脚本改用登录后的工作台。开发代理通过设备维护验证真实提交，集成脚本分别调用上述全页和业务链路验收。早期 PC 演练脚本只适用于历史界面。
+
+本机 18850 另按原账号逐项打开 68 组页面，核对原单和溯源球。退役的实验室和旧园区工单脚本不属于 D-1 验收，旧权限假设在现行辖区隔离下不成立。下列历史记录保留原版本口径。
+
+## 东莞五端 PC 模拟办理 · 2026-12-30
+
+- 在司机项目执行 `npm run preview`。平台用 `node scripts/check-pages.mjs --write` 和只读复验检查 8 组菜单、58 个页面、10 个门户目标，索引无变化。独立工作副本中 `node scripts/workspace.mjs check` 通过，门户 16 项、工作台 104 项、Java 35 项。司机项目 `npm test` 通过 21 项，本机未安装微信开发者工具的 wcc、wcsc，跳过两项原生编译。
+- `node scripts/verify-pc-walkthrough.mjs` 在独立临时库创建测试岗位，用五个独立登录窗口按[清单](../东莞场景测试指南.md#西部-pc-申报演练)完成 13 次业务提交。观察五源 5/5、证据 15/15、对账已确认。验证 390 像素窗口、键盘申报、跨端自动同步、修改量保留、对应点位定位、模拟附件可下载、三方本人确认和版本冲突。首笔完成后逐条核对 226 笔预置 PC、原业务单据和告警未变化。
+- 第二笔测试保留原现场影像与冲突称重，产业中心仅补齐另外四源，不能重复补采或越过离场校验。核对无效资质与超载交接整笔回滚、他方代确认被拒、普通服务禁用七个模拟命令。
+- `verify-center-dispatch.mjs`、`verify-branch-desk.mjs`、`verify-account-menus.mjs --demo-logins`、`verify-lab.mjs --dongguan --ports`（455 次调用）和 `verify-lab.mjs --ports`（393 次调用）通过。菜单脚本的 Node 测试进程单独将本机协作域名解析到回环地址，未修改系统 DNS。旧的 `tests/dev.cjs`、`tests/integration.cjs all`、`tests/integration.cjs flow` 仍在旧入口选择器 `.mast .console` 或 `.workspace .stats` 超时，未进入业务断言。
+- 18850 在原库重启并比对运行包。匿名访问检查通过。用独立浏览器只读核对五个岗位均能登录，产废企业的申报表只需填写数量，产业中心取得西部司机车辆，PC-2612-227 在五个窗口均为证据 15/15、对账已确认。重启前后业务版本 32，业务记录摘要一致。演练写入全部使用临时数据库。
+
+## 产业中心端兼办调度 · 2026-12-29
+
+以五个协作窗口为当前验收口径。运行 `node scripts/verify-center-dispatch.mjs` 前先生成相邻司机项目的预览文件。脚本使用临时库、独立预览端口和模拟员工。产业中心以同一账号补录监测并通过页面选车派单，司机在移动端确认接单。核对跨中心派车、非本单位车辆、调度凭据失效、审计及司机端身份脱敏。运行 `node scripts/verify-account-menus.mjs --demo-logins` 核对旧调度主机拒绝访问。
+
+本机西部库只读核对五个协作窗口、产业中心四辆西部车辆和已确认对账的 PC-2612-227。原有六窗口记录对应合并前版本。
+
+## 西部多端协作与操作精简 · 2026-12-29
+
+- 在 1440、390、320 像素宽度检查协作入口。Chrome 独立测试会话逐个点击六个窗口，确认五个岗位直达 PC 列表，司机直达移动端。六端均可查到 PC-2612-227。重复打开调度窗口、退出司机窗口后检查其余会话。原库仅登录与查询，业务版本和记录摘要保持不变。
+- 临时库运行 `node scripts/verify-account-menus.mjs --demo-logins`，核对跨源、未配置岗位、主机绑定、重复登录和其他会话冲突。运行 `node scripts/verify-branch-desk.mjs`、`node scripts/verify-water-chain.mjs --browser` 和 `node scripts/verify-lab.mjs --dongguan --ports`，验证跨区 PC 审批、废水收运至对账、PC 证据闭环和岗位权限。
+- `node scripts/workspace.mjs check` 核对 8 组菜单、58 个页面、10 个门户目标。门户 16 项、工作台 100 项、Java 35 项通过。司机项目 19 项通过，未发现微信开发者工具的 wcc 和 wcsc，跳过两项原生编译。网页预览由源码重新构建。
+
+## 东莞司机移动端联调
+
+2026-12-29，司机仓库保留离线流程，新增平台 PC 任务。独立临时库验证签约中心调度员和匹配驾驶员登录、派车、接单、到达、上传模拟影像、过磅交接、离场、处理中心签收、登记处置、联单三方确认与对账。浏览器运行打包的小程序页面，使用 393 × 852 触屏视口。六个岗位回读闭环一致，司机端仅能确认本人联单。
+
+- 服务端 Maven verify 35 项通过，页面索引和 18850 冒烟通过。司机项目 Node 测试 19 项通过，当前机器未找到微信开发者工具编译器，WXML、WXSS 两项编译检查跳过。未做微信真机验证。
+- 东莞库联调只办理指定原单。其余 226 笔 PC、295 笔业务单据及其他既有档案与备份逐条相同。影像、位置、计量、回执与结算编号均为本机模拟材料，无外部支付或报送。
+
+## 环境分局全市业务权限
+
+2026-12-29，使用独立源码副本运行 `node scripts/workspace.mjs check`。门户 16 项、工作台 98 项、Java 35 项全部通过，页面索引和构建通过。业务测试使用临时 SQLite 库。
+
+- `verify-branch-desk.mjs` 验证分局审批员跨区打开西部实验室的 0.019 吨 PC 申报，核查定性、审批并由企业端回读。企业与批次原属区域保持不变。废水联办 16 个环节完成。
+- `verify-lab.mjs --ports --dongguan` 验证三个分局岗位的企业、批次与工单范围，保留草稿和非授权岗位限制。455 次接口检查通过，完成 15 个环节。
+- 四端菜单、入驻与找回、工单复核、治理对账、废水报备和全链脚本通过。入驻与认领可跨区办理，密码找回仍由属地核验。
+
+## Java 测试兼容与调度回归
+
+2026-12-29，在 `28690a4` 和本机未提交的废水改动上使用 Windows、Java 21、Node.js 22.22.2、Chrome。构建在独立副本执行，业务验证使用临时 SQLite 库。
+
+- `node scripts/workspace.mjs check` 通过。核对 8 组菜单、58 个页面、10 个门户目标。门户 16 项、工作台 98 项、Java 35 项全部通过，前后端构建成功。
+- Java 覆盖档案 5 项、批次 5 项、车牌兼容 3 项、调度计划 9 项、车次 12 项、HTTP 契约 1 项，未跳过用例。前五组显式选取园区样本，HTTP 契约默认验证东莞的 226 条批次。设置 `WASTE_SCENARIO=park` 后在 `backend` 运行 `mvnw.cmd test`，35 项再次通过，HTTP 契约核对园区的 86 条批次。按仓库约定，测试源码仅在本机保留。
+- 独立预览冒烟、12 个账号的菜单、调度作业、溯源校验、规则发布、工单复核、废水多端联办及扩展表单通过。`verify-lab.mjs --ports` 和追加 `--dongguan` 的两次验证均完成 15 个业务节点。
+- 三项旧浏览器脚本仍失败。`node tests/dev.cjs` 等待 `.mast .console` 超时，`node tests/integration.cjs all` 与 `node tests/integration.cjs flow` 在登录页等待 `.workspace .stats` 超时。三项均未进入后续业务断言，未计入上述通过数。
+
 ## 环境分局废水监管及四端交接 · 2026-12-25
 
 以 `11a8a54` 为基础，在 Windows、Java 21、Node.js 24 和 Edge 上使用独立 SQLite 临时库。界面与其他岗位的衔接见[环境分局端操作指南](../环境分局端操作指南.md)。
