@@ -3,7 +3,7 @@ import { createRequire } from 'node:module'
 import { join } from 'node:path'
 
 // The optional browser run uses the same temporary database and negative cases as the API run.
-// The four workspaces share a browser context. A separate context tests a second disposal employee.
+// The four workspaces share one browser context. The driver uses the same temporary server via the API.
 export async function openWindows(origin) {
   const { chromium } = createRequire(import.meta.url)('playwright')
   const browser = await chromium.launch({channel: process.env.WASTE_BROWSER || 'chrome', headless:true})
@@ -22,11 +22,18 @@ export async function openWindows(origin) {
     await links.first().waitFor()
     const desks = [
       ['产废企业端', '企业', 'demo01'],
-      ['处置企业端', '东部中心', 'demo05'],
-      ['环境分局端', '东部分局', 'demo02'],
+      ['处置企业端', '接收中心', 'demo05'],
+      ['环境局端', '环境局', 'demo02'],
       ['产业中心端', '产业中心', 'demo08'],
     ]
-    assert.equal(await links.count(), desks.length)
+    assert.equal(await links.count(), desks.length + 1)
+    const mobile = links.nth(desks.length)
+    assert.equal(await mobile.getAttribute('aria-label'), '打开司机移动端窗口')
+    const [driver] = await Promise.all([context.waitForEvent('page'), mobile.click()])
+    await driver.waitForURL('**/driver/')
+    await driver.getByLabel('司机账号').waitFor()
+    assert.equal(await driver.getByRole('button', {name:'司机一键登录'}).count(), 0)
+    await driver.close()
     for (const width of [1440,320,390]) {
       await launch.setViewportSize({width,height:width < 400 ? 844 : 946})
       const dialog = launch.locator('dialog[open]')
@@ -41,23 +48,24 @@ export async function openWindows(origin) {
       const link = links.nth(index)
       assert.equal(await link.getAttribute('aria-label'), '打开' + name + '窗口')
       const [page] = await Promise.all([context.waitForEvent('page'), link.click()])
-      await page.waitForFunction(() => document.querySelector('form input[name=password]')?.value)
+      await page.locator('.moduleNav .nav-link[aria-current]').waitFor()
+      assert.equal(await page.locator('.driver-nav, .section-bar nav').count(), 0)
       assert.equal(new URL(page.url()).hostname, 'desk' + (index + 1) + '.localhost')
-      assert.equal(await page.locator('form input[name=account]').inputValue(), id)
-      assert.ok(await page.locator('form input[name=password]').inputValue() === '123456' + id.slice(-2), name + '自动填密')
+      const profile = await page.evaluate(async () => (await (await fetch('/api/v1/account')).json()).data)
+      assert.equal(profile.user.account, id, name + '一键登录')
       pages.set(role, page)
     }
-    // A dispatcher employed by the signing company has separate permissions from its owner.
-    const employee = await (await newContext()).newPage()
-    await employee.goto(origin + '/#login')
-    pages.set('东部中心调度员', employee)
     const steps = {
-      reply:'回复作业时间', approve:'受理派车', receive:'确认接收',
-      waterReceipt:'登记处理回执', reconcile:'发起对账', settle:'确认对账',
+      dispatchPickup:'确认派车', confirmHandover:'认可实测量', receive:'确认整车接收',
+      startProcessing:'开始处理', waterReceipt:'登记处理结果', reconcile:'发起对账', settle:'确认对账',
     }
     const client = role => async (path, body, expected = 200) => {
       const page = pages.get(role)
       if (path === 'account/login' && expected === 200) {
+        const profile = await page.evaluate(async () => (await (await fetch('/api/v1/account')).json()).data)
+        if (profile.user?.account === body.account) return profile
+        if (profile.user) await client(role)('account/logout', {})
+        await page.goto(new URL('/#login', page.url()).href)
         const account = page.locator('form input[name=account]')
         if (await account.inputValue() !== body.account) {
           await account.fill(body.account)
@@ -68,15 +76,18 @@ export async function openWindows(origin) {
           page.locator('.account-primary[type=submit]').click(),
         ])
         assert.equal(result.status(), 200, role + '登录')
-        await page.locator('.account-warning:visible,.moduleNav:visible').first().waitFor()
+        await page.locator('.account-warning:visible,.moduleNav .nav-link[aria-current]').first().waitFor()
         const enter = page.getByRole('button',{name:'进入工作台'})
         if (await enter.isVisible()) await enter.click()
-        await page.locator('.moduleNav').waitFor()
+        await page.locator('.moduleNav .nav-link[aria-current]').waitFor()
         return page.evaluate(async () => (await (await fetch('/api/v1/account')).json()).data)
       }
-      if (path === 'action' && expected === 200 && steps[body.action] &&
-          (body.action !== 'approve' || role === '东部中心调度员')) {
-        return submitTask(role, body)
+      if (path === 'action' && expected === 200) {
+        if (steps[body.action]) return submitTask(role,body,steps[body.action])
+        if (body.action==='approve' && role==='接收中心') {
+          const order=(await client(role)('state')).data.dossiers.find(r=>r.id===body.id)
+          if (order?.kind==='pickup') return submitTask(role,body,'受理收运')
+        }
       }
       const {status, result} = await page.evaluate(async ({path,body}) => {
         const response = await fetch('/api/v1/' + path, body ? {
@@ -88,12 +99,19 @@ export async function openWindows(origin) {
       if (status === 200) assert.equal(result.code, '0')
       return result.data
     }
-    const submitTask = async (role,{id, action, fields}) => {
-      const label = steps[action]
+    const submitTask = async (role,{id, fields},label) => {
       const page = pages.get(role)
       await page.bringToFront()
-      if (role === '企业') await page.getByRole('button',{name:'我的废水台账',exact:true}).click()
-      else await page.locator('.dw-water-pickup').click()
+      if (role === '产业中心') {
+        await page.locator('.top .actor').click()
+        await page.locator('.top .nav-popup a[href="#workbench"]').click()
+      } else if (role === '环境局') {
+        await page.locator('.moduleNav .nav-link').filter({hasText:'业务审批'}).click()
+        await page.locator('.moduleNav .nav-popup a[href="#workbench"]').click()
+      } else {
+        await page.locator('.moduleNav .nav-link[href="#workbench"]').click()
+      }
+      await page.locator('.fleet-shell:visible [data-water-action="inbox"]').click()
       const inbox = page.locator('.water-hub .water-inbox')
       await inbox.getByLabel('筛选废水单据').fill(id)
       await inbox.locator('.wi-action').filter({hasText:label}).click()
@@ -107,8 +125,8 @@ export async function openWindows(origin) {
         else await field.fill(String(value))
       }
       const [response] = await Promise.all([
-        page.waitForResponse(r => r.url().endsWith('/api/v1/action')),
-        editor.locator('button[type=submit]').click(),
+        page.waitForResponse(r => new URL(r.url()).pathname.endsWith('/api/v1/action')),
+        editor.locator('button[type=submit]').click({timeout:4000}),
       ])
       const result = await response.json()
       assert.equal(response.status(), 200, label + ' · ' + result.message)
@@ -123,12 +141,19 @@ export async function openWindows(origin) {
       await page.locator('form input[name=account]').waitFor()
       const center = pages.get('产业中心')
       await center.reload()
-      await center.locator('.moduleNav').waitFor()
-      assert.equal((await client('产业中心')('account')).user.account, 'demo08')
+      await center.locator('.moduleNav .nav-link').filter({hasText:'收运调度'}).waitFor()
+      assert.equal((await client('产业中心')('account')).user.account, 'demo03')
       assert.deepEqual(errors, [])
     }
     assert.equal((await client('产业中心')('account/login', {account:'demo08'})).user.account, 'demo08')
-    console.log('四端窗口名称、顺序及自动填充通过，产业中心独立登录')
+    // This scenario registers a different producer and uses the disposal company's owner.
+    for (const role of ['企业','接收中心']) {
+      await client(role)('account/logout', {})
+      const page = pages.get(role)
+      await page.goto(new URL('/#login', page.url()).href)
+      await page.locator('form input[name=account]').waitFor()
+    }
+    console.log('四端窗口名称、顺序及一键登录通过，产业中心独立登录')
     return {client,checkLogout,close:()=>browser.close()}
   } catch (error) {
     await browser.close()
