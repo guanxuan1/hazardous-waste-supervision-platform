@@ -70,14 +70,14 @@ export function Opening({ about, first, select }: Props) {
         ) : (
           <div className="opening-story">
             <h2>
-              从产废申报
+              从收运预约
               <br />
               到处置回执
             </h2>
             <div>
               <span lang="en">WASTE TRACEABILITY</span>
-              <p>按批次查询危废的产生单位、收运车辆和最终处置单位。</p>
-              <p>核对电子联单、交接重量和处置凭证，定位异常发生的环节。</p>
+              <p>按联单号查询废水来源、收运车次和处理去向。</p>
+              <p>按站核对收运量，按车次查收接收记录和处理回执。</p>
             </div>
           </div>
         )}

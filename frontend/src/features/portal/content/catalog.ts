@@ -3,15 +3,15 @@ export const modules = [
     route: 'registry',
     name: '基础档案',
     label: 'REGISTRY',
-    detail: '企业、实验室与设备',
+    detail: '企业、站点与设备',
     image: 'plant',
     color: '#4bddd1',
   },
   {
-    route: 'traceability',
+    route: 'water',
     name: '源头溯源',
     label: 'TRACEABILITY',
-    detail: '申报、批次与联单',
+    detail: '联单、车次与凭证',
     image: 'meter',
     color: '#94a8ff',
   },
@@ -22,14 +22,6 @@ export const modules = [
     detail: '预约、派车与轨迹',
     image: 'road',
     color: '#60bcff',
-  },
-  {
-    route: 'disposalOverview',
-    name: '处置监管',
-    label: 'DISPOSAL',
-    detail: '签收、入库与回执',
-    image: 'plant',
-    color: '#b79afc',
   },
   {
     route: 'supervision',
@@ -43,7 +35,7 @@ export const modules = [
     route: 'analysis',
     name: '运营分析',
     label: 'ANALYTICS',
-    detail: '驾驶舱与统计报表',
+    detail: '收运、接收与处理统计',
     image: 'river',
     color: '#78ebe7',
   },
@@ -51,7 +43,7 @@ export const modules = [
     route: 'platform',
     name: '平台管理',
     label: 'PLATFORM',
-    detail: '权限、接口与运维',
+    detail: '运维、规则与权限',
     image: 'river',
     color: '#ce9df8',
   },
@@ -59,29 +51,30 @@ export const modules = [
 
 export const stages = [
   {
-    title: '产废申报',
-    route: 'approval',
-    detail: '选择产废企业和实验室，填报废物类别、数量与暂存位置。',
+    title: '年度转移计划',
+    route: 'water/annual',
+    detail: '按有效合同中的废水类别编制年度转移计划，提交审批。',
   },
   {
-    title: '收运交接',
-    route: 'dispatch',
-    detail: '核对收运车次与产废批次，记录交接人、时间和现场重量。',
+    title: '收运申请',
+    route: 'outfall',
+    detail: '选择已批计划、站点和预约时段，由处置企业受理。',
   },
   {
-    title: '到厂签收',
+    title: '现场交接',
+    route: 'water/manifest',
+    detail: '按站核对申请量和实测收运量，记录交接意见和影像。',
+  },
+  {
+    title: '整车接收与回执',
     route: 'receive',
-    detail: '核对入厂重量与交接记录。发现偏差后，调阅双方计量凭据。',
-  },
-  {
-    title: '处置回执',
-    route: 'receipts',
-    detail: '按批次核对处置方式和处置量，查阅对应凭证，确认最终去向。',
+    detail: '按车次登记实收量和处理结果，凭本站实测收运量对账。',
   },
 ] as const
 
-export type ImsRoute = 'handover' | (typeof modules)[number]['route'] | (typeof stages)[number]['route']
+export type ImsRoute = (typeof modules)[number]['route'] | (typeof stages)[number]['route']
 export const imsHref = (route: ImsRoute) =>
   '/ims/#' +
-  (route === 'dispatch' ? 'cockpit/screen' : route === 'handover' ? 'cockpit/screen?view=handover' : route)
+  (route === 'dispatch' ? 'cockpit/screen' : route === 'water' ? 'water/manifest' :
+    route === 'outfall' ? 'water/pickup' : route)
 export const numberLabel = (index: number) => String(index + 1).padStart(2, '0')

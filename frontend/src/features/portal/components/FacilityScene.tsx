@@ -18,9 +18,10 @@ function initialChapter() {
   return home
 }
 function initial() {
-  const i = modules.findIndex(
-    (item) => location.hash.replace(/^#modules\/booking$/, '#modules/dispatch') === '#modules/' + item.route,
-  )
+  const hash = location.hash
+    .replace(/^#modules\/booking$/, '#modules/dispatch')
+    .replace(/^#modules\/receive$/, '#modules/water')
+  const i = modules.findIndex((item) => hash === '#modules/' + item.route)
   return Math.max(0, i)
 }
 

@@ -26,7 +26,7 @@ export function Workflow({ ref }: { ref: RefObject<HTMLDialogElement | null> }) 
           </button>
         </header>
         {stages.map((stage, i) => (
-          <ImsLink to={stage.route === 'dispatch' ? 'handover' : stage.route} key={stage.route}>
+          <ImsLink to={stage.route} key={stage.route}>
             <span>{numberLabel(i)}</span>
             <div>
               <strong>{stage.title}</strong>
@@ -36,7 +36,7 @@ export function Workflow({ ref }: { ref: RefObject<HTMLDialogElement | null> }) 
           </ImsLink>
         ))}
         <nav>
-          <ImsLink to="traceability">
+          <ImsLink to="water">
             源头溯源查询 <Icon name="launch" />
           </ImsLink>
           <ImsLink to="dispatch">
