@@ -1,0 +1,24 @@
+.d1-report {
+  color:#e5eef6; font-size:14px; line-height:1.55; padding:8px 0 32px; color-scheme:dark;
+  & :is(button, input) {font:inherit;color:inherit;border:1px solid #355064;border-radius:8px;padding:8px 13px;background:#0f2333;max-width:100%}
+  & button {cursor:pointer;display:inline-flex;align-items:center;gap:7px}
+  & button:is(:hover,[aria-pressed=true]):not(:disabled) {color:#8ef5e5;background:#123c41;border-color:#4dd7bd}
+  & button:disabled {cursor:default;opacity:.5}
+  & :is(footer,.d1-tools) {display:flex;flex-wrap:wrap;align-items:center;gap:10px 15px}
+  & .d1-tools>span {margin-left:auto;color:#adc0cf}
+  & h2 {font-size:17px;line-height:1.4;margin:0}
+  & .d1-totals {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(43%,188px),1fr));gap:12px;margin:20px 0 28px}
+  & .d1-totals button {display:grid;justify-items:start;text-align:left;gap:6px;padding:16px 22px;background:linear-gradient(120deg,#142d42,#0e212f)}
+  & .d1-totals strong {font-size:clamp(19px,2vw,28px);font-variant-numeric:tabular-nums}
+  & small, .d1-totals span:last-child {font-size:13px;color:#a8c3d7;font-weight:400}
+  & .d1-table {overflow:auto;margin:16px 0;border:1px solid #294458;border-radius:12px}
+  & table {border-collapse:collapse;width:100%;min-width:780px;font-variant-numeric:tabular-nums}
+  & :is(th,td) {text-align:left;padding:12px 16px;border-bottom:1px solid #89adce24;white-space:nowrap;color:inherit;font-size:14px}
+  & :is(th,td):last-child {text-align:right}
+  & th {color:#afc3d4;background:#152b3d;font-weight:500}
+  & tr:hover {background:#29445844}
+  & td button {font:inherit;background:none;color:#79e4dc;padding:2px 0;border:0}
+  & footer {justify-content:flex-end}
+  & p[role=status] {text-align:center;color:#abc1cc;margin:36px 0}
+}
+@media(max-width:600px){.d1-report .d1-totals button {padding:12px}.d1-report .d1-tools>span {margin-left:0}}

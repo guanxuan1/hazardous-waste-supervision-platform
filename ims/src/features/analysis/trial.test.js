@@ -5,7 +5,7 @@ import { canVisit } from '../../router/audience'
 const date = '2026-12-17'
 const scope = { date, span: 1, zone: '东部' }
 const company = { id: 'E1', name: '甲', status: '正常', zone: '东部', archiveMissing: [] }
-const order = { id: 'PC-01', date, zone: '东部', company: '甲', status: '已处置', evidence: {} }
+const order = { id: 'YW-01', kind: 'pickup', date, zone: '东部', company: '甲', status: '已处置', evidence: {} }
 const report = (data, name = '') =>
   trialReport(
     { companies: [company], batches: [], dossiers: [], alerts: [], ...data },
@@ -15,27 +15,26 @@ const report = (data, name = '') =>
   )
 
 describe('试运营分析', () => {
-  it('沿用产业中心运营验收的访问范围', () => {
+  it('所有岗位均不再提供旧版试运营验收入口', () => {
     for (const role of ['运维员', '企业经办人', '演示管理员', '调度员', '复核员', '访客']) {
       expect(canVisit(role, 'analysis/trial')).toBe(canVisit(role, 'governance/metrics'))
     }
-    expect(canVisit('运维员', 'analysis/trial')).toBe(true)
+    expect(canVisit('运维员', 'analysis/trial')).toBe(false)
     expect(canVisit('复核员', 'analysis/trial')).toBe(false)
   })
-  it('按登记日、辖区和企业归集两类订单，独立统计在册档案和登记工单', () => {
+  it('按登记日、辖区和企业归集收水联单并排除旧批次，独立统计在册档案和登记工单', () => {
     const alert = { ...order, id: 'A1', status: '已办结' }
     const r = report(
       {
         companies: [company, { ...company, id: 'E2', name: '乙', archiveMissing: ['phone'] }],
-        batches: [
-          { ...order, handover: 0 },
+        batches: [{ ...order, id: 'PC-01', kind: undefined }],
+        dossiers: [
+          { ...order, collected: 0 },
           { ...order, id: 'P2', company: '乙' },
           { ...order, id: 'P3', zone: '西部' },
           { ...order, id: 'P4', status: '已退回' },
           { ...order, id: 'P5', status: '草稿' },
           { ...order, id: 'P6', date: '2026-12-16', received: 1, evidence: { meterReady: true } },
-        ],
-        dossiers: [
           {
             ...order,
             id: 'YW-1',
@@ -54,7 +53,7 @@ describe('试运营分析', () => {
       },
       '甲',
     )
-    expect(r.items.map((o) => o.id)).toEqual(['PC-01', 'YW-1'])
+    expect(r.items.map((o) => o.id)).toEqual(['YW-01', 'YW-1'])
     expect(r.cards.map((m) => m.key)).toEqual([
       'archive',
       'meter',
@@ -72,7 +71,7 @@ describe('试运营分析', () => {
   it('按到期时点核算，区分未到期、时限缺失、迟报与未报', () => {
     const base = { ...order, disposed: 1, disposedAt: '2026-12-16 12:00:00', policy: { hours: 24 } }
     const r = report({
-      batches: [
+      dossiers: [
         base,
         { ...base, id: 'P2', evidence: { proofAt: date + ' 12:00:00' } },
         { ...base, id: 'P3', disposedAt: '2026-12-16 11:00:00', evidence: { proofAt: date + ' 11:01:00' } },
@@ -88,7 +87,7 @@ describe('试运营分析', () => {
     const check = { rule: 'R', version: '1', enabled: true, participates: true, deltaT: 0, conflict: false }
     const base = { ...order, readyAt: date + ' 10:10:00' }
     const r = report({
-      batches: [
+      dossiers: [
         {
           ...base,
           assignedAt: date + ' 10:15:00',

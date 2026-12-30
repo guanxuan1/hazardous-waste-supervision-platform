@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { flowLayout, splitRows, waterRanking } from './panorama'
+import { flowLayout, splitRows } from './panorama'
 import { recorded, report, summary } from './metrics'
 
 const batches = [
@@ -69,26 +69,4 @@ test('operating totals include in-progress batches even when no evidence has clo
   expect(previous[0]).toMatchObject({ amount: 3, received: 2 })
   expect(ranking[0]).toMatchObject({ name: '甲', amount: 9, disposed: 3 })
   expect(summary(data, scope).values).toEqual([0, 9, 5, 3, 0])
-})
-
-test('废水排行只看截止日所在月与所选辖区，使用月报产生量，保留零值与原始名次', () => {
-  const row = { company: '甲', zone: '东', period: '2026-11', generated: 2.123 }
-  const reports = [
-    row,
-    { ...row, company: '乙', generated: 0 },
-    { ...row, company: '丙', generated: 7 },
-    { ...row, company: '丁', zone: '西', generated: 10 },
-    { ...row, period: '2026-10', generated: 33 },
-  ]
-  const { rows, peak } = waterRanking(reports, '2026-11-01', '东')
-  expect(rows.map((r) => [r.rank, r.company, r.generated])).toEqual([
-    [1, '丙', 7], [2, '甲', 2.123], [3, '乙', 0],
-  ])
-  expect(peak).toBe(7)
-  expect(waterRanking(reports, '2026-11-30', '').peak).toBe(10)
-  expect(waterRanking(reports, '2026-12-17', '东')).toMatchObject({
-    month: '2026-12', rows: [], peak: 0, cutoff: '2026-11-30',
-  })
-  expect(waterRanking(reports, '2026-12-17', '北').cutoff).toBe('')
-  expect(waterRanking([{ ...row, generated: 0 }], '2026-11-01', '').peak).toBe(0)
 })

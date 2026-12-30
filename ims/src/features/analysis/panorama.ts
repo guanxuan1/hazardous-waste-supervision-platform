@@ -1,20 +1,7 @@
-import type { Batch, MonthlyGeneration } from '../supervision/api/supervision.api'
+import type { Batch } from '../supervision/api/supervision.api'
 import { total, type Weight } from './metrics'
 
 export const palette = ['#44efdf', '#ff986b', '#63acff', '#b99bff', '#f6d075', '#eb8fc9', '#b3ed87']
-
-export function waterRanking(reports: MonthlyGeneration[], date: string, zone: string) {
-  const month = date.slice(0, 7)
-  const scoped = reports.filter((r) => !zone || r.zone === zone)
-  const rows = scoped
-    .filter((r) => r.period === month)
-    .sort((a, b) => b.generated - a.generated || a.company.localeCompare(b.company, 'zh-CN'))
-    .map((row, i) => ({ ...row, rank: i + 1 }))
-  const previous = scoped.reduce((last, r) => (r.period < month && r.period > last ? r.period : last), '')
-  const [year, number] = previous.split('-').map(Number)
-  const cutoff = previous && new Date(Date.UTC(year, number, 0)).toISOString().slice(0, 10)
-  return { month, rows, cutoff, peak: rows[0]?.generated || 0 }
-}
 
 export function splitRows(rows: Batch[], dimension: 'waste' | 'zone' | 'destination', field: Weight) {
   const groups = new Map<string, Batch[]>()
