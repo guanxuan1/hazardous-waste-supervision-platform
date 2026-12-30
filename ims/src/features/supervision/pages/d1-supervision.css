@@ -1,0 +1,18 @@
+.d1-inspect { display:grid; gap:16px; min-width:0; }
+.d1-inspect > header,.d1-inspect > article,.di-summary { padding:18px 20px; border:1px solid #789ca943; background:#779dad08; border-radius:12px; min-width:0 }
+.d1-inspect header,.di-summary { display:flex; align-items:center; gap:12px; flex-wrap:wrap }
+.d1-inspect header>:first-child { flex:1 1 245px; overflow-wrap:anywhere }
+.d1-inspect h2,.d1-inspect p { margin:0 }
+.d1-inspect p { font-size:13px; opacity:.8; line-height:1.7; margin-top:6px }
+.di-positions { display:flex; gap:10px; align-items:center; flex-wrap:wrap }
+.di-positions small { font-size:13px; opacity:.85 }
+.di-summary { gap:clamp(15px,4vw,64px); font-size:14px }
+.di-filters { display:flex; gap:8px; flex-wrap:wrap }
+.di-filters a { display:inline-flex; align-items:center; padding:0 14px; min-height:42px; border-radius:7px; color:var(--at-muted) }
+.di-filters a:is([aria-current],:hover) { color:var(--at-accent); background:var(--at-raised) }
+.di-summary strong { font-size:20px; margin:0 4px; color:var(--accent, #28b7a9) }
+.d1-inspect details { margin-top:12px; font-size:13px }
+.d1-inspect article header { margin-bottom:12px }
+.d1-inspect article { overflow-wrap:anywhere }
+.d1-inspect .gridcard { min-width:0 }
+@media (max-width:600px){.d1-inspect > header,.d1-inspect > article,.di-summary{padding:12px}.di-summary{gap:10px;font-size:12px}}
