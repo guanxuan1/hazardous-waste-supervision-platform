@@ -1,0 +1,97 @@
+<view class="screen platform {{browser && user && !edit ? 'with-actions' : ''}}">
+  <view wx:if="{{!ready}}" class="muted center space-lg">正在读取登录状态…</view>
+  <view class="error" wx:if="{{error}}">{{error}}</view>
+  <view class="error" wx:if="{{user && offline && !error}}">同步暂时中断，正在重试。请核对网络连接。</view>
+  <view class="card signin" wx:if="{{!user && ready}}">
+    <image class="mark" src="/assets/truck.svg"/>
+    <view class="title">司机登录</view>
+    <view class="muted space medium">接收平台派单，核验现场水量并办理交接。</view>
+    <view class="error space-lg" wx:if="{{occupied}}">该窗口已登录{{occupied}}。请切换到驾驶员账号，其他窗口不受影响。</view>
+    <button wx:if="{{quick}}" class="primary space-lg" bindtap="quickLogin" disabled="{{busy}}">{{occupied?'退出当前账号并登录演示司机':'司机一键登录'}}</button>
+    <button wx:if="{{occupied}}" class="secondary space-lg" bindtap="logout" disabled="{{busy}}">退出后手动登录</button>
+    <block wx:else>
+      <view wx:if="{{quick}}" class="divider muted small">或使用驾驶员账号</view>
+      <view class="caption">司机账号</view>
+      <input class="field" aria-label="司机账号" data-key="account" bindinput="input" value="{{fields.account}}" placeholder="请输入驾驶员账号" disabled="{{busy}}"/>
+      <view class="caption">登录密码</view>
+      <input class="field" aria-label="登录密码" data-key="password" bindinput="input" password="{{true}}" placeholder="请输入密码" disabled="{{busy}}" />
+      <button class="{{quick?'secondary':'primary'}} space-lg" bindtap="login" disabled="{{busy}}">登录并查看派单</button>
+    </block>
+    <button wx:if="{{error}}" class="plain mini space" bindtap="refresh" disabled="{{busy}}">重新读取账号</button>
+  </view>
+  <block wx:if="{{user && !edit}}">
+    <view class="spread identity">
+      <view class="grow">
+        <view class="row"><image class="icon lg" src="/assets/truck.svg"/><text class="head gap">{{user.name}}</text></view>
+        <view class="muted small space">{{user.company}}</view>
+      </view>
+      <button class="mini secondary" bindtap="logout" disabled="{{busy}}">退出</button>
+    </view>
+    <view class="spread summary">
+      <view><view class="title">我的派单 <text class="green num">{{rows.length}}</text></view>
+        <view class="muted small space">{{today}} · 进行中 {{pending}} 单 · {{offline?'同步中断':'自动同步'}}</view>
+      </view>
+      <button class="mini plain" bindtap="refresh" disabled="{{busy}}">{{busy?'同步中':'刷新任务'}}</button>
+    </view>
+    <view class="card vacant" wx:if="{{!rows.length}}">
+      <image class="fleet" src="/assets/fleet.svg" mode="aspectFit"/>
+      <view class="head">暂无派单</view>
+      <view class="muted medium space">产业中心派车后，任务将在这里自动显示。</view>
+    </view>
+    <view class="card task" wx:for="{{rows}}" wx:key="id" data-id="{{item.id}}">
+      <view class="spread"><text class="head num">{{item.id}}</text><text class="badge">{{item.stage}}</text></view>
+      <view class="muted small space">{{item.plate}}　{{item.tripNo}} <text wx:if="{{item.stopIndex}}">· 第 {{item.stopIndex}} 站</text></view>
+      <view class="separator"/>
+      <view class="row small green"><view class="dot"/>收集点</view>
+      <view class="head space">{{item.company}}</view>
+      <view class="muted medium">{{item.station}} · {{item.workDay || item.day}} {{item.workSlot || item.slot}}</view>
+      <view class="row small blue space-lg"><view class="dot"/>处置企业</view>
+      <view class="bold space">{{item.destination}}</view>
+      <view class="cargo">
+        <view class="spread bold"><text>{{item.waterType}}</text><text class="green">申请 {{item.amount}} 吨</text></view>
+        <view class="small space" wx:if="{{item.verifiedAmount || item.collected}}">本站实测 {{item.verifiedAmount || item.collected}} 吨</view>
+        <view class="small space" wx:if="{{item.received}}">整车实收 {{item.received}} 吨</view>
+        <view class="small space" wx:if="{{item.disposed}}">整车处理 {{item.disposed}} 吨</view>
+        <view class="small space" wx:if="{{item.receipt}}">回执 {{item.receipt}}</view>
+        <view class="green small space" wx:if="{{item.billing}}">对账 · {{item.billing}}</view>
+      </view>
+      <view class="muted medium space" wx:if="{{item.hint}}">{{item.hint}}</view>
+      <button wx:for="{{item.actions}}" wx:for-item="action" wx:key="key" class="{{index===0 && action.key!=='reportTransport'?'primary':'secondary mini'}} space" data-id="{{item.id}}" data-key="{{action.key}}" bindtap="edit" disabled="{{busy}}">{{action.label}}</button>
+    </view>
+    <view class="bottom desk-tabs" wx:if="{{browser}}">
+      <button class="here" bindtap="refresh" disabled="{{busy}}">任务</button>
+      <button data-path="water/pickup" bindtap="openDesk">作业</button>
+      <button data-path="water/manifest" bindtap="openDesk">联单</button>
+      <button data-path="messages" bindtap="openDesk">通知</button>
+    </view>
+  </block>
+  <view class="card editor" wx:if="{{edit}}">
+    <view class="spread"><text class="title">{{edit.label}}</text><button class="plain mini" disabled="{{busy}}" bindtap="cancel">返回</button></view>
+    <view class="green space num">{{edit.row.id}} · {{edit.row.plate}}</view>
+    <view class="head space">{{edit.row.company}}</view>
+    <view class="muted medium space">{{edit.row.station}} → {{edit.row.destination}}</view>
+    <view class="cargo">
+      <view class="spread"><text>{{edit.row.waterType}}</text><text>申请 {{edit.row.amount}} 吨</text></view>
+      <view wx:if="{{edit.row.workDay || edit.row.day}}" class="small muted space">预约 {{edit.row.workDay || edit.row.day}} {{edit.row.workSlot || edit.row.slot}}</view>
+      <view wx:if="{{edit.manifests}}" class="small space">移交联单 · {{edit.manifests}}</view>
+      <view wx:if="{{edit.row.verifiedAmount}}" class="small green space">本站实测 {{edit.row.verifiedAmount}} 吨 · {{edit.row.verifiedType}}</view>
+      <view wx:if="{{edit.row.handoverDecision}}" class="small space">企业意见 · {{edit.row.handoverDecision}}</view>
+      <view wx:if="{{edit.row.routeNotice}}" class="small space">{{edit.row.routeNotice.summary}}</view>
+    </view>
+    <view wx:if="{{edit.key==='checkSite'}}" class="muted medium space">请核对现场站点和废水类别。若与订单不符，请返回上报异常。</view>
+    <view wx:for="{{inputs}}" wx:key="name">
+      <view class="caption">{{item.label}}<text class="green" wx:if="{{item.required}}"> *</text></view>
+      <picker wx:if="{{item.type==='select'}}" mode="selector" data-key="{{item.name}}" aria-label="{{item.label}}" range="{{item.options}}" value="{{item.selected}}" bindchange="choose" disabled="{{busy}}">
+        <view class="field spread"><text>{{fields[item.name]}}</text><text>⌄</text></view>
+      </picker>
+      <block wx:elif="{{item.type==='photo'}}">
+        <button class="secondary space" bindtap="chooseImage" disabled="{{busy}}">{{fields.attachment || '拍照或选择图片'}}</button>
+        <view class="muted small space">PNG 或 JPEG，不超过 1 MiB。</view>
+      </block>
+      <input wx:else class="field" data-format="{{item.type}}" type="{{item.type==='digit'?'digit':'text'}}" data-key="{{item.name}}" aria-label="{{item.label}}" bindinput="input" value="{{fields[item.name]}}" placeholder="{{item.type==='date'?'YYYY-MM-DD':item.type==='time'?'HH:mm':item.required?'请输入':'选填'}}" disabled="{{busy}}"/>
+      <view wx:if="{{item.name==='actual'}}" class="muted small space">已带入申请量，请按本站实际收水净重核对或修改，最多三位小数。</view>
+    </view>
+    <button wx:if="{{stale}}" class="primary space-lg" bindtap="refresh" disabled="{{busy}}">刷新并重新核对任务</button>
+    <button wx:else class="primary space-lg" bindtap="submit" disabled="{{busy}}">{{busy?'处理中…':'确认提交'}}</button>
+  </view>
+</view>
