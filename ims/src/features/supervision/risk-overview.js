@@ -1,6 +1,6 @@
 import { esc } from '../../components/operations/ui.js'
 
-export const statuses = ['待核查', '待补证', '复核中', '已办结']
+export const statuses = ['待核查', '核查中', '待补证', '复核中', '已办结']
 export const levels = ['高风险', '中风险', '低风险']
 
 export function riskOrder(a, b) {
@@ -51,9 +51,10 @@ function distribution(rows) {
     zones.map((zone) => rows.filter((r) => (r.zone || '') === zone && r.level === level).length),
   )
   const max = Math.max(1, ...counts.flat())
+  const multipleZones = zones.length > 1
   const header = zones
     .map((zone) =>
-      zone
+      !multipleZones ? `<th scope="col">${esc(zone || '未登记')}</th>` : zone
         ? `<th scope="col"><button type="button" data-pick-zone="${esc(zone)}" aria-pressed="false">${esc(zone)}</button></th>`
         : '<th scope="col">未登记</th>',
     )
@@ -67,12 +68,12 @@ function distribution(rows) {
           const shade = n ? 10 + (34 * n) / max : 0
           const value =
             zone && n
-              ? `<button type="button" data-pick-zone="${esc(zone)}" data-pick-level="${level}" aria-pressed="false" aria-label="${esc(zone)}，${level} ${n} 单">${n}</button>`
+              ? `<button type="button" data-pick-zone="${multipleZones ? esc(zone) : ''}" data-pick-level="${level}" aria-pressed="false" aria-label="${esc(zone)}，${level} ${n} 单">${n}</button>`
               : `<span>${n}</span>`
           return `<td style="--tint:${shade}%">${value}</td>`
         })
         .join('')
-      return `<tr data-risk="${level}"><th scope="row"><button type="button" data-pick-level="${level}" aria-pressed="false" ${total ? '' : 'disabled'}><i></i>${level}</button></th>${cells}<td>${total}</td></tr>`
+      return `<tr data-risk="${level}"><th scope="row"><button type="button" data-pick-level="${level}" aria-pressed="false" ${total ? '' : 'disabled'}><i></i>${level}</button></th>${cells}${multipleZones ? '<td>' + total + '</td>' : ''}</tr>`
     })
     .join('')
   return `<section class="sv-panel">
@@ -80,7 +81,7 @@ function distribution(rows) {
     ${
       rows.length
         ? `<div class="sv-matrix"><table aria-label="全部工单按风险等级和辖区统计">
-        <thead><tr><th scope="col">风险等级</th>${header}<th scope="col">合计</th></tr></thead><tbody>${body}</tbody>
+        <thead><tr><th scope="col">风险等级</th>${header}${multipleZones ? '<th scope="col">合计</th>' : ''}</tr></thead><tbody>${body}</tbody>
       </table></div>`
         : '<div class="empty">暂无风险工单</div>'
     }

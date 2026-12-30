@@ -66,6 +66,7 @@ export interface BatchEvidence {
   model: string
 }
 export interface Batch extends Row {
+  canDispatch?: boolean
   evidence?: BatchEvidence
   company: string
   site: string
@@ -80,6 +81,7 @@ export interface Batch extends Row {
   receipt?: string | null
 }
 export interface Alert extends Row {
+  handling?: string
   source?: string
   company: string
   type: string
@@ -104,6 +106,10 @@ export interface MonthlyGeneration {
   generated: number
 }
 export interface Snapshot {
+  demoJurisdiction?: string
+  dispatchPlates?: string[]
+  demoPc?: boolean
+  demoDriverPlate?: string
   waterGeneration?: MonthlyGeneration[]
   matrix?: import('../../workspace/ledger').Matrix[]
   asOf?: string
@@ -187,6 +193,7 @@ export function isSnapshot(input: unknown): input is Snapshot {
   if (
     !record(input) ||
     !isAccountUser(input.current) || !input.current.id || !input.current.account ||
+    (input.demoJurisdiction !== undefined && typeof input.demoJurisdiction !== 'string') ||
     !Number.isSafeInteger(input.version) ||
     (input.waterGeneration !== undefined &&
       (!Array.isArray(input.waterGeneration) ||
@@ -223,8 +230,8 @@ export function isSnapshot(input: unknown): input is Snapshot {
   )
 }
 export function fetchSnapshot(signal: AbortSignal) {
-  return http.get('/state', isSnapshot, { signal })
+  return http.get('/state', isSnapshot, { signal, params: { d1: true } })
 }
 export function submitCommand(command: Command) {
-  return http.post('/action', command, isSnapshot)
+  return http.post('/action', command, isSnapshot, { params: { d1: true } })
 }

@@ -1,16 +1,33 @@
-import { delta, fmt, pct, tag } from '../../../components/operations/ui.js'
-import { handoverRows, lastInventory } from '../measurement-checks.js'
-import { measurementTable, weightColumns } from '../measurement-table.js'
+import { btn, kpis, table } from '../../../components/operations/ui.js'
+import { openWaterHub } from '../../shared/water/hub'
+import { jurisdictionRows } from '../../shared/jurisdiction'
+import { stationRows } from '../water-measurements.js'
 
 export default function VariancePage(context) {
-  return measurementTable(context, {
-    title: context.titles.variance,
-    rows: handoverRows(context.data.batches).map(b => ({
-      ...b, ledgerGrade: lastInventory(b)?.grade || '待登记',
-    })),
-    intro: '库存偏离率按（账面应结 − 实存）÷ 账面应结计算。试运行按绝对值分级，非零至 10% 提示，超过 10% 至 30% 核查，更高时要求说明。动态规则以批次快照为准。交接与签收另按交接量核对。',
-    columns: [...weightColumns, ['交签差额 (吨)', (r) => fmt(delta(r))], ['交签偏差率', pct],
-      ['库存偏离率', r => lastInventory(r)?.ratePct == null ? '—' : lastInventory(r).ratePct + '%'],
-      ['库存分级', r => tag(r.ledgerGrade)]],
-  })
+  const rows = jurisdictionRows(context, stationRows(context.data.dossiers))
+  const gap = r => r.difference != null && r.difference !== 0
+  const more = r => r.difference > 0
+  const less = r => r.difference < 0
+  const head = kpis([
+    ['现场核量', rows.length, '站', 'Scale'],
+    ['有偏差', rows.filter(gap).length, '站', 'ClipboardList'],
+    ['高于申请量', rows.filter(more).length, '站', 'ArrowUpRight'],
+    ['低于申请量', rows.filter(less).length, '站', 'Minus'],
+  ], [{}, {match: gap}, {match: more}, {match: less}])
+  return '<div class="stack lg-work">' + head + table({
+    title: '现场偏差分析',
+    showTitle: false,
+    rows, search: '联单号、企业、车次或偏差原因',
+    filters: [
+      ['assessment', '偏差情况', { values: ['有偏差', '无偏差', '高于申请量', '低于申请量', '缺少申请量'],
+        initial: context.pageId === 'gap' ? '有偏差' : '', match: (r, v) => v === '有偏差' ? gap(r) : r.assessment === v }],
+      ['zone', '辖区'],
+    ],
+    columns: [
+      ['联单号', 'id'], ['企业', 'company'], ['车次号', 'tripNo'], ['废水类别', 'waterType'],
+      ['申请量（吨）', 'amount'], ['本站实测量（吨）', 'actual'], ['实测减申请（吨）', 'difference'],
+      ['偏差原因', 'reason'], ['企业意见', 'handover'],
+      ['操作', r => btn('查看原单', () => openWaterHub('pickup', r.id), 'ghost compact')],
+    ],
+  }) + '</div>'
 }

@@ -52,7 +52,7 @@ export function evidenceSummary(pack, title = '查看触发证据包') {
     inputs.push('<li>' + esc(item.batch + ' · ' + item.date + ' · 历史偏离率 ' + item.ratePct + '%') + '</li>')
   return `<details class="sv-evidence">
     <summary>${esc(title)}</summary>
-    ${kv(fields)}
+    ${kv(fields.filter(([, value]) => value != null && value !== ''))}
     ${pack.conclusion ? '<p>' + esc(pack.conclusion) + '</p>' : ''}
     ${pack.sources?.length ? '<p>来源记录　' + esc(pack.sources.join('、')) + '</p>' : ''}
     ${inputs.length ? '<ul>' + inputs.join('') + '</ul>' : ''}

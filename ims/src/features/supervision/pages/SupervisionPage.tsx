@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Refresh } from '../../../layouts/components/ScopeControls'
 import { Icon } from '../../../components/icons/Icon'
 import { OperationPage } from '../../../components/operations/OperationPage'
 import { businessEnd } from '../../../router/audience'
@@ -13,9 +14,15 @@ export default function SupervisionPage({ context }: View) {
   }
   return risk ? (
     <>
-      <button className="btn ghost br-back" onClick={() => setRisk(false)}>
-        <Icon name="Droplets" />返回零散废水监管
-      </button>
+      <header className="section-bar">
+        <h1 className="section-title">风险与校验</h1>
+        <div className="fleet-actions">
+          <button className="btn ghost br-back" onClick={() => setRisk(false)}>
+            <Icon name="Droplets" />返回零散废水监管
+          </button>
+          <Refresh />
+        </div>
+      </header>
       <OperationPage context={context} render={renderOverview} />
     </>
   ) : <BranchDesk context={context} onRisk={() => setRisk(true)} />

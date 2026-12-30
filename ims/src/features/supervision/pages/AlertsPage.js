@@ -1,3 +1,4 @@
+import { transportPanel } from '../../shared/water/transport.js'
 import { riskOrder } from '../risk-overview.js'
 import { registerAlertButton } from '../alert-actions.js'
 import { alertSummary, alertTable } from '../alert-table.js'
@@ -10,5 +11,5 @@ export default function AlertsPage(context) {
     rows,
     actions: registerAlertButton(context),
   })
-  return `<div class="stack lg-work">${head}${list}</div>`
+  return `<div class="stack lg-work">${head}${transportPanel(context)}${list}</div>`
 }
