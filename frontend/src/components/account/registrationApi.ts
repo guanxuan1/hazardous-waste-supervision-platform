@@ -1,4 +1,14 @@
+export interface RegistrationProof {
+  id: string
+  name: string
+  materialNo: string
+  materialVersion: number
+  screening: { status: string; model: string; reason: string; region: string }
+}
+
 export interface Registration {
+  license?: RegistrationProof
+  authorization?: RegistrationProof
   id: string
   kind: '新企业注册' | '存量认领' | '找回密码'
   company: string
