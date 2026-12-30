@@ -4,6 +4,13 @@
 deploy/*
 !deploy/Dockerfile
 
+!driver/
+driver/*
+!driver/miniprogram/
+!driver/miniprogram/**
+!driver/scripts/
+!driver/scripts/**
+
 !frontend/
 frontend/*
 !frontend/package.json

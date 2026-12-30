@@ -1,3 +1,4 @@
+import { driverPreview } from '../driver/scripts/bundle.mjs'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv } from 'vite'
@@ -23,7 +24,24 @@ export default defineConfig(({ mode }) => {
   }
 
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [
+      react(), tailwindcss(),
+      {
+        name: 'driver-mobile',
+        generateBundle() {
+          this.emitFile({ type: 'asset', fileName: 'driver/index.html', source: driverPreview() })
+        },
+        configureServer(server) {
+          server.middlewares.use((req, res, next) => {
+            if (req.url?.split('?')[0] !== '/driver/' || req.headers.host?.split(':')[0] !== 'driver.localhost')
+              return next()
+            res.setHeader('Content-Type', 'text/html;charset=utf-8')
+            res.setHeader('Cache-Control', 'no-store')
+            res.end(driverPreview())
+          })
+        },
+      },
+    ],
     // Cache Three's shared geometry and math separately from the portal shaders and renderer.
     build: {
       rollupOptions: {

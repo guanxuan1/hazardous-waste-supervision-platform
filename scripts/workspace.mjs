@@ -35,6 +35,7 @@ async function run(cwd, cmd, args) {
 }
 async function build() {
   await import('./check-pages.mjs')
+  if (mode === 'check' && existsSync('driver/tests')) await run('driver', 'npm', ['test'])
   for (const project of projects) {
     await run(project, 'npm', ['ci', '--no-audit', '--no-fund'])
     if (mode === 'check') {

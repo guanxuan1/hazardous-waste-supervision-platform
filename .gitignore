@@ -16,6 +16,7 @@
 !.env.example
 
 # Tool output
+/NUL
 node_modules/
 dist/
 target/

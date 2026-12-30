@@ -4,7 +4,8 @@ WORKDIR /build/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm,sharing=locked npm ci --no-audit --no-fund
 COPY frontend/ ./
-RUN npm run build && test -s dist/index.html && test -s dist/assets/logo.svg
+COPY driver/ /build/driver/
+RUN npm run build && test -s dist/index.html && test -s dist/driver/index.html && test -s dist/assets/logo.svg
 
 FROM node:22-bookworm-slim AS ims
 WORKDIR /build/ims
