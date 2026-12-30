@@ -13,7 +13,7 @@ import java.util.function.Supplier;
 
 /** Short-lived opaque sessions, separate from persistent account credentials. */
 public final class AccountSessions {
-    private record Ticket(String id, long revision, long expires) {}
+    private record Ticket(String id, long revision, long expires, Actor dispatch) {}
     private record Failures(long until, int count) {}
     private final Map<String,Ticket> tickets = new ConcurrentHashMap<>();
     private final Map<String,Failures> failures = new ConcurrentHashMap<>();
@@ -53,8 +53,42 @@ public final class AccountSessions {
         byte[] bytes = new byte[32];
         random.nextBytes(bytes);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-        tickets.put(token, new Ticket(actor.id(), actor.revision(), now + Duration.ofHours(8).toMillis()));
+        tickets.put(token, new Ticket(actor.id(), actor.revision(), now + Duration.ofHours(8).toMillis(), bindDispatch(actor)));
         return token;
+    }
+
+    private Actor bindDispatch(Actor operator) {
+        var local = accounts.bootstrap();
+        String account = local.dispatchAccount(operator);
+        if (account == null) return null;
+        String password = local.workspacePassword(account);
+        if (password == null) return null;
+        try {
+            return attempt(account, () -> accounts.login(account, password));
+        } catch (RuleViolation e) {
+            // Missing or outdated staff credentials must not disable normal monitoring.
+            return null;
+        }
+    }
+
+    public Actor dispatch(String token, Actor operator) {
+        Ticket ticket = tickets.get(token);
+        if (ticket == null || ticket.dispatch() == null || !ticket.id().equals(operator.id())
+                || ticket.revision() != operator.revision() || ticket.expires() <= System.currentTimeMillis()) return null;
+        Actor staff = ticket.dispatch();
+        if (!staff.account().equals(accounts.bootstrap().dispatchAccount(operator))) return null;
+        try {
+            return staff.equals(accounts.resolve(staff.id(), staff.revision())) ? staff : null;
+        } catch (RuleViolation e) {
+            if (e.status() != 401 && e.status() != 403) throw e;
+            return null;
+        }
+    }
+
+    public String mobileDriver(Actor dispatch) {
+        if (dispatch == null) return "";
+        Actor driver = accounts.bootstrap().workspaceDriver();
+        return driver != null && dispatch.companyId().equals(driver.companyId()) ? driver.name() : "";
     }
 
     public void refreshPlatformLogins() {
