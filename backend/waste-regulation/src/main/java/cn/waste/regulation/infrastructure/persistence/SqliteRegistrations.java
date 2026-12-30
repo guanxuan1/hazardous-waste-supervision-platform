@@ -21,10 +21,13 @@ final class SqliteRegistrations {
     private final ObjectMapper json;
     private final SqliteAccounts accounts;
 
-    SqliteRegistrations(Connection db, ObjectMapper json) {
+    private final boolean dongguanDemo;
+
+    SqliteRegistrations(Connection db, ObjectMapper json, List<Map<String,Object>> demoReviewers) {
+        this.dongguanDemo = !demoReviewers.isEmpty();
         this.db = db;
         this.json = json;
-        accounts = new SqliteAccounts(db, json);
+        accounts = new SqliteAccounts(db, json, demoReviewers);
     }
 
     void initialize() throws SQLException {
@@ -52,6 +55,7 @@ final class SqliteRegistrations {
     }
 
     List<String> zones() throws SQLException {
+        if (dongguanDemo) return List.of(Actor.DONGGUAN);
         var zones = new ArrayList<String>();
         try (var s = db.createStatement(); var rs = s.executeQuery("""
                 SELECT DISTINCT json_extract(body,'$.zone') AS zone FROM records
@@ -99,8 +103,11 @@ final class SqliteRegistrations {
                 boolean name=key(text(org.get("name"))).equals(key(text(form.get("company"))));
                 boolean matched=!credit.isBlank() && credit.equalsIgnoreCase(text(form.get("creditCode")));
                 if (!name && !matched) continue;
+                boolean sameZone = form.get("zone").equals(org.get("zone"))
+                        || dongguanDemo && Actor.DONGGUAN.equals(form.get("zone"))
+                        && org.get("zone") instanceof String zone && Actor.DEMO_ZONES.contains(zone);
                 require(name && found == null && (matched || credit.isBlank())
-                        && form.get("zone").equals(org.get("zone")) && "产废企业".equals(org.get("type"))
+                        && sameZone && "产废企业".equals(org.get("type"))
                         && "正常".equals(org.get("status")), "名称、信用代码或属地与档案不一致，请联系属地核实",409);
                 found=org;
             }
@@ -137,6 +144,7 @@ final class SqliteRegistrations {
             form.putAll(map("kind",target==null?"新企业注册":"存量认领","acceptedAt",now()));
             // Do not assign a new ID to an existing company.
             if (target==null) form.put("companyId",next("companies","QY"));
+            else form.put("zone",target.get("zone"));
         }
         form.putAll(map("id",next("registration","ZR"),"status","审核中","revision",1,"submittedAt",now()));
         try (var q=db.prepareStatement("""
@@ -153,7 +161,16 @@ final class SqliteRegistrations {
             require(q.executeUpdate()==1,"该账号或企业已有申请，请使用原受理编号查询",409);
         }
         history(form,text(form.get("id")));
-        return form;
+        return receipt(form);
+    }
+
+    // Keep the source jurisdiction on the stored application so a changed assignment fails revalidation.
+    private Map<String,Object> receipt(Map<String,Object> form) {
+        if (!dongguanDemo || !(form.get("zone") instanceof String zone) || !Actor.DEMO_ZONES.contains(zone))
+            return form;
+        var view = new LinkedHashMap<>(form);
+        view.put("zone", Actor.DONGGUAN);
+        return view;
     }
 
     private record Application(Map<String,Object> body, String source, String hash) {}
@@ -195,58 +212,75 @@ final class SqliteRegistrations {
         if (!changes.isEmpty()) {
             require("退回修改".equals(form.get("status"))
                     && text(form.get("revision")).equals(changes.get("revision")),"申请状态已变，请重新查询",409);
+            if (form.containsKey("license")) {
+                for (String key:List.of("license","authorization")) {
+                    boolean required=text(form.get("note")).matches("(?s).*"+("license".equals(key)?"(营业执照|主体)":"授权")+".*");
+                    require(!required || changes.containsKey(key),"请补传"+("license".equals(key)?"营业执照":"授权材料"));
+                    if (changes.get(key) instanceof Map<?,?> upload) {
+                        var previous=(Map<?,?>)form.get(key);
+                        require(!previous.get("sha256").equals(upload.get("sha256")),"更正请上传新版本原件",409);
+                        var metadata=new LinkedHashMap<String,Object>();
+                        upload.forEach((k,v)->metadata.put((String)k,v));
+                        metadata.put("materialVersion",((Number)previous.get("materialVersion")).intValue()+1);
+                        form.put(key,metadata);
+                    }
+                }
+                require(!((Map<?,?>)form.get("license")).get("sha256").equals(((Map<?,?>)form.get("authorization")).get("sha256")),
+                        "主体和授权应分别上传");
+            }
             form.put("contact",changes.get("contact"));
             form.put("address",changes.get("address"));
             form.put("submittedAt",now());
             form.put("status","审核中");
             save(form,id);
         }
-        return form;
+        return receipt(form);
     }
 
-    private boolean unrestricted(Actor actor) throws SQLException {
+    private boolean canReviewAll(Actor actor) throws SQLException {
         accounts.verify(actor);
-        require(Set.of("审批员",ADMIN).contains(actor.role()),"仅属地审批员可核验",403);
+        require(ADMIN.equals(actor.role()) || "审批员".equals(actor.role()) && !text(actor.zone()).isEmpty(),
+                "仅属地审批员可核验",403);
         return ADMIN.equals(actor.role());
     }
 
     void attachApprovals(Actor actor, List<Map<String,Object>> companies) throws SQLException {
         accounts.verify(actor);
-        require(!text(actor.zone()).isEmpty(), "请核对分局辖区", 403);
-        var locals = new HashMap<String,Map<String,Object>>();
+        require(!text(actor.zone()).isEmpty(), "请核对环境局辖区", 403);
+        var enterprises = new HashMap<String,Map<String,Object>>();
         for (var company : companies) {
-            if (actor.zone().equals(company.get("zone")) && "产废企业".equals(company.get("type")))
-                locals.put(text(company.get("id")), company);
+            if (actor.covers(company.get("zone")) && "产废企业".equals(company.get("type")))
+                enterprises.put(text(company.get("id")), company);
         }
         // Select only the receipt and timestamps. Applicant identity, login details and review notes stay private.
         try (var q = db.prepareStatement("""
                 SELECT id, json_extract(body,'$.companyId'), json_extract(body,'$.submittedAt'),
                        json_extract(body,'$.reviewedAt')
                 FROM auth_registrations
-                WHERE kind='新企业注册' AND status='通过审核' AND json_extract(body,'$.zone')=?
+                WHERE kind='新企业注册' AND status='通过审核' AND json_extract(body,'$.zone') IN (SELECT value FROM json_each(?))
                 """)) {
-            q.setString(1, actor.zone());
+            q.setString(1,json.writeValueAsString(actor.reviewZones()));
             try (var rows = q.executeQuery()) {
                 while (rows.next()) {
-                    var company = locals.get(rows.getString(2));
+                    var company = enterprises.get(rows.getString(2));
                     if (company == null) continue;
                     company.put("registration", map("id",rows.getString(1), "kind","新企业注册",
                             "status","通过审核", "companyId",company.get("id"), "company",company.get("name"),
-                            "zone",actor.zone(), "submittedAt",rows.getString(3), "reviewedAt",rows.getString(4)));
+                            "zone",company.get("zone"), "submittedAt",rows.getString(3), "reviewedAt",rows.getString(4)));
                 }
             }
         }
     }
 
     List<Map<String,Object>> pending(Actor actor) throws SQLException {
-        boolean all=unrestricted(actor);
+        boolean all=canReviewAll(actor);
         var rows=new ArrayList<Map<String,Object>>();
         try (var q=db.prepareStatement("""
                 SELECT body FROM auth_registrations WHERE status='审核中'
-                AND (? OR json_extract(body,'$.zone')=?) ORDER BY rowid
+                AND (? OR json_extract(body,'$.zone') IN (SELECT value FROM json_each(?))) ORDER BY rowid
                 """)) {
             q.setBoolean(1,all);
-            q.setString(2,actor.zone());
+            q.setString(2,json.writeValueAsString(actor.reviewZones()));
             try (var rs=q.executeQuery()) {
                 while (rs.next()) rows.add(json.readValue(rs.getString(1),ROW));
             }
@@ -255,10 +289,10 @@ final class SqliteRegistrations {
     }
 
     Map<String,Object> review(Actor actor,String id,int revision,String decision,String note) throws SQLException {
-        boolean all=unrestricted(actor);
+        boolean all=canReviewAll(actor);
         var req=request(id);
         var form=req.body();
-        require(all || actor.zone().equals(form.get("zone")),"该申请不属于当前辖区",403);
+        require(all || actor.covers(form.get("zone")),"该申请不属于当前辖区",403);
         require("审核中".equals(form.get("status")) && form.get("revision").equals(revision),"申请已更新，请刷新",409);
         require(!"找回密码".equals(form.get("kind")) || !"退回修改".equals(decision),"找回申请应通过或不予通过");
         if ("通过审核".equals(decision)) activate(req);
@@ -289,7 +323,8 @@ final class SqliteRegistrations {
 
         var target=existing(form);
         boolean claim="存量认领".equals(form.get("kind"));
-        require(claim ? target!=null && req.source().equals(target.get("id")) : target==null,
+        require(claim ? target!=null && req.source().equals(target.get("id"))
+                        && form.get("zone").equals(target.get("zone")) : target==null,
                 "企业档案已变化，请拒绝后重新提交",409);
         String companyId=claim?req.source():text(form.get("companyId"));
         if (claim) {
@@ -317,6 +352,29 @@ final class SqliteRegistrations {
                 q.setString(1,companyId);
                 q.setString(2,json.writeValueAsString(org));
                 q.executeUpdate();
+            }
+        }
+        if (form.get("license") instanceof Map<?,?> license) {
+            var evidence=cn.waste.regulation.domain.model.Evidence.from(companyId,map("name",license.get("name"),"dataURL",license.get("dataURL")));
+            String fileId=text(license.get("id"));
+            try(var statement=db.prepareStatement("INSERT OR IGNORE INTO attachments(id,batch,name,mime,hash,content) VALUES(?,?,?,?,?,?)")) {
+                statement.setString(1,fileId); statement.setString(2,companyId);
+                statement.setString(3,evidence.name()); statement.setString(4,evidence.mime());
+                statement.setString(5,evidence.hash()); statement.setBytes(6,evidence.content());
+                if(statement.executeUpdate()==0) {
+                    try(var existing=db.prepareStatement("SELECT id FROM attachments WHERE batch=? AND hash=?")) {
+                        existing.setString(1,companyId); existing.setString(2,evidence.hash());
+                        try(var rows=existing.executeQuery()) { require(rows.next(),"原件未成功保存",409);fileId=rows.getString(1); }
+                    }
+                }
+            }
+            var material=map("id",fileId,"name",evidence.name(),"purpose","营业执照","role","企业经办人",
+                    "sha256",evidence.hash(),"materialNo",license.get("materialNo"),"materialVersion",license.get("materialVersion"),
+                    "screening",license.get("screening"),"verification","核验通过","verificationAt",now(),
+                    "time",license.get("time"),"note","沿用入驻核验 "+form.get("id"));
+            try(var statement=db.prepareStatement("UPDATE records SET body=json_set(body,'$.registrationLicense',json(?)) WHERE kind='companies' AND id=?")) {
+                statement.setString(1,json.writeValueAsString(material)); statement.setString(2,companyId);
+                require(statement.executeUpdate()==1,"未能关联入驻材料",409);
             }
         }
         String userId=claim?"YG-"+UUID.randomUUID():companyId;

@@ -10,13 +10,24 @@ public final class Clearance {
     private Clearance() {}
     private static boolean water(Map<String,Object> r) { return "pickup".equals(r.get("kind")); }
 
+    // Older demo seeds raised an automatic alarm solely for the difference after on-board treatment.
+    // Keep all manually reported, investigated and disputed cases in their original workflow.
+    public static boolean obsoleteWeighingSample(Map<String,Object> alert) {
+        return "收水联单量差".equals(alert.get("type")) && "待核查".equals(alert.get("status"))
+                && text(alert.get("source")).startsWith("YW-")
+                && text(alert.get("reason")).contains("吨，接收 ")
+                && alert.get("events") instanceof List<?> events && events.size() == 1
+                && events.get(0) instanceof Map<?,?> event && "系统".equals(event.get("role"))
+                && "生成预警".equals(event.get("action"));
+    }
+
     static boolean linked(Map<String,Object> r, Map<String,Object> alert) {
-        return r.get("id").equals(alert.get(water(r) ? "source" : "batch"));
+        return !(water(r) && obsoleteWeighingSample(alert)) && r.get("id").equals(alert.get(water(r) ? "source" : "batch"));
     }
 
     static boolean permitted(Map<String,Object> r) {
-        return r.get("permitCheck") instanceof Map<?,?> p && p.get("destination").equals(r.get("destination"))
-                && p.get("scope").equals(scope(r)) && text(p.get("expiry")).compareTo(serviceDay(r))>=0;
+        return r.get("permitCheck") instanceof Map<?,?> p && Objects.equals(p.get("destination"),r.get("destination"))
+                && scope(r).equals(p.get("scope")) && text(p.get("expiry")).compareTo(serviceDay(r))>=0;
     }
 
     static List<String> preflight(Registry reg, Map<String,Object> r) {
@@ -25,7 +36,8 @@ public final class Clearance {
         if (text(r.get("destination")).isEmpty()) missing.add("预约接收单位");
         else if (!permitted(r)) missing.add("接收单位资质待核验");
         if (!water(r) && !monitor(r)) missing.add("产废点有效监测记录");
-        if (reg.data().get("alerts").stream().anyMatch(a -> linked(r,a) && !"已办结".equals(a.get("status"))))
+        if (reg.data().get("alerts").stream().anyMatch(a -> linked(r,a) && !"已办结".equals(a.get("status"))
+                && !(water(r) && "产业中心".equals(a.get("handling")))))
             missing.add("关联异常待复核");
         return missing;
     }
@@ -76,7 +88,13 @@ public final class Clearance {
     }
 
     static void handover(Change c, Map<String,Object> r) {
-        requireReady(c.snapshot(),r);
+        if (water(r) && r.containsKey("handoverAlert")) {
+            // Open handover objections hold billing only. A transfer still has to be recorded.
+            require(determined(r) && permitted(r),"请先核实性质和接收资质",409);
+            require(c.rows("alerts").stream().noneMatch(a -> linked(r,a) && !"已办结".equals(a.get("status"))
+                    && !"产业中心".equals(a.get("handling"))
+                    && !Objects.equals(a.get("id"),r.get("handoverAlert"))),"请先复核其他关联异常",409);
+        } else requireReady(c.snapshot(),r);
         require(photo(r),"请先上传当前任务现场影像",409);
         if (!water(r)) require(!text(r.get("manifest")).isBlank() && !"已退回".equals(r.get("manifestStatus")),
                 "请先关联有效联单编号",409);
@@ -92,6 +110,11 @@ public final class Clearance {
 
     private static Map<String,Object> waterSummary(Registry reg, Map<String,Object> r) {
         var missing = preflight(reg,r);
+        if (WaterMaterials.needsReview(r)) missing.add("材料待人工核验");
+        // Transport reports and site objections do not erase measured collection. They suspend this bill only.
+        if (reg.data().get("alerts").stream().anyMatch(a -> linked(r,a) && "产业中心".equals(a.get("handling"))
+                && !"已办结".equals(a.get("status")))) missing.add("待产业中心核实");
+        if ("待中心办结".equals(r.get("handoverReview"))) missing.add("交接异议待产业中心办结");
         boolean received = "已接收".equals(r.get("status")) && r.get("received")!=null;
         boolean measured = received && r.get("collected")!=null && !text(r.get("collectSource")).isEmpty()
                 && !text(r.get("receiveSource")).isEmpty();
@@ -110,11 +133,16 @@ public final class Clearance {
         }
         if (!photo(r)) missing.add("现场影像");
         boolean manifest = received && !text(r.get("parent")).isEmpty() && !text(r.get("plate")).isEmpty()
-                && !text(r.get("driver")).isEmpty() && !text(r.get("licence")).isEmpty();
+                && !text(r.get("driver")).isEmpty() && (r.containsKey("tripNo") ? r.containsKey("handoverAt")
+                && r.get("receiveId")!=null : !text(r.get("licence")).isEmpty());
         if (!manifest) missing.add("收水联单确认");
         if (r.get("disposed")==null || text(r.get("receipt")).isEmpty()) missing.add("处置回执");
         if (proofTime(r).isEmpty()) missing.add("凭证回传");
         return map("closed",missing.isEmpty(),"missing",missing,"meterReady",measured,"manifestReady",manifest);
+    }
+
+    public static boolean canSimulateCollection(Registry registry, Map<String,Object> batch) {
+        return DemoCollection.available(registry, batch);
     }
 
     public static Map<String,Object> describe(Registry reg, Map<String,Object> r) {
@@ -135,16 +163,21 @@ public final class Clearance {
         switch(c.action) {
             case "dispute" -> dispute(c,r);
             case "classify" -> classify(c,r);
-            case "verifyPermit" -> verify(c,r);
-            case "waterReceipt" -> {
-                c.allow("处置员");
-                require(water(r) && "已接收".equals(r.get("status")) && r.get("disposed")==null,"须为已接收未登记处置的收水联单",409);
-                var receipt = mandatory(c.fields.get("receipt"),"处置回执");
-                BatchIndex.checkReceipt(c, receipt);
-                var amount = mass(c.fields.get("disposed"),"处理量");
-                require(amount.compareTo(decimal(r.get("received")))==0,"请按本联单实际接收量登记处理量");
-                r.putAll(map("receipt",receipt,"disposed",amount,"disposedAt",c.now,"method",mandatory(c.note,"处理依据")));
-                c.event(r,"收水处置回执",receipt+" · "+amount+" 吨 · "+c.note);
+            case "verifyPermit" -> {
+                verify(c,r);
+                if (water(r)) WaterRecords.submitAuthorized(c,r);
+            }
+            case "waterReceipt" -> WaterMetering.saveResult(c,r);
+            case "disputeBill","reviewBill" -> {
+                boolean dispute="disputeBill".equals(c.action);
+                c.allow(dispute?"企业经办人":"处置员");
+                require(water(r) && (dispute?"待企业确认":"对账待核实").equals(r.get("billing")),"当前不可办理对账异议",409);
+                String state=dispute?"对账待核实":"待更正";
+                String note=mandatory(c.note,dispute?"异议原因":"核实结果");
+                r.put("billing",state);
+                history(r,"billHistory").add(map("state",state,"time",c.now,"account",c.account,
+                        "billingId",r.get("billingId"),"receipt",r.get("receipt"),"amount",r.get("collected"),"note",note));
+                c.event(r,dispute?"提出对账异议":"核实对账异议",note);
             }
             case "reconcile","settle" -> {
                 boolean confirm = "settle".equals(c.action);
@@ -155,10 +188,15 @@ public final class Clearance {
                 require(confirm ? previous.equals("待企业确认") : previous.isEmpty() || previous.equals("待更正"),
                         "对账状态已变化，禁止跳步或重复确认",409);
                 String state = confirm ? "已确认" : "待企业确认";
+                var amount=water(r)?r.get("collected"):r.get("disposed");
+                if (water(r)) {
+                    r.put("billingAmount",amount);
+                    if(!confirm) r.put("billingId","DZ-"+c.id+"-"+(history(r,"billHistory").size()+1));
+                }
                 r.put("billing",state);
                 history(r,"billHistory").add(map("state",state,"time",c.now,"account",c.account,
-                        "receipt",r.get("receipt"),"amount",r.get("disposed"),"note",mandatory(c.note,"对账依据")));
-                c.event(r,confirm?"确认对账":"发起对账",r.get("receipt")+" · "+r.get("disposed")+" 吨 · "+c.note);
+                        "billingId",r.get("billingId"),"receipt",r.get("receipt"),"amount",amount,"note",water(r)?c.note:mandatory(c.note,"对账依据")));
+                c.event(r,confirm?"确认对账":"发起对账",r.get("receipt")+" · "+amount+" 吨 · "+c.note);
             }
             default -> { return false; }
         }
@@ -179,7 +217,7 @@ public final class Clearance {
         }
         for (var row : affected.values()) {
             String key = water(row)?"dossiers":"batches";
-            if (Set.of("待派车","处理中心确认").contains(row.get("status")) && preflight(c.snapshot(),row).isEmpty())
+            if (Set.of("待派车","待调度").contains(row.get("status")) && preflight(c.snapshot(),row).isEmpty())
                 row.putIfAbsent("readyAt",c.now);
             if (Set.of("已派车","待转移").contains(row.get("status")) && row.containsKey("readyAt"))
                 row.putIfAbsent("assignedAt",c.now);
@@ -188,7 +226,7 @@ public final class Clearance {
                 row.remove("eligibleAt");
                 if (Set.of("待企业确认","已确认").contains(text(row.get("billing")))) {
                     row.put("billing","待更正");
-                    history(row,"billHistory").add(map("state","待更正","time",c.now,"note","证据或工单状态变化"));
+                    history(row,"billHistory").add(map("state","待更正","time",c.now,"billingId",row.get("billingId"),"note","证据或工单状态变化"));
                     c.event(row,"暂停对账","重新核验当前证据与工单","系统");
                 }
             }

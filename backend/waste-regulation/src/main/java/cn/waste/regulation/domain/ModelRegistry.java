@@ -33,6 +33,8 @@ final class ModelRegistry {
             require(value.length() <= (identifier ? 80 : 1000), "模型名称、类型和版本限 80 字，其余各项限 1000 字");
             card.put(field, value);
         }
+        if ("D-1".equals(c.fields.get("scope")) || previous!=null && "D-1".equals(previous.get("scope")))
+            card.put("scope","D-1");
         String name = text(card.get("name"));
         String version = text(card.get("version"));
         if (previous != null) {

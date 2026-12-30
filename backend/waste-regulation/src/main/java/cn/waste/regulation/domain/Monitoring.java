@@ -5,13 +5,12 @@ import static cn.waste.regulation.domain.Values.*;
 
 /** The site and its meters are two views of the same measurement. */
 final class Monitoring {
-    private static final Map<String,String> METERS = Map.of("液位计", "level", "水表", "water");
+    private static final Map<String,String> METERS = Map.of("液位计", "level");
 
     static void validate(Map<String,Object> device) {
         var field = METERS.get(device.get("type"));
         if (field == null || text(device.get("reading")).isEmpty()) return;
-        boolean level = "level".equals(field);
-        device.put("reading", quantity(device.get("reading"), level ? "液位" : "用水量", 0, level ? 100 : 100000000));
+        device.put("reading", quantity(device.get("reading"), "液位", 0, 100));
     }
 
     static void sync(Change c, Map<String,Object> row, Map<String,Object> prev) {
@@ -48,8 +47,8 @@ final class Monitoring {
 
     private static void updateSite(Change c, Map<String,Object> site, Map<String,Object> prev) {
         boolean levelChanged = !same(site.get("level"), prev.get("level"));
-        if (!levelChanged && same(site.get("water"), prev.get("water"))) return;
-        history(site, "samples").add(map("time", c.now, "level", site.get("level"), "water", site.get("water")));
+        if (!levelChanged) return;
+        history(site, "samples").add(map("time", c.now, "level", site.get("level")));
         for (var meter : c.rows("devices")) {
             String field = METERS.get(meter.get("type"));
             if (field == null || !matches(site, meter) || same(site.get(field), prev.get(field))) continue;

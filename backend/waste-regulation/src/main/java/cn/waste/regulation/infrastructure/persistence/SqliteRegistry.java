@@ -33,15 +33,27 @@ public final class SqliteRegistry implements RegistryRepository, AccountReposito
     private static final TypeReference<Map<String,List<Map<String,Object>>>> SNAPSHOT = new TypeReference<>() {};
     private final ObjectMapper json;
     private final String url;
+    private final String sample;
+    private final List<Map<String,Object>> demoReviewers;
 
     public SqliteRegistry(Path file, ObjectMapper mapper) {
         this(file, mapper, false);
     }
 
     public SqliteRegistry(Path file, ObjectMapper mapper, boolean localDemo) {
+        this(file, mapper, localDemo, System.getenv("WASTE_SCENARIO"));
+    }
+
+    /** The scenario selects the initial sample only. Reopening an existing file never reseeds it. */
+    public SqliteRegistry(Path file, ObjectMapper mapper, boolean localDemo, String scenario) {
         Path path = file.toAbsolutePath().normalize();
         this.url = "jdbc:sqlite:" + path;
         this.json = mapper;
+        this.sample = "park".equals(scenario) ? "/demo/state.json" : "/demo/dongguan.json";
+        this.demoReviewers = localDemo && "/demo/dongguan.json".equals(sample)
+                ? demo(false).get("users").stream()
+                    .filter(u -> Set.of("demo02", "demo06", "demo07").contains(u.get("account"))).toList()
+                : List.of();
         try {
             Files.createDirectories(path.getParent());
             try (var c = open(); var stmt = c.createStatement()) {
@@ -50,13 +62,21 @@ public final class SqliteRegistry implements RegistryRepository, AccountReposito
             transaction(true, c -> {
                 initialize(c, localDemo);
                 initializeBatchIndex(c);
-                new SqliteAccounts(c, json).initialize();
-                new SqliteRegistrations(c, json).initialize();
+                accounts(c).initialize();
+                registrations(c).initialize();
                 return null;
             });
         } catch (IOException | SQLException e) {
             throw new IllegalStateException("无法初始化本机演示数据目录", e);
         }
+    }
+
+    private SqliteAccounts accounts(Connection c) {
+        return new SqliteAccounts(c, json, demoReviewers);
+    }
+
+    private SqliteRegistrations registrations(Connection c) {
+        return new SqliteRegistrations(c, json, demoReviewers);
     }
 
     private Connection open() throws SQLException {
@@ -160,8 +180,6 @@ public final class SqliteRegistry implements RegistryRepository, AccountReposito
     }
 
     private Map<String,List<Map<String,Object>>> demo(boolean east) {
-        // Direct JAR restarts must use the same sample as the Dongguan preview launchers.
-        String sample = "park".equals(System.getenv("WASTE_SCENARIO")) ? "/demo/state.json" : "/demo/dongguan.json";
         try (var in = Objects.requireNonNull(getClass().getResourceAsStream(sample))) {
             var data = json.readValue(in, SNAPSHOT);
             if (east) {
@@ -192,7 +210,7 @@ public final class SqliteRegistry implements RegistryRepository, AccountReposito
     private Registry snapshot(Connection c, Actor actor) throws SQLException {
         Registry state = read(c);
         if (AccessPolicy.isBranch(actor))
-            new SqliteRegistrations(c, json).attachApprovals(actor, state.data().get("companies"));
+            registrations(c).attachApprovals(actor, state.data().get("companies"));
         return DemoPlateAliases.snapshot(state);
     }
 
@@ -218,9 +236,11 @@ public final class SqliteRegistry implements RegistryRepository, AccountReposito
     }
 
     @Override
-    public Registry update(Actor actor, BiFunction<Registry, Map<String,Integer>, Change> action) {
+    public Registry update(Actor actor, Actor dispatch, BiFunction<Registry, Map<String,Integer>, Change> action) {
         return transaction(true, c -> {
-            new SqliteAccounts(c, json).verify(actor);
+            var accounts = accounts(c);
+            accounts.verify(actor);
+            if (dispatch != null) accounts.verify(dispatch);
             Registry state = read(c);
             var plates = new DemoPlateAliases(state);
             plates.exposeKeys(state);
@@ -247,13 +267,27 @@ public final class SqliteRegistry implements RegistryRepository, AccountReposito
     }
 
     private void save(Connection c, Change change, long version) throws SQLException {
+        var attached=change.evidence();
+        if (attached!=null && attached.mime().startsWith("image/")) {
+            for (var edit:change.mutations()) {
+                if (!attached.batch().equals(edit.id()) || edit.row()==null || !(edit.row().get("files") instanceof List<?> files)) continue;
+                for(Object item:files) if (item instanceof Map<?,?> f && attached.id().equals(f.get("id")) && f.get("replaces") instanceof String old) {
+                    try (var q=c.prepareStatement("SELECT content FROM attachments WHERE id=? AND batch=? AND mime LIKE 'image/%'")) {
+                        q.setString(1,old); q.setString(2,attached.batch());
+                        try (var previous=q.executeQuery()) {
+                            if(previous.next()) cn.waste.regulation.domain.WaterMaterials.compareReplacement(edit.row(),attached,previous.getBytes(1));
+                        }
+                    }
+                }
+            }
+        }
         try (var rev = c.prepareStatement("INSERT INTO revisions(version,id,previous) SELECT ?,id,body FROM records WHERE id=?");
              var remove = c.prepareStatement("DELETE FROM records WHERE id=?");
              var write = c.prepareStatement("""
                      INSERT INTO records(kind,id,position,body) VALUES(?,?,?,?)
                      ON CONFLICT(id) DO UPDATE SET body=excluded.body
                      """)) {
-            var accounts = new SqliteAccounts(c, json);
+            var accounts = accounts(c);
             for (Change.Mutation edit : change.mutations()) {
                 rev.setLong(1, version);
                 rev.setString(2, edit.id());
@@ -291,47 +325,47 @@ public final class SqliteRegistry implements RegistryRepository, AccountReposito
 
     @Override
     public LoginAccount findLogin(String normalizedAccount) {
-        return transaction(false, c -> new SqliteAccounts(c, json).findLogin(normalizedAccount));
+        return transaction(false, c -> accounts(c).findLogin(normalizedAccount));
     }
 
     @Override
     public LoginAccount resolveLogin(String id, long revision) {
-        return transaction(false, c -> new SqliteAccounts(c, json).resolve(id, revision));
+        return transaction(false, c -> accounts(c).resolve(id, revision));
     }
 
     @Override
     public Set<String> configuredPlatforms() {
-        return transaction(false, c -> new SqliteAccounts(c, json).configuredPlatforms());
+        return transaction(false, c -> accounts(c).configuredPlatforms());
     }
 
     @Override
     public List<Actor> employees(Actor actor) {
-        return transaction(false, c -> new SqliteAccounts(c, json).employees(actor));
+        return transaction(false, c -> accounts(c).employees(actor));
     }
 
     @Override
     public Actor changeAccount(Actor actor, Function<LoginAccount, LoginAccount> change) {
-        return transaction(true, c -> new SqliteAccounts(c, json).change(actor, change));
+        return transaction(true, c -> accounts(c).change(actor, change));
     }
 
     @Override public List<String> registrationZones() {
-        return transaction(false, c -> new SqliteRegistrations(c, json).zones());
+        return transaction(false, c -> registrations(c).zones());
     }
 
     @Override public Map<String,Object> applyRegistration(Map<String,Object> form, String hash, boolean recovery) {
-        return transaction(true, c -> new SqliteRegistrations(c, json).apply(form, hash, recovery));
+        return transaction(true, c -> registrations(c).apply(form, hash, recovery));
     }
 
     @Override public Map<String,Object> registrationProgress(String id, Predicate<String> check, Map<String,Object> changes) {
-        return transaction(!changes.isEmpty(), c -> new SqliteRegistrations(c, json).progress(id, check, changes));
+        return transaction(!changes.isEmpty(), c -> registrations(c).progress(id, check, changes));
     }
 
     @Override public List<Map<String,Object>> pendingRegistrations(Actor actor) {
-        return transaction(false, c -> new SqliteRegistrations(c, json).pending(actor));
+        return transaction(false, c -> registrations(c).pending(actor));
     }
 
     @Override public Map<String,Object> reviewRegistration(Actor actor, String id, int revision, String decision, String note) {
-        return transaction(true, c -> new SqliteRegistrations(c, json).review(actor, id, revision, decision, note));
+        return transaction(true, c -> registrations(c).review(actor, id, revision, decision, note));
     }
 
     @Override

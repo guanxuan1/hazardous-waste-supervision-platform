@@ -83,10 +83,14 @@ public final class BatchWorkflow {
             case "resubmit" -> {
                 Object previousCompany = row.get("company"), previousCode = row.get("code");
                 String result = declaration(c, row);
+                row.remove("demoBooking");
                 BatchIndex.reviseDraft(c, row, previousCompany, previousCode);
                 yield result;
             }
-            case "book" -> book(c, row);
+            case "book" -> {
+                row.remove("demoBooking");
+                yield book(c, row, c.fields);
+            }
             case "rebook" -> {
                 mandatory(c.note, "改约原因");
                 String previous = bookingInfo(row);
@@ -94,7 +98,7 @@ public final class BatchWorkflow {
                     row.remove("weeklyPlanId");
                 row.remove("packages");
                 row.remove("volume");
-                String current = book(c, row);
+                String current = book(c, row, c.fields);
                 require(!previous.equals(current), "预约内容未变化");
                 yield previous + " → " + current;
             }
@@ -130,7 +134,10 @@ public final class BatchWorkflow {
             String source = text(c.fields.get("weightSource"));
             if (source.isEmpty()) source="未登记";
             require(Set.of("过磅单","联单","未登记").contains(source),"请选择计量来源");
-            row.put("handover".equals(c.action)?"handoverSource":"receiveSource",source);
+            String key = "handover".equals(c.action) ? "handoverSource" : "receiveSource";
+            row.put(key, source);
+            if (c.simulated()) row.put(key + "Simulated", true);
+            else row.remove(key + "Simulated");
             detail+=" · 来源 "+source;
         }
         if (step.to() != null) {
@@ -191,17 +198,27 @@ public final class BatchWorkflow {
                 + (batch.get("volume") == null ? "" : " · " + batch.get("volume") + " m³");
     }
 
-    private static String book(Change c, Map<String, Object> batch) {
-        String destination = mandatory(c.fields.get("destination"), "处置单位");
+    static void activateBooking(Change c, Map<String,Object> batch, Map<String,Object> booking) {
+        var step = STEPS.get("book");
+        require(step.from().contains(text(batch.get("status"))) && RegulationPolicy.determined(batch)
+                && booking.equals(batch.get("demoBooking")), "企业预约意向尚未生效", 409);
+        String detail = book(c, batch, booking);
+        batch.put("status", step.to());
+        batch.remove("demoBooking");
+        c.event(batch, step.label(), "按企业已提交的预约意向生效 · " + detail, "系统");
+    }
+
+    private static String book(Change c, Map<String, Object> batch, Map<String, Object> booking) {
+        String destination = mandatory(booking.get("destination"), "处置单位");
         var org = c.get("companies", destination, "name");
         require("处置单位".equals(org.get("type")) && "正常".equals(org.get("status")), "请选择正常的处置单位");
-        String slot = LoadOptimizer.window(c.fields.get("slot"), "").slot();
-        if(!text(c.fields.get("packages")).isEmpty()) {
-            var n=quantity(c.fields.get("packages"),"包装件数",1,1000000);
+        String slot = LoadOptimizer.window(booking.get("slot"), "").slot();
+        if(!text(booking.get("packages")).isEmpty()) {
+            var n=quantity(booking.get("packages"),"包装件数",1,1000000);
             require(n.stripTrailingZeros().scale()<=0,"包装件数须为整数");
             batch.put("packages",n.intValueExact());
         }
-        if(!text(c.fields.get("volume")).isEmpty()) batch.put("volume",mass(c.fields.get("volume"),"预计体积"));
+        if(!text(booking.get("volume")).isEmpty()) batch.put("volume",mass(booking.get("volume"),"预计体积"));
         batch.put("slot", slot);
         linkPlan(c, batch);
         if (!destination.equals(batch.get("destination"))) batch.remove("permitCheck");

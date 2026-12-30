@@ -104,6 +104,7 @@ final class BatchTrust {
         String invalid = readings.stream().map(FiveSources::quality).filter(q -> !"有效".equals(q))
                 .distinct().reduce((x, y) -> x + "、" + y).orElse("");
         var gps = five.latest("gps");
+        boolean simulated = gps != null && Boolean.TRUE.equals(gps.get("simulated"));
         boolean drift = gps != null && Boolean.TRUE.equals(gps.get("drift"));
         boolean located = gps != null && "有效".equals(FiveSources.quality(gps)) && gps.get("lat") != null && gps.get("lon") != null;
         boolean uncertain = !invalid.isEmpty() && readings.stream().allMatch(o -> {
@@ -118,8 +119,8 @@ final class BatchTrust {
                         !invalid.isEmpty() ? invalid : five.meters.isEmpty() ? "无有效稳定读数" : five.meters.size() + " 类有效稳定读数"),
                 new Item("现场视频", "计量", OFF, "未接入现场视频核验"),
                 qualification(false), qualification(true),
-                new Item("地理位置", water ? "派车" : "轨迹", located ? OK : drift ? REVIEW : GAP,
-                        located ? "有效在途定位记录" : gps == null || "有效".equals(FiveSources.quality(gps))
+                new Item("地理位置", water ? "派车" : "轨迹", simulated ? OFF : located ? OK : drift ? REVIEW : GAP,
+                        simulated ? "仅模拟起点坐标，未接入真实定位" : located ? "有效在途定位记录" : gps == null || "有效".equals(FiveSources.quality(gps))
                                 ? "缺少有效在途定位" : FiveSources.quality(gps)));
     }
 
@@ -132,7 +133,7 @@ final class BatchTrust {
         return layer("过程可信",
                 new Item("电子联单", water ? "联单" : "凭证", confirmed ? OK : GAP,
                         water ? "收水联单 · " + b.get("status") : text(b.get("manifest")).isEmpty() ? "尚未关联联单"
-                        : "当前联单确认 " + parties + "/3 方 · " + text(b.getOrDefault("manifestStatus", b.get("manifest")))),
+                        : (Boolean.TRUE.equals(b.get("demoBatch")) ? "模拟联单确认 " : "当前联单确认 ") + parties + "/3 方 · " + text(b.getOrDefault("manifestStatus", b.get("manifest")))),
                 new Item("交接记录", water ? "接收" : "签收", handover ? OK : GAP,
                         handover ? "两端计量已登记，量差见内容校验" : "待补齐收运与接收两端计量"),
                 new Item("哈希链", "凭证", OFF, "仅有批次号摘要，未接入逐环节哈希链"),

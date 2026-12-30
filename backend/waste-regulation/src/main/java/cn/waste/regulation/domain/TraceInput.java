@@ -27,11 +27,13 @@ final class TraceInput {
         var o = map("kind", kind, "source", source, "recordId", record, "at", at.toString(),
                 "recordedAt", c.now, "role", c.role, "account", c.account, "note", c.note,
                 "batch", c.id, "company", b.get("company"), "site", b.get("site"), "code", b.get("code"));
+        if (c.simulated()) o.put("simulated", true);
         switch (kind) {
             case "reagent" -> reagent(c, b, o);
             case "monitor" -> {
                 c.allow("运维员", "企业经办人");
                 quality(c, o, at);
+                if (c.simulated() && f.get("device") != null) o.put("device", f.get("device"));
                 require(f.get("levelPct") != null || f.get("waterM3") != null, "请提供液位或用水读数");
                 if (f.get("levelPct") != null) o.put("levelPct", quantity(f.get("levelPct"), "液位", 0, 100));
                 if (f.get("waterM3") != null) o.put("waterM3", quantity(f.get("waterM3"), "用水量", 0, 100000000));

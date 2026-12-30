@@ -39,13 +39,17 @@ public final class AccessPolicy {
                 && !text(actor.id()).isEmpty() && !text(actor.name()).isEmpty(), "请重新登录", 403);
         boolean platform = "platform".equals(actor.type());
         if (platform) {
+            if (actor.equals(Actor.demoGrid())) return;
             require(rows("users").stream().anyMatch(u -> actor.id().equals(u.get("id"))
                     && actor.account().equals(u.get("account")) && actor.role().equals(u.get("role"))
                     && (!(scoped || DISPATCH.equals(actor.role())) || (actor.name().equals(u.get("name"))
                     && Objects.equals(actor.company(), u.get("company"))))
                     && "启用".equals(u.get("status"))), "账号或岗位已变更，请重新登录", 403);
+            if ("网格员".equals(actor.role())) require(!text(actor.zone()).isEmpty() && !text(actor.company()).isEmpty()
+                    && rows("users").stream().anyMatch(u -> actor.id().equals(u.get("id")) && actor.zone().equals(u.get("zone"))
+                    && actor.company().equals(u.get("company"))), "请核对责任网格",403);
             if (branch) require(!text(actor.zone()).isEmpty() && rows("users").stream().anyMatch(u ->
-                    actor.id().equals(u.get("id")) && actor.zone().equals(u.get("zone"))), "请核对分局辖区",403);
+                    actor.id().equals(u.get("id")) && actor.zone().equals(u.get("zone"))), "请核对环境局辖区",403);
             if (!scoped) return;
         } else {
             require(scoped && ("employee".equals(actor.type()) || ("company".equals(actor.type())
@@ -109,19 +113,26 @@ public final class AccessPolicy {
                 (row.get("destinationId")==null || actor.companyId().equals(row.get("destinationId")));
     }
 
-    private boolean visible(String kind, Map<String,Object> row) {
+    boolean visible(String kind, Map<String,Object> row) {
+        if ("messages".equals(kind) && "d1Read".equals(row.get("kind"))) return actor.id().equals(row.get("ownerId"));
+        if ("网格员".equals(actor.role())) return "dossiers".equals(kind) && "gridTask".equals(row.get("kind"))
+                && actor.id().equals(row.get("assigneeId")) && actor.company().equals(row.get("grid")) && actor.covers(row.get("zone"));
+        if ("dossiers".equals(kind) && Set.of("gridTask","quarterMaterial").contains(text(row.get("kind"))))
+            return branch && actor.covers(row.get("zone"));
+        if ("dossiers".equals(kind) && "waterPermit".equals(row.get("kind")))
+            return ADMIN.equals(actor.role()) || branch && actor.covers(row.get("zone")) || CENTER.equals(actor.role()) && owns(row);
         if ("dossiers".equals(kind) && WaterRecords.isWater(row)) {
             boolean draft="草稿".equals(row.get("status"));
-            if ("审批员".equals(actor.role())) return actor.zone().equals(row.get("zone")) && (!draft ||
-                    ("pickup".equals(row.get("kind")) && row.containsKey("requestedAt")));
-            if (draft && !scoped && !ADMIN.equals(actor.role())) return false;
+            boolean requested = "审批员".equals(actor.role()) && "pickup".equals(row.get("kind"))
+                    && row.containsKey("requestedAt");
+            if (draft && !requested && !scoped && !ADMIN.equals(actor.role())) return false;
             if (!scoped && !branch && !ADMIN.equals(actor.role()) && !"pickup".equals(row.get("kind"))) return false;
         }
         if (branch) return switch(kind) {
-            case "wastes", "rules" -> true;
             case "models" -> "复核员".equals(actor.role());
+            case "wastes", "rules" -> true;
             case "companies", "sites", "people", "vehicles", "devices", "contracts", "reagents",
-                 "batches", "alerts", "checks", "dossiers", "messages", "reports" -> actor.zone().equals(row.get("zone"));
+                 "batches", "alerts", "checks", "dossiers", "messages", "reports" -> actor.covers(row.get("zone"));
             default -> false;
         };
         if (!scoped) {
@@ -148,20 +159,41 @@ public final class AccessPolicy {
     }
 
     void requireChange(Change change, Map<String,Object> row) {
+        if ("网格员".equals(actor.role())) {
+            require("dossiers".equals(change.key) && Set.of("gridReport","gridSubmit","replaceMaterial").contains(change.action)
+                    && (row == null || visible(change.key,row)), "仅允许办理本人责任网格的巡查或协查",403);
+            return;
+        }
+        if ("dossiers".equals(change.key) && row!=null && Set.of("gridTask","quarterMaterial").contains(text(row.get("kind")))) {
+            require(branch && visible(change.key,row) && Set.of("gridReturn","gridDecide","saveQuarter","readNotice","reviewMaterial","screenMaterial").contains(change.action),
+                    "无权修改巡查或核算记录",403);
+        }
+        if ("readNotice".equals(change.action)) {
+            require("dossiers".equals(change.key) && row!=null && visible(change.key,row),DENIED,403);
+            return;
+        }
         if (branch) {
-            if (row!=null) require(visible(change.key,row),"不在当前辖区",403);
-            if ("save".equals(change.action) && text(change.fields.get("zone")).isEmpty())
-                change.fields.put("zone",actor.zone());
-            for (String k : List.of("company","batch","zone")) {
-                String value=text(change.fields.get(k));
-                if (value.isEmpty()) continue;
-                boolean valid = switch(k) {
-                    case "zone" -> value.equals(actor.zone());
-                    case "company" -> visible("companies",change.get("companies",value,"name"));
-                    default -> visible("batches",change.get("batches",value));
-                };
-                require(valid,"不在当前辖区",403);
+            if (row != null) require(visible(change.key, row), "该记录不在当前辖区", 403);
+            String zone = text(change.fields.get("zone"));
+            require(zone.isEmpty() || actor.covers(zone), "不在当前辖区", 403);
+            if ("save".equals(change.action))
+                change.fields.put("zone", row == null ? actor.jurisdiction() : row.get("zone"));
+            String company = text(change.fields.get("company"));
+            if (!company.isEmpty()) require(visible("companies", change.get("companies", company, "name")),
+                    "企业不在当前辖区", 403);
+            String batch = text(change.fields.get("batch"));
+            if (!batch.isEmpty()) require(visible("batches", change.get("batches", batch)),
+                    "批次不在当前辖区", 403);
+            if ("alerts".equals(change.key) && "save".equals(change.action)) {
+                String source = text(change.fields.get("source"));
+                if (!source.isEmpty()) require(visible("dossiers", change.get("dossiers", source)),
+                        "无权关联该单据", 403);
             }
+        }
+        if ("alerts".equals(change.key) && row!=null && "explain".equals(change.action)
+                && "待补证".equals(row.get("status")) && row.containsKey("supplementRole")) {
+            require(visible("alerts",row) && AlertWorkflow.maySupplement(change,row),DENIED,403);
+            return;
         }
         if (!scoped) return;
         if (localDispatch) {
@@ -196,8 +228,8 @@ public final class AccessPolicy {
     private void requireDispatch(Change c, Map<String,Object> row) {
         if ("dossiers".equals(c.key)) {
             require(row != null && "pickup".equals(row.get("kind")) && receives(row) && visible(c.key,row)
-                    && Set.of("reply","approve").contains(c.action), DENIED,403);
-            if ("approve".equals(c.action)) requirePlate(text(c.fields.get("plate")));
+                    && c.delegatedDispatch() && "dispatchPickup".equals(c.action), DENIED,403);
+            requirePlate(text(c.fields.get("plate")));
             return;
         }
         require("vehicles".equals(c.key) || "batches".equals(c.key),DENIED,403);
@@ -234,6 +266,16 @@ public final class AccessPolicy {
         data.put("batches",rows("batches").stream().filter(b -> tasks.contains(b.get("id"))
                 || drivers.contains(b.get("driver"))).toList());
         return new Registry(registry.version(),data);
+    }
+
+    public record DispatchScope(Set<String> tasks, List<String> plates) {}
+
+    public static DispatchScope dispatchScope(Registry registry, Actor dispatch) {
+        if (dispatch == null) return new DispatchScope(Set.of(), List.of());
+        var policy = new AccessPolicy(registry, dispatch);
+        require(policy.localDispatch, DENIED, 403);
+        return new DispatchScope(Set.copyOf(policy.tasks), policy.rows("vehicles").stream()
+                .filter(v -> policy.visible("vehicles", v)).map(v -> text(v.get("plate"))).toList());
     }
 
     public static Registry forPlanning(Registry registry, Actor actor, List<String> ids) {
@@ -274,9 +316,15 @@ public final class AccessPolicy {
             row.put("phone", MASK);
         if ("dossiers".equals(kind) && WaterRecords.isWater(row)) {
             row.remove("detached");
+            row.remove("authorizationData");
+            row.remove("authorizedBy");
+            if (DRIVER.equals(actor.role()) || localDispatch || !(scoped || branch || ADMIN.equals(actor.role())))
+                row.keySet().removeAll(Set.of("paperHistory","receiverPhone","driverPhone","driverBasis","handoverBasis"));
             if (!(scoped || branch || ADMIN.equals(actor.role()))) {
                 row.keySet().removeAll(Set.of("submissions","phone","address","creditCode","contact","legalPerson","permitNo"));
-                row.put("files",List.of());
+                var own=TransportFeedback.manages(actor) && row.get("files") instanceof List<?>
+                        ? history(row,"files").stream().filter(f->actor.account().equals(f.get("account"))).toList() : List.of();
+                row.put("files",own);
             }
             if (DRIVER.equals(actor.role()) || localDispatch) row.remove("submissions");
             if (CENTER.equals(actor.role()) && !owns(row) && row.get("submissions") instanceof List<?>)
@@ -285,8 +333,13 @@ public final class AccessPolicy {
         if (scoped && "companies".equals(kind) && !actor.company().equals(row.get("name"))) {
             row.keySet().retainAll(Set.of("id", "name", "type", "zone", "date", "status"));
         }
+        if ("companies".equals(kind) && "处置单位".equals(row.get("type")) &&
+                (ENTERPRISE.equals(actor.role()) || CENTER.equals(actor.role()))) {
+            var latest=WaterPapers.latest(rows("dossiers"),row.get("id"));
+            if (latest!=null) row.put("waterTemplate",latest.get("template"));
+        }
         if (scoped && "vehicles".equals(kind) && !drivers.contains(row.get("driver"))) {
-            row.keySet().removeAll(Set.of("licence", "tracker", "team"));
+            row.keySet().removeAll(Set.of("licence", "tracker", "team","meterId"));
         }
         if ("运维员".equals(actor.role()) || DISPATCH.equals(actor.role()))
             row.keySet().removeAll(Set.of("phone","contact","address","legalPerson","creditCode","permitNo"));
@@ -321,7 +374,7 @@ public final class AccessPolicy {
             if ("weekly".equals(row.get("kind"))) {
                 row.keySet().removeAll(Set.of("result", "sampleIds", "basis"));
             }
-            for (String key : List.of("operator", "verifiedBy", "collectBy", "receiveBy")) {
+            for (String key : List.of("operator", "verifiedBy", "collectBy", "receiveBy", "handoverBy")) {
                 if (row.containsKey(key)) row.put(key, "—");
             }
         }
@@ -331,6 +384,7 @@ public final class AccessPolicy {
                 row.put(key, history(row, key).stream().map(entry -> {
                     var copy = new LinkedHashMap<>(entry);
                     copy.put("account", "—");
+                    copy.remove("operatorAccount");
                     if (restricted && "alerts".equals(kind)) copy.put("note", "");
                     if (restricted && "observations".equals(key)) {
                         copy.remove("coefficientSnapshot");
@@ -344,6 +398,19 @@ public final class AccessPolicy {
                 }).toList());
             }
         }
+        if (ENTERPRISE.equals(actor.role())) row.keySet().removeAll(Set.of("transferList","transferHistory","transferIssues"));
+        if (scoped || branch) row.keySet().removeAll(Set.of("dispatchHistory","routeSummary"));
+        if ("网格员".equals(actor.role())) row.keySet().retainAll(Set.of("id","date","name","kind","zone","status","grid",
+                "task","location","facts","occurredAt","correction","firstReportDay","files","mode","submissionsCount"));
+        if (!DRIVER.equals(actor.role())) {
+            row.remove("routeNotice");
+            if (scoped || branch) row.keySet().removeAll(Set.of("routeNotices","routePlan","departFrom","stationDepartures"));
+            if (!TransportFeedback.manages(actor)) row.remove("positionLog");
+        } else if (row.get("positionLog") instanceof List<?>) {
+            row.put("positionLog",history(row,"positionLog").stream().filter(p ->
+                actor.name().equals(p.get("driver")) && Objects.equals(row.get("tripNo"),p.get("tripNo"))).toList());
+        }
+        WaterMaterials.project(actor,kind,row);
         return row;
     }
 
@@ -382,7 +449,11 @@ public final class AccessPolicy {
             for (var row : access.rows(kind)) {
                 if (!access.visible(kind, row) || !(row.get("files") instanceof List<?> files)) continue;
                 if ("dossiers".equals(kind) && WaterRecords.isWater(row)
-                        && !(access.scoped || access.branch || ADMIN.equals(actor.role()))) continue;
+                        && !(access.scoped || access.branch || ADMIN.equals(actor.role()))) {
+                    if (TransportFeedback.manages(actor) && files.stream().anyMatch(f -> f instanceof Map<?,?> e
+                            && fileId.equals(e.get("id")) && actor.account().equals(e.get("account")))) return;
+                    continue;
+                }
                 for (Object file : files) {
                     if (file instanceof Map<?,?> entry && fileId.equals(entry.get("id"))) return;
                 }

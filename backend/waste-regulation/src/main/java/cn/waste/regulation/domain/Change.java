@@ -14,6 +14,7 @@ public final class Change {
     public record Mutation(String kind, String id, Map<String,Object> row) {}
     final String key, id, action, role, account, note, now;
     final Actor actor;
+    private final Actor operator;
     final Map<String,Object> fields;
     private final Registry registry;
     private final AccessPolicy access;
@@ -21,12 +22,36 @@ public final class Change {
     private final Map<String,Mutation> changes = new LinkedHashMap<>();
     private final Map<String,String> batchStates = new HashMap<>();
     private Evidence evidence;
+    private boolean simulated;
 
-    public Change(Registry registry, Map<String,Integer> counters, Operation request, Actor actor) {
-        request.verifyActor(actor);
-        this.actor = actor;
+    // Only a server-defined substep can mark an observation or attachment as simulated.
+    boolean simulated() { return simulated; }
+    boolean delegatedDispatch() { return actor != operator; }
+
+    void batchStep(String batchId, String name, Map<String,Object> values, boolean simulated) {
+        var request = new Operation(registry.version(), account, role, name, "batches", batchId, values);
+        var step = new Change(registry, counters, request, actor, null, now);
+        step.simulated = simulated;
+        step.apply(false);
+        if (step.evidence != null) {
+            require(evidence == null, "同一次办理只能生成一份附件");
+            evidence = step.evidence;
+        }
+        changes.putAll(step.changes);
+        batchStates.putAll(step.batchStates);
+    }
+
+    public Change(Registry registry, Map<String,Integer> counters, Operation request, Actor operator, Actor dispatch) {
+        this(registry, counters, request, operator, dispatch,
+                LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
+    }
+
+    private Change(Registry registry, Map<String,Integer> counters, Operation request, Actor operator, Actor dispatch, String time) {
+        request.verifyActor(operator);
+        this.operator = operator;
+        this.actor = dispatch == null ? operator : dispatch;
         access = new AccessPolicy(registry, actor);
-        require(request.version() == registry.version(), "记录已更新，请刷新后重新核对再提交", 409);
+        require(request.version() == registry.version() || ("batchReconcile".equals(request.action()) && "dossiers".equals(request.key()) && request.version() >= 0 && request.version() < registry.version()), "记录已更新，请刷新后重新核对再提交", 409);
         this.registry = registry;
         this.counters = counters;
         key = mandatory(request.key(), "业务类型");
@@ -40,29 +65,37 @@ public final class Change {
             for (var batch : rows(key)) batchStates.put(text(batch.get("id")), text(batch.get("status")));
         }
         note = text(fields.get("note"));
-        now = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+        now = time;
     }
 
-    public Change apply() {
+    public Change apply(boolean demoPc) {
         Map<String,Object> row = id.isEmpty() ? null : get(key, id);
         access.requireChange(this, row);
-        if (row != null) touch(key, row);
-        if ("linkRecords".equals(action)) {
+        if (row != null && !"readNotice".equals(action)) touch(key, row);
+        if ("batches".equals(key) && action.startsWith("demo")) {
+            require(demoPc, "仅东莞本机测试版支持模拟办理", 403);
+            DemoBatches.apply(this, row);
+        } else if ("linkRecords".equals(action)) {
             BatchIndex.link(this, row);
-        } else if (!Clearance.command(this,row)) switch (key) {
+        } else if (!WaterMaterials.command(this,row) && !D1Operations.command(this,row)
+                && !WaterMetering.command(this,row) && !DispatchChanges.command(this,row)
+                && !Clearance.command(this,row)) switch (key) {
             case "batches" -> BatchWorkflow.apply(this, row);
             case "alerts" -> AlertWorkflow.apply(this, row);
             case "rules" -> RuleGovernance.apply(this, row);
             case "models" -> ModelRegistry.apply(this, row);
-            case "dossiers" -> Dossiers.apply(this, row);
+            case "dossiers" -> {
+                if (!TransportFeedback.command(this, row)) Dossiers.apply(this, row);
+            }
             default -> Archives.apply(this, row);
         }
-        Clearance.refresh(this);
+        if (!"readNotice".equals(action)) Clearance.refresh(this);
         return this;
     }
 
     public Collection<Mutation> mutations() { return changes.values(); }
     Registry snapshot() { return registry; }
+    boolean visible(String kind, Map<String,Object> row) { return access.visible(kind,row); }
     Registry planning() { return access.planning(); }
     public Evidence evidence() { return evidence; }
 
@@ -116,6 +149,8 @@ public final class Change {
     void event(Map<String,Object> row, String action, String note, String actor) {
         var item = map("action", action, "time", now, "note", note, "role", actor,
                 "account", actor.equals("系统") ? "system" : account);
+        if (simulated) item.put("simulated", true);
+        if (operator != this.actor && !"系统".equals(actor)) item.put("operatorAccount", operator.account());
         if (WaterRecords.isWater(row)) {
             item.put("organization", "系统".equals(actor) ? "平台" : this.actor.company());
             item.put("businessDay", TODAY);
@@ -140,12 +175,17 @@ public final class Change {
     }
 
     String upload(Map<String,Object> batch) {
-        evidence = Evidence.from(id, fields);
+        return upload(batch, null);
+    }
+
+    String upload(Map<String,Object> batch, String purpose) {
+        evidence = Evidence.from(text(batch.get("id")), fields);
+        if (purpose==null) purpose=WaterRecords.isWater(batch) ? WaterForms.purpose(this,batch) : Clearance.purpose(this,batch);
         var files = history(batch, "files");
         require(files.stream().noneMatch(f -> evidence.hash().equals(f.get("sha256"))), "本批次已上传同一文件", 409);
         var info=map("id", evidence.id(), "name", evidence.name(), "size", evidence.content().length,
                 "sha256", evidence.hash(), "note", note, "time", now, "role", role, "account", account,
-                "purpose", WaterRecords.isWater(batch) ? WaterForms.purpose(this,batch) : Clearance.purpose(this,batch),
+                "purpose", purpose,
                 "task", "batches".equals(key) ? TraceInput.task(batch) : batch.get("id"),
                 "receipt", batch.get("receipt"), "received", batch.get("received"));
         // The blob store is unique by dossier and digest. Restore a detached file without rewriting past submissions.
@@ -158,6 +198,8 @@ public final class Change {
                 evidence=null;
             }
         }
+        if (simulated) info.put("simulated", true);
+        WaterMaterials.register(this,batch,info);
         files.add(info);
         return text(info.get("name"));
     }

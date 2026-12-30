@@ -15,27 +15,50 @@ public final class AlertWorkflow {
 
     private AlertWorkflow() {}
 
+    private static Map<String,Object> source(Change c, Map<String,Object> row) {
+        String id = text(row.get("source"));
+        if (id.isEmpty()) return null;
+        return c.rows("dossiers").stream().filter(d -> id.equals(d.get("id")) && WaterRecords.isWater(d))
+                .findFirst().orElse(null);
+    }
+
+    private static void office(Change c, Map<String,Object> row, String role) {
+        if ("审批员".equals(c.role) && c.actor.dongguanReviewer() && source(c,row)!=null) return;
+        c.allow(role);
+    }
+
     public static void apply(Change c, Map<String, Object> row) {
         if ("save".equals(c.action)) {
             require(row == null && c.id.isEmpty(), "已有业务记录请使用对应的办理功能");
-            c.allow("核查员");
+            office(c,c.fields,"核查员");
             register(c);
             return;
         }
         require(row != null, "不支持该操作");
+        require(!"产业中心".equals(row.get("handling")), "请先由产业中心核实或转环境局核查",403);
         String status = text(row.get("status"));
         switch (c.action) {
             case "reopen" -> {
-                c.allow("复核员");
+                office(c,row,"复核员");
                 require(CLOSED.equals(status), "仅已办结工单可重新核查", 409);
                 mandatory(c.note, "新证据及重开依据");
                 reopen(row);
                 c.event(row, "重新核查", c.note);
             }
+            case "beginInspection" -> {
+                office(c,row,"核查员");
+                require("待核查".equals(status) && source(c,row)!=null, "仅新工单需要开始核查",409);
+                row.put("status","核查中");
+                row.put("owner",c.actor.name());
+                c.event(row,"开始核查",c.actor.name());
+            }
             case "inspect" -> {
-                c.allow("核查员");
-                require("待核查".equals(status) || "待补证".equals(status), "当前状态不能执行此操作", 409);
-                String owner = mandatory(c.fields.get("owner"), "核查人员");
+                office(c,row,"核查员");
+                var source=source(c,row);
+                require("待核查".equals(status) || "核查中".equals(status) || "待补证".equals(status) &&
+                        (source==null || Boolean.TRUE.equals(row.get("referralPending"))), "当前状态不能执行此操作", 409);
+                if (source!=null) WaterMaterials.requireCaseReview(row,source);
+                String owner = c.actor.name();
                 mandatory(c.note, "核查记录");
                 row.put("owner", owner);
                 row.put("inspectedBy", c.account);
@@ -56,7 +79,7 @@ public final class AlertWorkflow {
     }
 
     private static void review(Change c, Map<String,Object> row, String status) {
-        c.allow("复核员");
+        office(c,row,"复核员");
         require("复核中".equals(status), "请先提交核查记录", 409);
         require(!c.account.equals(row.get("inspectedBy")), "核查人与复核人须为不同账号", 403);
         String basis = mandatory(c.fields.get("basis"), "复核依据");
@@ -93,6 +116,15 @@ public final class AlertWorkflow {
             detail += (pending ? " · 移送反馈 " : " · 采纳依据 ") + feedback;
             row.put("referralPending", false);
         }
+        if ("return".equals(c.action) && source(c,row)!=null) {
+            var record=source(c,row);
+            String assigned=text(c.fields.get("supplementRole"));
+            if (assigned.isEmpty()) assigned="企业经办人";
+            require("企业经办人".equals(assigned) || "处置员".equals(assigned) && !text(record.get("destination")).isEmpty()
+                    || "管理员".equals(assigned) && "pickup".equals(record.get("kind")), "指定的责任方与来源单据不匹配");
+            row.putAll(map("supplementRole",assigned,"supplementRequest",conclusion));
+            review.put("supplementRole",assigned);
+        }
         // A simulated referral stays open until an inspector has filed feedback and a reviewer closes it.
         if (closing) row.putAll(map("reviewedBy", c.account, "reviewedAt", c.now, "conclusion", conclusion));
         row.put("status", closing ? CLOSED : "待补证");
@@ -100,9 +132,23 @@ public final class AlertWorkflow {
         c.event(row, event, detail);
     }
 
+    static boolean maySupplement(Change c,Map<String,Object> row) {
+        var record=source(c,row);
+        if (record==null || !"待补证".equals(row.get("status")) || !"explain".equals(c.action)) return false;
+        return switch (text(row.getOrDefault("supplementRole","企业经办人"))) {
+            case "管理员" -> TransportFeedback.manages(c.actor);
+            case "处置员" -> "处置员".equals(c.role) && c.actor.company().equals(record.get("destination"));
+            case "企业经办人" -> "企业经办人".equals(c.role) && c.actor.company().equals(record.get("company"));
+            default -> false;
+        };
+    }
+
     private static void statement(Change c, Map<String,Object> row, String status) {
-        c.allow("企业经办人");
         boolean appeal = "appeal".equals(c.action);
+        if (!appeal && "待补证".equals(status) && source(c,row)!=null) {
+            require(maySupplement(c,row),"仅指定责任方可以补证",403);
+            require(!text(c.fields.get("fileId")).isEmpty() || !text(c.fields.get("dataURL")).isEmpty(),"请引用合格原件或上传补证材料");
+        } else c.allow("企业经办人");
         if (appeal) {
             require(CLOSED.equals(status) || Boolean.TRUE.equals(row.get("referralPending")),
                     "办结或登记移送后可申诉，办理中请补充说明", 409);
@@ -112,19 +158,36 @@ public final class AlertWorkflow {
         } else {
             require(!CLOSED.equals(status), "工单已办结，可提交申诉", 409);
         }
-        String kind = appeal ? "申诉" : "说明";
+        var source=source(c,row);
+        String kind = appeal ? "申诉" : (source!=null && "待补证".equals(status) ? "补证" : "说明");
         String reason = mandatory(c.note, kind + "内容及依据");
-        history(row, "statements").add(map("kind", kind, "account", c.account, "time", c.now,
-                "note", reason, "reviewCount", history(row, "reviews").size()));
+        var statement=map("kind", kind, "account", c.account, "role", c.role, "time", c.now,
+                "note", reason, "reviewCount", history(row, "reviews").size());
+        if (!text(c.fields.get("fileId")).isEmpty() || !text(c.fields.get("dataURL")).isEmpty()) {
+            require(source!=null && source.get("company").equals(row.get("company")),"须关联本企业的原业务",403);
+            WaterMaterials.caseEvidence(c,source,row,statement);
+        }
+        history(row,"statements").add(statement);
         // New information must go through investigation before the reviewer can act on it.
         if (appeal) reopen(row);
-        else if ("复核中".equals(status)) row.put("status", "待补证");
-        c.event(row, appeal ? "企业申诉，重新核查" : "企业补充说明", reason);
+        if (source!=null && (appeal || "复核中".equals(status) || "待补证".equals(status))) {
+            row.put("status","核查中");
+            row.remove("inspectedBy");
+            row.remove("supplementRole");
+            row.remove("supplementRequest");
+        } else if ("复核中".equals(status)) row.put("status", "待补证");
+        c.event(row, appeal ? "企业申诉，重新核查" : "补证".equals(kind) ? c.role+"提交补证" : "企业补充说明", reason);
     }
 
     private static void register(Change c) {
         String batchId = text(c.fields.get("batch"));
         String company = text(c.fields.get("company"));
+        String source = text(c.fields.get("source"));
+        if (!source.isEmpty()) {
+            var dossier = c.get("dossiers", source);
+            require(batchId.isEmpty() && WaterRecords.isWater(dossier) && company.equals(dossier.get("company")),
+                    "请核对废水单据与关联企业");
+        }
         if (!batchId.isEmpty()) {
             var batch = c.get("batches", batchId);
             if (company.isEmpty()) {
@@ -137,8 +200,11 @@ public final class AlertWorkflow {
         require(!batchId.isEmpty() || !WEIGHT.equals(kind), "请从对应批次登记计量偏差");
         String level = text(c.fields.get("level"));
         String reason = mandatory(c.fields.get("reason"), "预警原因");
+        if (!source.isEmpty()) require(c.rows("alerts").stream().noneMatch(r ->
+                source.equals(r.get("source")) && kind.equals(r.get("type"))),
+                "此项线索已有核查工单，请查看原工单", 409);
         var issue = alert(c, org, kind, reason, level.isEmpty() ? "中风险" : level, batchId,
-                "", text(c.fields.get("owner")), false);
+                source, text(c.fields.get("owner")), false);
         var pack = map("batch", batchId, "at", c.now, "snapshotVersion", c.snapshot().version(),
                 "rule", "人工登记", "conclusion", reason, "referralEligible", false);
         if (!batchId.isEmpty()) {
@@ -155,7 +221,7 @@ public final class AlertWorkflow {
     private static void nearestSamples(Change c, Map<String,Object> batch, Map<String,Object> pack) {
         var amount = decimal(batch.get("amount"));
         var peers = c.rows("batches").stream()
-                .filter(b -> ADMIN.equals(c.role) || c.actor.zone().equals(b.get("zone")))
+                .filter(b -> !AccessPolicy.isBranch(c.actor) || c.actor.covers(b.get("zone")))
                 .filter(b -> b.get("received") != null && batch.get("code").equals(b.get("code"))
                         && text(b.get("date")).compareTo(text(batch.get("date"))) < 0)
                 .map(b -> map("id", b.get("id"), "date", b.get("date"), "amountT", b.get("amount"),

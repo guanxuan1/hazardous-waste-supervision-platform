@@ -7,12 +7,18 @@ import static cn.waste.regulation.domain.Values.*;
 final class Dossiers {
     static final String KEY = "dossiers";
     static final String ENTERPRISE = "企业经办人", CENTER = "处置员", REVIEW = "审批员";
-    private static final Map<String,String> TITLES = Map.of(
-        "filing","企业报备", "change","信息变更", "agreement","废水合同", "annual","年度转移计划", "pickup","收水联单",
-        "monthly","储水与能耗", "outlet","处理排放", "quality","污染物检测",
-        "project","实验室改造", "weekly","收运周计划");
+    private static final Map<String,String> TITLES = Map.ofEntries(
+        Map.entry("supplement","其他情况报备"),Map.entry("closure","企业注销"),
+        Map.entry("filing","企业报备"),Map.entry("change","信息变更"),Map.entry("agreement","废水合同"),
+        Map.entry("annual","年度转移计划"),Map.entry("pickup","收水联单"),Map.entry("monthly","储水与能耗"),
+        Map.entry("outlet","处理排放"),Map.entry("quality","污染物检测"),
+        Map.entry("project","实验室改造"),Map.entry("weekly","收运周计划"));
 
     static void apply(Change c, Map<String,Object> row) {
+        if ("publishWaterTemplate".equals(c.action)) {
+            WaterPapers.publish(c);
+            return;
+        }
         String kind = text((row == null ? c.fields : row).get("kind"));
         require(TITLES.containsKey(kind), "未知业务单据");
         if (WaterRecords.application(kind)) {
@@ -59,6 +65,7 @@ final class Dossiers {
     static void unique(Change c, Map<String,Object> row, String... keys) {
         require(c.rows(KEY).stream().noneMatch(other -> other!=row && !c.id.equals(other.get("id"))
                 && row.get("kind").equals(other.get("kind"))
+                && !("annual".equals(row.get("kind")) && "草稿".equals(other.get("status")))
                 && Arrays.stream(keys).allMatch(k -> Objects.equals(row.get(k),other.get(k)))),
                 "该对象在此期间已有记录，请核对原单据", 409);
     }

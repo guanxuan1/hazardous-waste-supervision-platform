@@ -164,9 +164,32 @@ public final class RegulationPolicy {
         String expiry = validDate(c.fields.get("expiry"));
         String scope = mandatory(c.fields.get("scope"),"核准品类或代码");
         require(scope.equals(scope(row)) && target.equals(c.fields.get("destination")),"资质与当前品类或接收单位不匹配",409);
-        require(expiry.compareTo(serviceDay(row)) >= 0,"资质未覆盖计划作业日",409);
-        row.put("permitCheck",map("destination",target,"scope",scope,"expiry",expiry,
-                "basis",mandatory(c.note,"资质核验依据"),"by",c.account,"time",c.now));
+        String day = serviceDay(row);
+        if ("pickup".equals(row.get("kind"))) {
+            if (!text(row.get("workDay")).isEmpty()) day=validDate(row.get("workDay"));
+            if ("处理中心确认".equals(row.get("status")) && !text(c.fields.get("workDay")).isEmpty())
+                day=validDate(c.fields.get("workDay"));
+        }
+        require(expiry.compareTo(day) >= 0,"资质未覆盖计划作业日",409);
+        var permit = map("destination",target,"scope",scope,"expiry",expiry,
+                "basis",mandatory(c.note,"资质核验依据"),"by",c.account,"time",c.now);
+        if ("pickup".equals(row.get("kind"))) {
+            var matched=WaterMaterials.matchedPermit(c,row,day);
+            if(matched!=null) {
+                require(matched.get("id").equals(c.fields.get("permitId")) && expiry.equals(matched.get("expiry")),
+                        "请按作业日选择匹配的许可版本",409);
+                var file=history(matched,"files").getLast();
+                permit.putAll(map("permitId",matched.get("id"),"permitNumber",matched.get("permitNumber"),
+                        "validFrom",matched.get("validFrom"),"serial",matched.get("serial"),"materialId",file.get("id"),
+                        "materialVersion",file.get("materialVersion")));
+            } else permit.put("permitNumber",text(c.fields.get("permitNumber")));
+            permit.put("workDay",day);
+            var archive=new LinkedHashMap<>(permit);
+            archive.remove("by");
+            history(row,"permitHistory").add(archive);
+        }
+        if (c.simulated()) permit.put("simulated", true);
+        row.put("permitCheck", permit);
         c.event(row,"接收资质核验",target+" · "+scope+" · "+expiry+" · "+c.note);
     }
 

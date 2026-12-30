@@ -1,6 +1,5 @@
 package cn.waste.regulation.domain;
 
-import cn.waste.regulation.domain.model.Actor;
 import java.math.BigDecimal;
 import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
@@ -10,7 +9,7 @@ import static cn.waste.regulation.domain.Values.*;
 import static cn.waste.regulation.domain.Dossiers.*;
 
 final class WaterRecords {
-    private static final Set<String> APPLICATIONS=Set.of("filing","change","agreement","annual","pickup","quality");
+    private static final Set<String> APPLICATIONS=Set.of("filing","change","agreement","annual","pickup","quality","supplement","closure");
     private static final Set<String> EDITABLE=Set.of("草稿","退回修改");
 
     static boolean application(String kind) { return APPLICATIONS.contains(kind); }
@@ -63,15 +62,15 @@ final class WaterRecords {
         row.putAll(map("status","草稿","note",c.note,"company",name,"companyId",org.get("id"),"zone",org.get("zone"),
                 "workflowVersion",2));
         row.keySet().removeAll(Set.of("dailyLimit","exceeds","destinationId","profileId","profileVersion","requestedAt",
-                "policy","permitCheck","determinationBasis","determinedBy","determinedAt","resumeStatus"));
+                "policy","permitCheck","determinationBasis","determinedBy","determinedAt","resumeStatus",
+                "authorized","authorizationAt","authorizedBy","authorizationData","stationId"));
         WaterForms.read(c,row,kind);
         if (kind.equals("agreement")) {
             if (text(row.get("reference")).isEmpty()) row.put("reference","HT-"+row.get("id"));
-            if (!text(row.get("destination")).isEmpty())
-                row.put("destinationId",company(c,text(row.get("destination")),"处置单位").get("id"));
+            WaterPapers.selectTemplate(c,row);
         }
         if (kind.equals("annual") || kind.equals("pickup")) {
-            row.keySet().removeAll(Set.of("destination","limit","items","contractAmount","expiry","start","agreementId"));
+            row.keySet().removeAll(Set.of("destination","limit","items","planLineId","planAmount","overContract","contractAmount","expiry","start","agreementId"));
             if (!text(row.get("parent")).isEmpty()) link(c,row,kind,false);
         }
         if (kind.equals("change")) {
@@ -87,7 +86,7 @@ final class WaterRecords {
     }
 
     /** Resolve all upstream properties on the server. Never accept a client-supplied counterparty or approval limit. */
-    private static void link(Change c, Map<String,Object> row, String kind, boolean complete) {
+    static void link(Change c, Map<String,Object> row, String kind, boolean complete) {
         boolean pickup="pickup".equals(kind);
         var parent=c.get(KEY,mandatory(row.get("parent"),"关联单据"));
         require((pickup?"annual":"agreement").equals(parent.get("kind"))
@@ -95,7 +94,8 @@ final class WaterRecords {
                 && row.get("company").equals(parent.get("company")),"关联单据与申请主体或状态不符");
         var agreement=pickup?c.get(KEY,text(parent.get("parent"))):parent;
         String start=text(agreement.get("start")), expiry=text(agreement.get("expiry"));
-        boolean released=pickup && Set.of("verifyPickup","collect").contains(c.action) && "待转移".equals(row.get("status"))
+        // Closing a contract blocks new orders. Already submitted tasks must still be able to finish.
+        boolean released=pickup && Set.of("处理中心确认","待确认时段","待调度","待转移","转移中").contains(text(row.get("status")))
                 && "注销待确认".equals(agreement.get("status"));
         require("agreement".equals(agreement.get("kind")) && row.get("company").equals(agreement.get("company"))
                 && ("合同有效".equals(agreement.get("status")) || released) && expiry.compareTo(TODAY)>=0,"合同已失效");
@@ -105,52 +105,24 @@ final class WaterRecords {
         row.putAll(map("destination",destination,"destinationId",target.get("id"),"expiry",expiry,
                 "start", start,"agreementId",agreement.get("id")));
         for (String key:List.of("profileId","profileVersion")) if (agreement.containsKey(key)) row.put(key,agreement.get(key));
-        String type=text(row.get("waterType"));
-        if (agreement.get("items") instanceof List<?> items && !items.isEmpty()) {
-            var lines=history(agreement,"items");
-            String selected=type.isEmpty()?text(lines.getFirst().get("waterType")):type;
-            var found=lines.stream().filter(i -> selected.equals(i.get("waterType"))).findFirst()
-                    .orElseThrow(() -> new RuleViolation(400,"该废水类别未在合同中签订"));
-            row.put("waterType",selected);
-            row.put("limit",found.get("limit"));
-            row.put("contractAmount",found.get("contractAmount"));
-            row.put("items",lines);
-        } else {
-            String selected=text(parent.get("waterType"));
-            require(type.isEmpty() || type.equals(selected),"废水类别与关联单据不符");
-            row.put("waterType",selected);
-            Object limit=parent.get("limit");
-            if (!pickup && limit==null) {
-                var prior=WaterForms.approved(c,row);
-                if (prior!=null) {
-                    if (prior.get("waterTypes") instanceof List<?>) {
-                        for (var line : history(prior,"waterTypes"))
-                            if (selected.equals(line.get("waterType"))) limit=line.get("limit");
-                    } else if (selected.equals(prior.get("waterType"))) limit=prior.get("limit");
-                    row.put("profileId",prior.get("id"));
-                    row.put("profileVersion",prior.getOrDefault("profileVersion",1));
-                }
-            }
-            row.put("limit",limit);
-        }
+        if (pickup) WaterPlans.pickup(row,parent,agreement);
+        else WaterPlans.annual(c,row,agreement,complete);
         if (!complete) return;
         if (pickup) {
-            require(Objects.equals(parent.get("waterType"),row.get("waterType")),"请按年度计划的废水类别申请转移");
             var day=validDate(row.get("day"));
             require(day.startsWith(parent.get("year")+"-") && day.compareTo(start)>=0 && day.compareTo(expiry)<=0,
                     "预约日期应在计划年度及合同有效期内");
             mandatory(row.get("slot"),"预约时段");
-            mandatory(row.get("precautions"),"特性与注意事项");
-            if (row.containsKey("workflowVersion")) mandatory(row.get("declarationBasis"),"转移依据或待核查原因");
+            if ("requestCheck".equals(c.action) || row.containsKey("workflowVersion")
+                    && Set.of("submit","verifyPermit","approve","reply","confirmSlot","dispatchPickup").contains(c.action))
+                WaterForms.checkStation(c,row);
             mass(row.get("amount"),"预约水量");
         } else {
             String year=mandatory(row.get("year"),"计划年度");
             require(year.matches("[1-9][0-9]{3}"),"请填写四位年度");
             require((year+"-12-31").compareTo(start)>=0 && (year+"-01-01").compareTo(expiry)<=0,"计划年度超出合同期限");
-            mandatory(row.get("pollutants"),"主要污染物");
             mass(row.get("amount"),"计划转移量");
             if (Boolean.TRUE.equals(row.get("historical"))) WaterForms.requiredFile(row,"已审核申报表");
-            unique(c,row,"parent","year");
         }
     }
 
@@ -159,7 +131,11 @@ final class WaterRecords {
         switch (kind) {
             case "filing","change" -> WaterForms.profile(c,row);
             case "agreement" -> WaterForms.agreement(c,row);
-            case "quality" -> WaterForms.quality(c,row);
+            case "quality" -> {
+                WaterForms.quality(c,row);
+                if ("submit".equals(c.action)) WaterMatters.inspect(c,row);
+            }
+            case "supplement","closure" -> WaterMatters.check(c,row,kind);
             case "annual","pickup" -> link(c,row,kind,true);
             default -> throw new RuleViolation(400,"不支持的申请");
         }
@@ -182,74 +158,75 @@ final class WaterRecords {
             c.allow(ENTERPRISE);
             require(EDITABLE.contains(row.get("status")),"已提交资料不可替换，请先撤回或补正",409);
         }
-        c.event(row,"上传佐证",c.upload(row));
+        if (pickup && WaterMetering.active(row) && "现场影像".equals(c.fields.get("purpose")))
+            require("驾驶员".equals(c.role) && c.actor.name().equals(row.get("driver")),"仅获派驾驶员可补传现场影像",403);
+        if (pickup && "处置凭证".equals(c.fields.get("purpose")) && row.containsKey("receiveId")) {
+            WaterTrips.issueReceipt(c,row);
+        } else c.event(row,"上传佐证",c.upload(row));
     }
 
-    private static void schedule(Change c, Map<String,Object> r) {
-        String workDay=validDate(c.fields.get("workDay"));
+    private static Map<String,Object> approvalBasis(Map<String,Object> row) {
+        var data = new LinkedHashMap<String,Object>();
+        for (String key:List.of("parent","agreementId","destinationId","waterType","stationId","station","day","slot","amount")) {
+            data.put(key,text(row.get(key)));
+        }
+        return data;
+    }
+
+    // Only source data covered by the enterprise's authorization may be submitted by the system.
+    static void submitAuthorized(Change c,Map<String,Object> row) {
+        if (!"草稿".equals(row.get("status")) || !Boolean.TRUE.equals(row.get("authorized"))
+                || !approvalBasis(row).equals(row.get("authorizationData"))) return;
+        check(c,row,"pickup");
+        if (!approvalBasis(row).equals(row.get("authorizationData"))) return;
+        Clearance.requireReady(c.snapshot(),row);
+        WaterPlans.requireAvailable(c,row);
+        WaterInbox.submitted(c,row,"处理中心确认");
+        row.put("status","处理中心确认");
+        c.event(row,"授权提交收运申请","核查通过，沿用企业授权的申请内容","系统");
+    }
+
+    static void checkDate(Change c,Map<String,Object> r) {
+        String day=validDate(r.get("workDay"));
+        WaterMaterials.requirePermit(c,r,day);
         var plan=c.get(KEY,text(r.get("parent")));
-        require(workDay.startsWith(plan.get("year")+"-") && workDay.compareTo(text(r.get("day")))>=0
-                && workDay.compareTo(text(r.get("start")))>=0
-                && workDay.compareTo(text(r.get("expiry")))<=0,"作业日期须在计划年度及合同有效期内");
-        require(r.get("permitCheck") instanceof Map<?,?> p && workDay.compareTo(text(p.get("expiry")))<=0,
-                "接收资质未覆盖回复作业日期",409);
-        r.putAll(map("workDay",workDay,"workSlot",input(c,"workSlot","作业时段"),"repliedAt",c.now));
-        r.putIfAbsent("replyDay",TODAY);
+        require(day.startsWith(plan.get("year")+"-") && day.compareTo(text(r.get("start")))>=0
+                && day.compareTo(text(r.get("expiry")))<=0,"作业日期须在计划年度及合同有效期内");
+        require(r.get("permitCheck") instanceof Map<?,?> p && day.compareTo(text(p.get("expiry")))<=0,
+                "接收资质未覆盖作业日期",409);
     }
 
-    static boolean centerDispatcher(Actor actor, Map<String,Object> r) {
-        return "调度员".equals(actor.role()) && !text(actor.companyId()).isEmpty()
-                && "pickup".equals(r.get("kind")) && "处理中心确认".equals(r.get("status"))
-                && actor.companyId().equals(r.get("destinationId")) && actor.company().equals(r.get("destination"));
-    }
-
-    private static void dispatch(Change c, Map<String,Object> r) {
+    private static String accept(Change c,Map<String,Object> r) {
         link(c,r,"pickup",true);
         Clearance.requireReady(c.snapshot(),r);
-        mandatory(c.note,"收水人工派车依据");
-        if (!text(c.fields.get("workDay")).isEmpty()) schedule(c,r);
-        if (!r.containsKey("repliedAt")) r.putAll(map("workDay",r.get("day"),"workSlot",r.get("slot"),"repliedAt",c.now,"replyDay",TODAY));
-        copy(c,r,"carrier","承运单位","plate","运输车牌","driver","驾驶员","licence","运输证号");
-        var matches=c.rows("people").stream().filter(p -> "驾驶员".equals(p.get("role"))
-                && r.get("driver").equals(p.get("name"))).toList();
-        require(matches.size()==1 && "正常".equals(matches.getFirst().get("status"))
-                && text(matches.getFirst().get("expiry")).compareTo(text(r.get("workDay")))>=0,"请核对驾驶员档案、所属单位及资质");
-        require(r.get("destination").equals(matches.getFirst().get("company")),"请选择接收中心所属驾驶员",403);
-        if ("调度员".equals(c.role)) {
-            require(centerDispatcher(c.actor,r) && c.actor.company().equals(r.get("carrier")),
-                    "仅可为本中心安排本单位承运的拉水申请",403);
-            var vehicle=c.get("vehicles",text(r.get("plate")),"plate");
-            require(r.get("driver").equals(vehicle.get("driver")),"所选车辆与驾驶员档案不一致",409);
-            require("在线".equals(vehicle.get("status")) && text(vehicle.get("expiry")).compareTo(text(r.get("workDay")))>=0,
-                    "请选择在线且作业日资质有效的车辆",409);
-        }
-        r.put("driverId",matches.getFirst().get("id"));
-        r.put("driverCompany",matches.getFirst().get("company"));
-        r.put("manifestNo","LS-"+r.get("id"));
-        // Only new dispatches enter the driver sequence. Older manifests keep their recorded progress.
-        r.put("pickupFlowVersion",2);
-        r.put("pickupStage","待接单");
+        checkDate(c,r);
+        r.putIfAbsent("admittedAt",c.now);
+        r.putIfAbsent("manifestNo",r.get("id"));
+        if (!r.containsKey("paperNo")) WaterPapers.issue(c,r,"pickup");
+        return "待调度";
     }
 
-    private static void driverStep(Change c, Map<String,Object> r) {
-        c.allow("驾驶员");
-        boolean accept="acceptPickup".equals(c.action);
-        require("pickup".equals(r.get("kind")) && "待转移".equals(r.get("status"))
-                && (accept?"待接单":"已接单").equals(r.get("pickupStage")),"请按接单、到达的顺序办理，不能重复确认",409);
-        Clearance.requireReady(c.snapshot(),r);
-        if (!accept) {
-            require(text(r.get("workDay")).compareTo(TODAY)<=0,"未到作业日期，不能确认到达",409);
-        }
-        r.put("pickupStage",accept?"已接单":"已到达");
-        r.put(accept?"acceptedAt":"arrivedAt",c.now);
-        c.event(r,accept?"驾驶员接单":"驾驶员到达",r.get("plate")+" · "+r.get("driver")+" · "+r.get("company")+" "+c.note);
+    private static String reply(Change c, Map<String,Object> r) {
+        c.allow(CENTER);
+        require("pickup".equals(r.get("kind")) && "处理中心确认".equals(r.get("status")),"当前不能受理收运",409);
+        boolean propose="reply".equals(c.action);
+        String day=validDate(propose?c.fields.get("workDay"):r.get("day"));
+        String slot=mandatory(propose?c.fields.get("workSlot"):r.get("slot"),"作业时段");
+        WaterForms.checkSlot(slot);
+        r.putAll(map("workDay",day,"workSlot",slot,"repliedAt",c.now));
+        r.putIfAbsent("replyDay",TODAY);
+        checkDate(c,r);
+        if (day.equals(r.get("day")) && slot.replace('-','–').equals(text(r.get("slot")).replace('-','–'))) return accept(c,r);
+        return "待确认时段";
     }
 
     static boolean verifyBeforePhoto(Map<String,Object> r) {
-        return "2".equals(text(r.get("pickupFlowVersion")));
+        return Set.of("2","3").contains(text(r.get("pickupFlowVersion")));
     }
 
     static void requireSiteCheck(Map<String,Object> r) {
+        if (WaterMetering.active(r) && r.containsKey("arrivedAt") && !Boolean.TRUE.equals(r.get("waitingForStop"))
+                && Set.of("已到达","已核验").contains(text(r.get("pickupStage")))) return;
         if (verifyBeforePhoto(r)) {
             require("已核验".equals(r.get("pickupStage")) && r.containsKey("verifiedAt"),
                     "请驾驶员先接单、确认到达并核验类别与水量",409);
@@ -264,8 +241,8 @@ final class WaterRecords {
         }
     }
 
-    private static Measurement measurement(Change c, Map<String,Object> r, boolean collect) {
-        boolean confirmed=collect && verifyBeforePhoto(r) && "collect".equals(c.action);
+    private static Measurement measurement(Change c, Map<String,Object> r) {
+        boolean confirmed=verifyBeforePhoto(r) && "collect".equals(c.action);
         // A confirmation can omit all four inputs. Reject any attempt to replace the on-site measurement.
         var fields=c.fields;
         if (confirmed) {
@@ -280,20 +257,20 @@ final class WaterRecords {
                 require(same,"确认收水必须沿用现场核验记录",409);
             }
             fields=saved;
+        } else if (WaterMetering.net(fields)) {
+            fields=map("actualType",r.get("waterType"),"actualDay",TODAY,
+                    "actual",fields.get("actual"),"sourceLabel",WaterMetering.NET_SOURCE);
         }
         String day=validDate(fields.get("actualDay"));
         require(fields.get("actualType") instanceof String,"请选择实际废水类别");
         String type=mandatory(fields.get("actualType"),"实际废水类别");
-        require(type.equals(r.get("waterType")) && (collect || r.get("collectType")==null || type.equals(r.get("collectType"))),
-                "实际废水类别与联单不符，请暂停交接并核查",409);
-        String earliest=collect?text(r.getOrDefault("workDay",r.get("day"))):text(r.get("collectDay"));
+        require(type.equals(r.get("waterType")),"实际废水类别与联单不符，请暂停交接并核查",409);
+        String earliest=text(r.getOrDefault("workDay",r.get("day")));
         require(day.compareTo(TODAY)<=0 && day.compareTo(earliest)>=0,
-                "实际日期应符合预约、收运、接收顺序且不晚于业务日");
-        if (collect) {
-            require(day.startsWith(text(r.get("day")).substring(0,4)) && day.compareTo(text(r.get("expiry")))<=0,
-                    "收水日期超出计划年度或合同期限");
-            require(day.compareTo(text(((Map<?,?>)r.get("permitCheck")).get("expiry")))<=0,"收水日期超出接收资质期限");
-        }
+                "收水日期不应早于作业日期或晚于业务日");
+        require(day.startsWith(text(r.get("day")).substring(0,4)) && day.compareTo(text(r.get("expiry")))<=0,
+                "收水日期超出计划年度或合同期限");
+        require(day.compareTo(text(((Map<?,?>)r.get("permitCheck")).get("expiry")))<=0,"收水日期超出接收资质期限");
         return new Measurement(day,type,mass(fields.get("actual"),"确认水量"),mandatory(fields.get("sourceLabel"),"计量依据"));
     }
 
@@ -303,36 +280,38 @@ final class WaterRecords {
                 && "已到达".equals(r.get("pickupStage")),"仅可在确认到达后核验一次类别与水量",409);
         link(c,r,"pickup",true);
         Clearance.requireReady(c.snapshot(),r);
-        var m=measurement(c,r,true);
+        var m=measurement(c,r);
+        WaterMetering.measured(c,r,m.amount(),m.source());
+        var difference=m.amount().subtract(decimal(r.get("amount")));
+        if (difference.signum()!=0 && r.containsKey("tripNo") && (!WaterMetering.net(c.fields) || !c.note.isEmpty()))
+            r.put("differenceReason",mandatory(c.note,"现场偏差原因"));
+        r.put("siteDifference",difference);
         r.putAll(map("pickupStage","已核验","verifiedDay",m.day(),"verifiedType",m.type(),"verifiedAmount",m.amount(),
                 "verifiedSource",m.source(),"verifiedAt",c.now,"verifiedBy",c.account));
-        c.event(r,"核验类别与水量",m.detail(c.note));
+        c.event(r,WaterMetering.active(r)?"登记实测量":"核验类别与水量",m.detail(c.note));
     }
 
-    private static String confirmQuantity(Change c, Map<String,Object> r) {
-        boolean collect=c.action.equals("collect");
-        c.allow(collect?"驾驶员":CENTER);
-        require("pickup".equals(r.get("kind")) && (collect?"待转移":"转移中").equals(r.get("status")),"请按顺序确认转移和接收");
-        if (collect) {
-            requireSiteCheck(r);
-            link(c,r,"pickup",true);
-            Clearance.handover(c,r);
-        }
-        var m=measurement(c,r,collect);
-        r.put(collect?"collectType":"receiveType",m.type());
-        r.put(collect?"collectDay":"receiveDay",m.day());
-        r.put(collect?"collected":"received",m.amount());
-        r.put(collect?"collectBy":"receiveBy",c.account);
-        r.put(collect?"collectSource":"receiveSource",m.source());
-        if (collect && r.containsKey("pickupStage")) r.put("pickupStage","已收水");
-        if (!collect && decimal(r.get("received")).compareTo(decimal(r.get("collected")))!=0) {
-            AlertWorkflow.alert(c,r,"收水联单量差",c.id+" 收运 "+measure(r.get("collected"))+
-                    " 吨，接收 "+measure(r.get("received"))+" 吨",RegulationPolicy.grade(r),"",c.id,"",true);
-        }
+    private static String collect(Change c, Map<String,Object> r) {
+        c.allow("驾驶员");
+        require("pickup".equals(r.get("kind")) && "待转移".equals(r.get("status")),"请按顺序确认转移");
+        WaterMetering.requireMeasured(c,r);
+        requireSiteCheck(r);
+        link(c,r,"pickup",true);
+        Clearance.handover(c,r);
+        if (r.containsKey("tripNo")) require(r.containsKey("handoverAt"),"请企业经办人先提交核量意见",409);
+        var m=measurement(c,r);
+        if (!verifyBeforePhoto(r) && WaterMetering.net(c.fields)) WaterMetering.measured(c,r,m.amount(),m.source());
+        WaterPapers.revision(r);
+        r.putAll(map("collectType",m.type(),"collectDay",m.day(),"collected",m.amount(),"collectBy",c.account,
+                "collectSource",m.source(),"driverSignedAt",c.now,"billingAmount",m.amount(),
+                "siteDifference",m.amount().subtract(decimal(r.get("amount")))));
+        if (r.containsKey("pickupStage")) r.put("pickupStage","已收水");
+        WaterTrips.finishStop(c,r);
         return m.detail(c.note);
     }
 
     static void apply(Change c, Map<String,Object> r, String kind, String title) {
+        if ("closure".equals(kind) && !Set.of("approve","reject").contains(c.action)) WaterMatters.owner(c);
         if ("save".equals(c.action)) {
             save(c,r,kind,title);
             return;
@@ -345,6 +324,8 @@ final class WaterRecords {
         String next;
         switch (c.action) {
             case "upload" -> { upload(c,r,pickup); return; }
+            case "retryWaterFiling" -> { WaterPapers.retry(c,r); return; }
+            case "confirmHandover","disputeHandover" -> { WaterPapers.handover(c,r); return; }
             case "deleteFile" -> {
                 c.allow(ENTERPRISE);
                 require(EDITABLE.contains(status),"仅草稿或退回记录允许移除附件",409);
@@ -373,28 +354,47 @@ final class WaterRecords {
                 c.fields.put("declarationBasis",r.get("declarationBasis"));
                 RegulationPolicy.declare(c,r,RegulationPolicy.WATER);
                 r.put("requestedAt",c.now);
+                if (Boolean.TRUE.equals(c.fields.get("authorized"))) {
+                    r.putAll(map("authorized",true,"authorizationAt",c.now,"authorizedBy",c.account,
+                            "authorizationData",approvalBasis(r)));
+                }
                 c.event(r,"发起核查",c.note);
                 return;
+            }
+            case "returnPickup" -> {
+                c.allow(REVIEW);
+                boolean pending = RegulationPolicy.HOLD.equals(status) && "草稿".equals(r.get("resumeStatus"));
+                require(pickup && r.containsKey("requestedAt") && (pending
+                        || "草稿".equals(status) && !Clearance.permitted(r)), "仅可退回正在核查的收运申请",409);
+                String reason = mandatory(c.note,"退回补正原因");
+                r.put("returnReason",reason);
+                r.keySet().removeAll(Set.of("requestedAt","resumeStatus","authorized","authorizationAt",
+                        "authorizedBy","authorizationData","permitCheck","policy"));
+                if ("已判定".equals(r.get("certainty"))) r.put("certainty","申请核定");
+                next="退回修改";
             }
             case "submit" -> {
                 c.allow(ENTERPRISE);
                 require(status.equals("草稿"),"请先保存草稿");
                 check(c,r,kind);
-                if (pickup) Clearance.requireReady(c.snapshot(),r);
+                if (pickup) {
+                    Clearance.requireReady(c.snapshot(),r);
+                    WaterPlans.requireAvailable(c,r);
+                }
                 next=waiting;
                 WaterInbox.submitted(c,r,waiting);
             }
             case "approve","reject" -> {
-                if (!("approve".equals(c.action) && centerDispatcher(c.actor,r)))
-                    c.allow(contract||pickup?CENTER:REVIEW);
+                c.allow(contract||pickup?CENTER:REVIEW);
                 require(status.equals(waiting),"当前不在确认阶段");
                 if (c.action.equals("reject")) {
                     r.put("returnItems",text(c.fields.get("returnItems")));
                     r.put("returnReason",mandatory(c.note,"退回原因"));
-                    next="退回修改";
+                    next=pickup?"已拒收":"退回修改";
+                } else if (pickup) {
+                    next=reply(c,r);
                 } else {
-                    if (pickup) dispatch(c,r);
-                    else if (contract) {
+                    if (contract) {
                         company(c,text(r.get("destination")),"处置单位");
                         if (!Boolean.TRUE.equals(r.get("historical"))) require(text(r.get("expiry")).compareTo(TODAY)>=0,"合同已过期");
                     } else {
@@ -405,20 +405,25 @@ final class WaterRecords {
                             r.putAll(map("cmaChecked",true,"filingReceipt","BA-"+c.id,"filedAt",c.now));
                         }
                     }
+                    if (contract || "annual".equals(kind)) WaterPapers.issue(c,r,kind);
+                    if (Set.of("supplement","closure").contains(kind))
+                        r.putAll(map("filingReceipt","HZ-"+c.id,"filedAt",c.now));
                     next=switch(kind) {
                         case "agreement" -> text(r.get("expiry")).compareTo(TODAY)<0?"合同已到期":"合同有效";
-                        case "pickup" -> "待转移";
                         case "quality" -> "已备案";
+                        case "supplement" -> "已办结";
+                        case "closure" -> "已注销";
                         default -> "通过审核";
                     };
                 }
             }
             case "withdraw" -> {
                 c.allow(ENTERPRISE);
-                require(status.equals(waiting) || (pickup && (RegulationPolicy.HOLD.equals(status)
+                require(status.equals(waiting) || (pickup && ("待确认时段".equals(status) || RegulationPolicy.HOLD.equals(status)
                         || ("草稿".equals(status) && RegulationPolicy.determined(r)))),"当前阶段不能撤回",409);
                 r.keySet().removeAll(Set.of("policy","permitCheck","determinationBasis","determinedAt","determinedBy",
-                        "requestedAt","workDay","workSlot","repliedAt","replyDay","dueDay","transferDueDay","readyAt","resumeStatus"));
+                        "requestedAt","workDay","workSlot","repliedAt","replyDay","dueDay","transferDueDay","readyAt","resumeStatus",
+                        "authorized","authorizationAt","authorizedBy","authorizationData"));
                 if (pickup && "已判定".equals(r.get("certainty"))) r.put("certainty","申请核定");
                 r.put("withdrawnAt",c.now);
                 next="草稿";
@@ -434,12 +439,26 @@ final class WaterRecords {
                 return;
             }
             case "reply" -> {
-                if (!centerDispatcher(c.actor,r)) c.allow(CENTER);
-                require(pickup && status.equals(waiting),"当前不能回复作业时间",409);
-                link(c,r,kind,true);
-                schedule(c,r);
-                c.event(r,"回复作业时间",r.get("workDay")+" "+r.get("workSlot")+" "+c.note);
-                return;
+                next=reply(c,r);
+                detail=r.get("workDay")+" "+r.get("workSlot")+" "+c.note;
+            }
+            case "confirmSlot","declineSlot" -> {
+                c.allow(ENTERPRISE);
+                require(pickup && "待确认时段".equals(status),"当前没有待确认时段",409);
+                detail=r.get("workDay")+" "+r.get("workSlot")+" "+c.note;
+                if ("confirmSlot".equals(c.action)) next=accept(c,r);
+                else {
+                    r.keySet().removeAll(Set.of("workDay","workSlot","repliedAt"));
+                    next="处理中心确认";
+                }
+            }
+            case "dispatchPickup" -> {
+                require(pickup && "待调度".equals(status),"仅可派发已受理的收运联单",409);
+                link(c,r,"pickup",true);
+                checkDate(c,r);
+                WaterTrips.assign(c,r);
+                next="待转移";
+                detail=r.get("tripNo")+" · "+r.get("plate")+" · "+r.get("driver");
             }
             case "cancel" -> {
                 c.allow(ENTERPRISE);
@@ -451,29 +470,33 @@ final class WaterRecords {
                 c.allow(CENTER);
                 require(contract && status.equals("注销待确认"),"请先提交注销申请");
                 if (c.action.equals("closeContract")) {
-                    var plans=c.rows(KEY).stream().filter(p->c.id.equals(p.get("parent"))).map(p->p.get("id")).toList();
-                    require(c.rows(KEY).stream().noneMatch(t->plans.contains(t.get("parent"))
-                            && Set.of("待转移","转移中").contains(t.get("status"))),"仍有待转移或转移中的联单，请先办理",409);
+                    var pending=WaterPlans.pendingPickups(c.rows(KEY),c.id);
+                    require(pending.isEmpty(),"仍有 "+pending.size()+" 笔待结收运任务："+String.join("、",pending),409);
                 }
                 next=c.action.equals("retain")?"合同有效":"合同注销";
             }
             case "acceptPickup","arrivePickup" -> {
-                driverStep(c,r);
+                WaterTrips.driverStep(c,r);
                 return;
             }
             case "verifyPickup" -> {
                 verifyPickup(c,r);
                 return;
             }
-            case "collect","receive" -> {
-                detail=confirmQuantity(c,r);
-                next=c.action.equals("collect")?"转移中":"已接收";
+            case "collect" -> {
+                detail=collect(c,r);
+                next="转移中";
             }
+            case "receive" -> { WaterTrips.receive(c,r); return; }
             default -> throw new RuleViolation(400,"不支持的单据操作");
         }
         r.put("status",next);
         String label=switch (c.action) {
             case "withdraw" -> "撤回申请";
+            case "dispatchPickup" -> "确认派车";
+            case "reply" -> "回复作业时间";
+            case "confirmSlot" -> "确认时段";
+            case "declineSlot" -> "继续协商";
             case "retain" -> "保留合同";
             default -> next;
         };

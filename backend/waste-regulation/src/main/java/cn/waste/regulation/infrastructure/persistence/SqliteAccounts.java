@@ -25,7 +25,10 @@ final class SqliteAccounts {
     private final Connection db;
     private final ObjectMapper json;
 
-    SqliteAccounts(Connection db, ObjectMapper json) {
+    private final List<Map<String,Object>> demoReviewers;
+
+    SqliteAccounts(Connection db, ObjectMapper json, List<Map<String,Object>> demoReviewers) {
+        this.demoReviewers = demoReviewers;
         this.db = db;
         this.json = json;
     }
@@ -126,10 +129,17 @@ final class SqliteAccounts {
     }
 
     private LoginAccount account(ResultSet row) throws SQLException {
-        return LoginAccount.fromSource(row.getString("id"), row.getString("type"), row.getString("account"),
+        var source = json.readValue(row.getString("body"), ROW);
+        var login = LoginAccount.fromSource(row.getString("id"), row.getString("type"), row.getString("account"),
                 row.getString("password_hash"), row.getLong("revision"), row.getBoolean("initial"),
                 row.getString("employee_name"), row.getString("employee_phone"), row.getString("employee_role"),
-                json.readValue(row.getString("body"), ROW));
+                source);
+        // Recheck the complete original position on login, session refresh and inside each write transaction.
+        if (login == null || !demoReviewers.contains(source)) return login;
+        var a = login.actor();
+        if (!"platform".equals(a.type()) || !Set.of("审批员", "核查员", "复核员").contains(a.role()) || !a.id().equals(source.get("id"))) return login;
+        return new LoginAccount(new Actor(a.id(), a.type(), a.account(), a.name(), a.phone(), a.role(),
+                a.companyId(), a.company(), a.zone(), a.revision(), a.initial(), true), login.passwordHash());
     }
 
     private LoginAccount find(String condition, String value) throws SQLException {
@@ -166,6 +176,9 @@ final class SqliteAccounts {
     }
 
     LoginAccount resolve(String id, long revision) throws SQLException {
+        // A local-only limited desk, never a persistent user or a password-login alias.
+        if (Actor.GRID_DEMO_ID.equals(id) && !demoReviewers.isEmpty())
+            return checked(new LoginAccount(Actor.demoGrid(), null), revision);
         return checked(find(" AND a.id=?", id), revision);
     }
 

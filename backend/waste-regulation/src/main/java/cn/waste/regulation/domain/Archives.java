@@ -10,12 +10,12 @@ final class Archives {
     private static final Map<String,Resource> TYPES = Map.ofEntries(
         Map.entry("companies", new Resource("type contact phone address "
                 + "regionCode creditCode industry businessScope permit permitExpiry annualLimit permitScope", "正常", "审批员")),
-        Map.entry("sites", new Resource("company storage code capacity level water "
-                + "processType reagentGroup collectionMethod measurementMethod storageType storageProtection inspectionDate inspectionResult", "正常", "企业经办人", "审批员")),
+        Map.entry("sites", new Resource("company storage code capacity level "
+                + "processType reagentGroup collectionMethod measurementMethod storageType storageProtection inspectionDate inspectionResult", "正常", "企业经办人", "审批员", "运维员")),
         Map.entry("vehicles", new Resource("plate driver capacity codes expiry volume availableFrom availableTo tracker team licence "
-                + "carrier meterId", "在线", "调度员")),
+                + "carrier meterId", "在线", "调度员", "运维员")),
         Map.entry("people", new Resource("company role phone expiry "
-                + "qualificationType qualificationScope qualificationNo duty", "正常", "审批员")),
+                + "qualificationType qualificationScope qualificationNo duty", "正常", "审批员", "运维员")),
         Map.entry("devices", new Resource("company site type reading unit calibration note "
                 + "sourceType serialNumber calibrationNo calibrationExpiry measurementError uncertainty stableSeconds meterReview", "在线", "运维员")),
         Map.entry("wastes", new Resource("code category package "
@@ -125,6 +125,12 @@ final class Archives {
             case "vehicles" -> {
                 var capacity = mass(v.get("capacity"), "核载量");
                 v.put("capacity", capacity);
+                String meter=text(v.get("meterId"));
+                if (!meter.isEmpty() && !meter.equals(old.get("meterId"))) {
+                    var device=c.get("devices",meter);
+                    require(D1Operations.device(device) && text(device.get("type")).matches(".*(称重|流量|地磅|液位).*")
+                            && c.visible("devices",device),"请关联可见范围内的计量设备",403);
+                }
                 String volume = text(v.get("volume"));
                 if (!volume.isEmpty()) v.put("volume",mass(volume,"车辆容积").stripTrailingZeros().toPlainString());
                 String from=text(v.get("availableFrom")), to=text(v.get("availableTo"));
@@ -145,9 +151,11 @@ final class Archives {
                         "同一企业的产废点名称重复", 409);
                 v.put("capacity", mass(v.get("capacity"), "暂存容量"));
                 v.put("level", quantity(v.get("level"), "液位", 0, 100));
-                v.put("water", quantity(v.get("water"), "用水量", 0, 100000000));
             }
-            case "devices" -> Monitoring.validate(v);
+            case "devices" -> {
+                require(D1Operations.device(v),"请选择业务所需的计量、视频或定位设备");
+                Monitoring.validate(v);
+            }
             case "users" -> {
                 if (ADMIN_ID.equals(c.id)) {
                     require(v.get("account").equals("demo00") && v.get("status").equals("启用") && v.get("role").equals(ADMIN),
@@ -155,6 +163,7 @@ final class Archives {
                 }
                 require(ROLES.contains(v.get("role")) && Set.of("启用","停用").contains(v.get("status")), "请选择有效岗位和账号状态");
                 require(!text(v.get("account")).equalsIgnoreCase("system"), "系统保留账号不可使用");
+                if ("网格员".equals(v.get("role"))) {mandatory(v.get("company"),"责任网格");mandatory(v.get("zone"),"责任辖区");}
                 String type = LoginAccount.companyType(text(v.get("role")));
                 if (!type.isEmpty() && "启用".equals(v.get("status"))
                         && !LoginAccount.cityDispatch(text(v.get("role")),text(v.get("company")))) {

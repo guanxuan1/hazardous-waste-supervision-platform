@@ -10,6 +10,6 @@ import java.util.function.BiFunction;
 public interface RegistryRepository {
     Registry read();
     Registry readForState(Actor actor);
-    Registry update(Actor actor, BiFunction<Registry, Map<String,Integer>, Change> action);
+    Registry update(Actor actor, Actor dispatch, BiFunction<Registry, Map<String,Integer>, Change> action);
     Evidence file(String id);
 }

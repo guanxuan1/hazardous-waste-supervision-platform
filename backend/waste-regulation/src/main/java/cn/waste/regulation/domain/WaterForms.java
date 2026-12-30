@@ -1,6 +1,5 @@
 package cn.waste.regulation.domain;
 
-import cn.waste.regulation.domain.model.LoginAccount;
 import java.math.BigDecimal;
 import java.util.*;
 
@@ -16,11 +15,13 @@ final class WaterForms {
     private static final Set<String> PROFILE_FILES = Set.of("营业执照","环评批复","排污报告","排污登记情况文件",
             "排污证文件","登记表备案情况文件","验收意见","排污许可证");
     private static final Map<String,String> TEXT_FIELDS = Map.of(
-            "filing","street industry process permit contact phone address creditCode legalPerson acceptance permitNo permitExpiry",
-            "agreement","reference signedDay start expiry destination explanation contractType",
-            "annual","parent year pollutants waterType",
-            "pickup","parent day slot precautions objectClass certainty declarationBasis waterType contact phone",
-            "quality","reference day year lab");
+            "filing","creditCode permit permitNo permitExpiry",
+            "agreement","reference start expiry destination explanation",
+            "annual","parent year waterType explanation",
+            "pickup","parent day slot station waterType",
+            "quality","reference day year lab linkedPickup",
+            "supplement","subject occurredDay measures linkedPickup",
+            "closure","");
 
     static String purpose(Change c, Map<String,Object> row) {
         String value = text(c.fields.get("purpose"));
@@ -28,7 +29,7 @@ final class WaterForms {
         boolean allowed = switch (text(row.get("kind"))) {
             case "filing","change" -> PROFILE_FILES.contains(value);
             case "agreement" -> Set.of("转移合同","超量证明").contains(value);
-            case "annual" -> "已审核申报表".equals(value);
+            case "annual" -> Set.of("已审核申报表","超量证明").contains(value);
             case "quality" -> "检测报告".equals(value);
             default -> false;
         };
@@ -41,12 +42,25 @@ final class WaterForms {
     }
 
     static void read(Change c, Map<String,Object> r, String kind) {
+        if ("agreement".equals(kind) && r.containsKey("returnReason") && !text(r.get("reference")).isEmpty()) {
+            require(text(r.get("reference")).equals(text(c.fields.get("reference"))),"拒签重提须沿用原合同号");
+        }
         String fields = "change".equals(kind) ? TEXT_FIELDS.get("filing")+" parent" : TEXT_FIELDS.get(kind);
-        for (String key : fields.split(" ")) r.put(key,text(c.fields.get(key)));
-        if ("agreement".equals(kind) || "annual".equals(kind))
+        if (!fields.isEmpty()) for (String key : fields.split(" ")) r.put(key,text(c.fields.get(key)));
+        if (("agreement".equals(kind) || "annual".equals(kind)) && c.fields.containsKey("historical"))
             r.put("historical",Boolean.TRUE.equals(c.fields.get("historical")));
         switch (kind) {
             case "filing","change" -> {
+                var org=c.get("companies",text(r.get("company")),"name");
+                if (org.get("registrationLicense") instanceof Map<?,?> licence && !r.containsKey("registrationImported")) {
+                    var material=RegulationPolicy.mapFrom(licence);
+                    material.put("task",r.get("id"));
+                    history(r,"files").add(material);
+                    r.put("registrationImported",true);
+                }
+                if (text(r.get("creditCode")).isEmpty()) r.put("creditCode",text(org.get("creditCode")));
+                if (!text(org.get("address")).isEmpty()) r.put("address",org.get("address"));
+                if (!text(org.get("town")).isEmpty()) r.put("street",org.get("town"));
                 var procedures = new LinkedHashSet<String>();
                 if (c.fields.get("procedures") instanceof List<?> list) for (var item : list) {
                     String value = text(item);
@@ -69,11 +83,12 @@ final class WaterForms {
                 r.put("items",items);
                 r.put("contractAmount",sum(items,"contractAmount"));
                 r.put("waterType",String.join("、",items.stream().map(t -> text(t.get("waterType"))).toList()));
-                if (text(r.get("start")).isEmpty()) r.put("start",r.get("signedDay"));
+                if (Boolean.TRUE.equals(r.get("historical")) && c.fields.containsKey("signedDay"))
+                    r.put("signedDay",text(c.fields.get("signedDay")));
             }
             case "annual","pickup" -> {
                 r.put("amount",optionalMass(c.fields.get("amount"),"水量"));
-                if ("annual".equals(kind)) r.put("monthAmount",optionalMass(c.fields.get("monthAmount"),"月申报量"));
+                if ("annual".equals(kind)) WaterPlans.read(c,r);
             }
             case "quality" -> {
                 r.put("cma",Boolean.TRUE.equals(c.fields.get("cma")));
@@ -90,6 +105,7 @@ final class WaterForms {
                 }
                 r.put("indicators",data);
             }
+            case "supplement","closure" -> { /* Text fields only. */ }
             default -> throw new RuleViolation(400,"未知申请类型");
         }
     }
@@ -156,12 +172,6 @@ final class WaterForms {
         require(c.rows(KEY).stream().noneMatch(v -> !row.get("company").equals(v.get("company"))
                 && "通过审核".equals(v.get("status")) && credit.equalsIgnoreCase(text(v.get("creditCode")))),
                 "该信用代码已有生效报备",409);
-        mandatory(row.get("legalPerson"),"法定代表人");
-        mandatory(row.get("street"),"所属镇街");
-        mandatory(row.get("address"),"单位地址");
-        mandatory(row.get("contact"),"联系人");
-        require(!LoginAccount.digits(text(row.get("phone"))).isEmpty(),"请填写有效联系电话");
-        mandatory(row.get("process"),"产水工艺");
         var types=history(row,"waterTypes");
         require(!types.isEmpty(),"请填写废水明细");
         var p=(List<?>)row.get("procedures");
@@ -190,11 +200,13 @@ final class WaterForms {
         require(profile!=null,"请先完成企业报备审核");
         var target = WaterRecords.company(c,text(row.get("destination")),"处置单位");
         row.put("destinationId",target.get("id"));
-        String day=validDate(row.get("signedDay")), start=validDate(row.get("start")), expiry=validDate(row.get("expiry"));
+        String start=validDate(row.get("start")), expiry=validDate(row.get("expiry"));
         boolean legacy = Boolean.TRUE.equals(row.get("historical"));
-        require(legacy==(day.compareTo("2021-06-01")<0),"2021-06-01 前签订的合同请走补录，其余请选择新增");
-        require(start.compareTo(expiry)<=0 && day.compareTo(start)<=0,"请核对合同签订日、起始日和到期日顺序");
-        mandatory(row.get("contractType"),"签订类型");
+        if (legacy) {
+            String day=validDate(row.get("signedDay"));
+            require(day.compareTo("2021-06-01")<0 && day.compareTo(start)<=0,"请核对历史合同的签订日和起始日");
+        }
+        require(start.compareTo(expiry)<=0,"合同开始日期不能晚于到期日期");
         require(legacy || expiry.compareTo(TODAY)>=0,"合同已过期");
         mandatory(row.get("reference"),"合同编号");
         unique(c,row,"reference");
@@ -233,6 +245,33 @@ final class WaterForms {
                 if (item.get("contractAmount")!=null) previous.put(text(item.get("waterType")),decimal(item.get("contractAmount")).stripTrailingZeros());
             require(!amounts.equals(previous),"该企业、处理中心、期限及签订明细已有相同合同",409);
         }
+    }
+
+    /** Check the actual company's active sites, including registrations with only one declared address. */
+    static void checkStation(Change c, Map<String,Object> row) {
+        var sites = c.rows("sites").stream().filter(s -> row.get("company").equals(s.get("company"))).toList();
+        var available = sites.stream().filter(s -> "正常".equals(s.get("status"))).toList();
+        String selected = text(row.getOrDefault("stationId",row.get("station")));
+        if (sites.isEmpty()) {
+            var org = c.get("companies",text(row.get("company")),"name");
+            String address = mandatory(org.get("address"),"收运站点");
+            require(selected.isEmpty() || address.equals(selected),"收运地点与登记地址不符");
+            row.put("station",address);
+            row.remove("stationId");
+        } else {
+            var matches=available.stream().filter(s -> selected.isEmpty() || selected.equals(s.get("id"))
+                    || selected.equals(s.get("name"))).toList();
+            require(matches.size()==1,"请从本企业有效收运站点中选择一个站点");
+            row.put("stationId",matches.getFirst().get("id"));
+            row.put("station",matches.getFirst().get("name"));
+        }
+        checkSlot(text(row.get("slot")));
+    }
+
+    static void checkSlot(String slot) {
+        if (Set.of("上午","下午","全天").contains(slot)) return; // Historical reservations.
+        require(slot.matches("([01][0-9]|2[0-3]):[0-5][0-9][–-]([01][0-9]|2[0-3]):[0-5][0-9]")
+                && slot.substring(0,5).compareTo(slot.substring(6))<0,"请核对时段的起止时间");
     }
 
     static void quality(Change c, Map<String,Object> row) {
