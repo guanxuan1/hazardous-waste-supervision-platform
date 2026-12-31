@@ -8,17 +8,42 @@ page{background:#06141f}
 .cargo{margin:26rpx 0 18rpx;background:#091b28;padding:22rpx;border-radius:16rpx;word-break:break-all}
 .error{background:#34291f;color:#ffcf85;border:1px solid #805d39;border-radius:14rpx;margin-bottom:22rpx;padding:18rpx}
 .primary,.card .secondary{width:100%;min-height:88rpx}
-.platform .card{padding:30rpx}
-.signin{margin-top:5vh}
-.mark{width:74rpx;height:74rpx;padding:16rpx;margin-bottom:20rpx;background:#123f42;border-radius:20rpx}
-.divider{display:flex;align-items:center;gap:20rpx;margin:36rpx 0}
-.divider::before,.divider::after{content:"";flex:1;height:1px;background:#254657}
+.platform .card{padding:30rpx;overflow-wrap:anywhere}
+.signin{margin-top:16rpx}
+.mark{width:50rpx;height:50rpx;padding:16rpx;background:#123f42;border-radius:20rpx}
+.platform .sms .secondary{width:auto;flex:none}
+.section-label{margin-top:36rpx;border-top:1px solid #254657;padding-top:24rpx;font-size:30rpx;font-weight:600;color:#54e2c8}
+.editor .cargo .kv:first-child{margin-top:0}
+.platform .field{font-size:max(16px,29rpx);height:max(44px,88rpx)}
 .summary{border-top:1px solid #254657;padding:26rpx 8rpx}
 .plain,.desk-tabs button{color:#54e2c8;background:transparent;border:0}
 .desk-tabs{display:flex;gap:8rpx}
-.desk-tabs button{flex:1;color:#a2becf;font-size:27rpx;min-height:80rpx}
-.desk-tabs .here{background:#123f42;color:#59edd2}
+.desk-tabs button,.segments button{flex:1;color:#a2becf;font-size:27rpx;min-height:max(44px,80rpx)}
+.desk-tabs .here,.segments .here{background:#123f42;color:#59edd2}
+.platform .spread{gap:12rpx}
+.platform .mini{min-height:max(44px,80rpx)}
+.platform.with-actions{padding-bottom:calc(180rpx + env(safe-area-inset-bottom))}
+.platform .wide{width:100%;margin:14rpx 0 -14rpx}
+.lookup,.segments{border-radius:16rpx;margin-bottom:20rpx}
+.lookup{background:#091b28;border:1px solid #31566d;padding:0 20rpx}
+.lookup:focus-within{border-color:#54e2c8}
+.lookup input{height:max(44px,82rpx);font-size:max(16px,28rpx)}
+.lookup input:focus-visible{outline:0}
+.lookup .mini,.notice-foot .mini{padding:0}
+.segments{display:flex;gap:6rpx;padding:6rpx;background:#0e2330}
+.segments button{background:transparent;border:0}
+.segments .trace-link{color:#87c6ff}
+.record-detail,.feedback-line,.notice-foot{border-top:1px solid #254657;margin-top:22rpx}
+.feedback-line{padding-top:22rpx}
+.feedback .feedback-line .secondary{width:auto;flex:none}
+.notice-foot{margin-bottom:-16rpx;min-height:44px}
+.event{border-left:2px solid #29837f;padding-left:18rpx;margin-top:22rpx}
 .vacant{text-align:center}
 .platform .vacant{padding:70rpx 24rpx}
 .fleet{display:block;width:280rpx;height:190rpx;margin:0 auto 30rpx}
 .editor .plain{padding-right:0}
+.platform .featured{border-color:#318379;background:#0e2c36}
+.reset-task{width:100%;margin-bottom:20rpx}
+.driver-option{width:100%;text-align:left;border:1px solid #254657;border-radius:18rpx;background:#0e2330;color:#ebf8fc;padding:25rpx 20rpx;margin-top:18rpx}
+.driver-option .small{font-weight:400}
+.driver-option .green{max-width:32%;text-align:right}
