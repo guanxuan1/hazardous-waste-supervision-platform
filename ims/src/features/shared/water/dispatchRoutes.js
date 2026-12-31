@@ -60,7 +60,7 @@ export function compareRoutes(mode) {
     a.time-b.time || a.plate.localeCompare(b.plate,'zh-CN')
 }
 
-export function routePicker(form,vehicles,allowPlan,record) {
+export function routePicker(form,vehicles,allowPlan,record,demoPlate) {
   const choices=vehicles.flatMap(v=>v.routes)
   if (!choices.length) return
   const plate=form.elements.plate
@@ -115,7 +115,9 @@ export function routePicker(form,vehicles,allowPlan,record) {
   render()
   if (choices.length>1) {
     if (![...plate.options].some(o=>!o.value)) plate.add(new Option('请选择',''),0)
-    plate.value=''
+    // Only suggest a feasible, unambiguous demo route. A saved plan takes priority.
+    const suggested = choices.filter(route => route.plate === demoPlate)
+    plate.value = !record.routePlan && suggested.length === 1 ? suggested[0].plate : ''
   }
   const draft=record.routePlan
   const saved=draft?.order?.find(item=>item.manifest===record.id)

@@ -409,6 +409,7 @@ export function processSheet(c, r, action, title) {
     plate.addEventListener('change', syncVolume)
     syncVolume()
   }
-  if (assignment) routePicker(editor,vehicles,action==='dispatchPickup' && r.canManageTransport,r)
+  if (assignment) routePicker(editor, vehicles, action === 'dispatchPickup' && r.canManageTransport, r,
+    action === 'dispatchPickup' ? c.demoDriverPlate : undefined)
   if (assignment && !vehicles.length) editor.querySelector('[type=submit]').disabled = true
 }
