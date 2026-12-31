@@ -28,7 +28,7 @@ import tools.jackson.databind.ObjectMapper;
 @Configuration(proxyBeanMethods = false)
 class SecurityConfiguration {
     private static final String ACTION = "/api/v1/action";
-    private static final String[] PUBLIC_COMMANDS = {"/api/v1/account/login", "/api/v1/account/logout",
+    private static final String[] PUBLIC_COMMANDS = {"/api/v1/account/login", "/api/v1/account/logout", "/api/v1/account/driver-login",
             "/api/v1/account/sms", "/api/v1/account/register", "/api/v1/account/recover", "/api/v1/account/progress"};
     private static final String[] PUBLIC_QUERIES = {"/api/v1/health", "/api/v1/account", "/api/v1/account/zones"};
     private static final String[] COMMANDS = {ACTION, "/api/v1/account/update", "/api/v1/account/employees",

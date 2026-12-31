@@ -15,7 +15,7 @@ function api(path, data) {
           reject(error)
           return
         }
-        if (path === 'account/login' || path === 'account/workspace-login') {
+        if (path === 'account/login' || path === 'account/workspace-login' || path === 'account/driver-login') {
           const raw = (res.cookies || []).join(';') + ';' + (header['Set-Cookie'] || header['set-cookie'] || '')
           const found = raw.match(/WASTE_SESSION=[^;,\s]+/)
           cookie = found ? found[0] : ''

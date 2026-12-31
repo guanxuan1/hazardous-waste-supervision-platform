@@ -15,7 +15,7 @@ import static cn.waste.regulation.domain.model.LoginAccount.digits;
 /** Local-only SMS simulator. Neither a challenge nor the applicant login grants access to business data. */
 public final class RegistrationService {
     private final RegistrationRepository repository;
-    private record Challenge(String phone, String purpose, String code, long expires) {}
+    private record Challenge(String phone, String purpose, String code, long expires, String name, String company) {}
     private final Map<String,Challenge> challenges = new ConcurrentHashMap<>();
     private final SecureRandom random = new SecureRandom();
 
@@ -31,14 +31,31 @@ public final class RegistrationService {
 
     public synchronized Map<String,Object> simulate(Map<String,Object> fields) {
         String mobile = phone(fields), purpose = text(fields.get("purpose"));
-        require(Set.of("register", "recover").contains(purpose), "验证码用途无效");
+        require(Set.of("register", "recover", "driver").contains(purpose), "验证码用途无效");
+        String name = "driver".equals(purpose) ? field(fields,"name","驾驶员姓名",64) : "";
+        String company = "driver".equals(purpose) ? field(fields,"company","承运单位",160) : "";
         long now = System.currentTimeMillis();
         challenges.values().removeIf(c -> c.expires() <= now || (c.phone().equals(mobile) && c.purpose().equals(purpose)));
         require(challenges.size() < 256, "模拟验证服务繁忙，请稍后再试", 429);
         String ticket = UUID.randomUUID().toString();
         String code = Integer.toString(100000 + random.nextInt(900000));
-        challenges.put(ticket, new Challenge(mobile, purpose, code, now + 300_000));
+        challenges.put(ticket, new Challenge(mobile, purpose, code, now + 300_000, name, company));
         return map("simulated", true, "ticket", ticket, "code", code, "seconds", 300);
+    }
+
+    // A simulated SMS never replaces the account password or a server-bound workspace login.
+    public void verifyDriver(Map<String,Object> fields, Actor actor) {
+        require("驾驶员".equals(actor.role()), "仅驾驶员账号可以登录司机端", 403);
+        var sms = challenges.remove(text(fields.get("ticket")));
+        String mobile = phone(fields);
+        require(sms != null && "driver".equals(sms.purpose()) && sms.expires() > System.currentTimeMillis()
+                && sms.code().equals(text(fields.get("code"))) && mobile.equals(sms.phone())
+                && sms.name().equals(text(fields.get("name"))) && sms.company().equals(text(fields.get("company"))),
+                "验证码无效或身份信息已变更，请重新获取");
+        String bound = digits(text(actor.phone()));
+        require(actor.name().equals(sms.name()) && actor.company().equals(sms.company())
+                && (!bound.matches("1[3-9][0-9]{9}") || bound.equals(mobile)),
+                "姓名、承运单位或手机号与驾驶员档案不一致", 403);
     }
 
     private static String field(Map<String,Object> fields, String key, String label, int max) {

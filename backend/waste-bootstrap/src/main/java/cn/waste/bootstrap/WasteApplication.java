@@ -96,13 +96,18 @@ public class WasteApplication {
     }
 
     @Bean
-    AccountController accountController(AccountService accounts, AccountSessions sessions) {
-        return new AccountController(accounts, sessions);
+    RegistrationService verification(SqliteRegistry repository) {
+        return new RegistrationService(repository);
     }
 
     @Bean
-    RegistrationController registrationController(SqliteRegistry repository, AccountSessions sessions) {
-        return new RegistrationController(new RegistrationService(repository), sessions);
+    AccountController accountController(AccountService accounts, AccountSessions sessions, RegistrationService verification) {
+        return new AccountController(accounts, sessions, verification);
+    }
+
+    @Bean
+    RegistrationController registrationController(RegistrationService verification, AccountSessions sessions) {
+        return new RegistrationController(verification, sessions);
     }
 
     @Bean

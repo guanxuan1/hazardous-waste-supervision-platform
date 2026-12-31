@@ -3,6 +3,7 @@ package cn.waste.regulation.interfaces.controller;
 import cn.waste.contracts.api.Result;
 import cn.waste.regulation.application.AccountService;
 import cn.waste.regulation.application.AccountSessions;
+import cn.waste.regulation.application.RegistrationService;
 import cn.waste.regulation.domain.model.Actor;
 import cn.waste.regulation.interfaces.dto.AccountView;
 import java.util.List;
@@ -25,10 +26,12 @@ public class AccountController {
 
     private final AccountService accounts;
     private final AccountSessions sessions;
+    private final RegistrationService verification;
 
-    public AccountController(AccountService accounts, AccountSessions sessions) {
+    public AccountController(AccountService accounts, AccountSessions sessions, RegistrationService verification) {
         this.accounts = accounts;
         this.sessions = sessions;
+        this.verification = verification;
     }
 
     private Result<Profile> profile(Actor actor) {
@@ -89,13 +92,25 @@ public class AccountController {
             // Returning to the bureau must pass the same credential checks as a fresh quick login.
         } else if (current != null) {
             require(account.equals(current.account()) || patrol, "该窗口已登录其他账号，请先退出后再试", 409);
+            if (selection != null && selection.containsKey("ticket")) verification.verifyDriver(selection,current);
             return ResponseEntity.ok(profile(current));
         }
         String password = local.workspacePassword(account);
         require(password != null, "本机登录信息不可用，请手动登录", 403);
         Actor actor = sessions.attempt(account, () -> accounts.login(account, password));
         require(account.equals(actor.account()), "账号已变更，请手动登录", 403);
+        if (selection != null && selection.containsKey("ticket")) verification.verifyDriver(selection,actor);
         return replace(token, actor);
+    }
+
+    @PostMapping(value="/driver-login", consumes=MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Result<Profile>> driverLogin(@CookieValue(value=COOKIE, required=false) String token,
+                                                       @RequestBody Map<String,Object> fields) {
+        String account = accounts.canonicalLogin(fields.get("account") instanceof String s ? s : "");
+        String password = fields.get("password") instanceof String s ? s : "";
+        Actor actor = sessions.attempt(account, () -> accounts.login(account,password));
+        verification.verifyDriver(fields,actor);
+        return replace(token,actor);
     }
 
     @PostMapping(value="/login", consumes=MediaType.APPLICATION_JSON_VALUE)
