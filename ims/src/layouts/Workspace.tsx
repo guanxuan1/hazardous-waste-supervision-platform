@@ -1,4 +1,4 @@
-import { Activity, memo, useMemo, useReducer } from 'react'
+import { Activity, memo, useLayoutEffect, useMemo, useReducer } from 'react'
 import { type RouteInfo } from '../router/navigation'
 import { SectionBar } from './components/SectionBar'
 import { FeaturePage, PageBoundary } from '../router/FeaturePage'
@@ -13,7 +13,7 @@ import { useGlass } from './hooks/useGlass'
 import { usePageFlow } from './hooks/usePageFlow'
 import DispatchPage from '../features/logistics/pages/DispatchPage'
 import { WorkspaceHeader } from './components/WorkspaceHeader'
-import { DriverManifestViews, DriverNavigation } from './components/DriverNavigation'
+import { driverHref, DriverManifestViews, DriverNavigation } from './components/DriverNavigation'
 import { Refresh } from './components/ScopeControls'
 
 import { WaterHubHost } from '../features/shared/water/WaterHubHost'
@@ -74,8 +74,41 @@ const BusinessSection = memo(function BusinessSection({
 })
 
 export function Workspace({ entry, ...props }: Props & { entry?: URLSearchParams }) {
+  if (props.current.role === '驾驶员' && location.hostname === 'driver.localhost') {
+    const { page, pageId, traceList } = props.route
+    if (page === 'traceability' && !traceList) return <DriverTrace {...props} />
+    // Old driver bookmarks and the graph's list button belong to the mobile tabs.
+    if (traceList || page === 'workbench' || page === 'messages' ||
+        (page === 'water' && ['pickup', 'manifest'].includes(pageId))) {
+      const path = traceList ? 'water/manifest' : page === 'water' ? 'water/' + pageId : page
+      return <DriverRedirect path={path} />
+    }
+  }
   if (entry) return <WorkspaceLayout {...props} entry={entry} />
   return <WorkspaceFlow key={props.current.id + ':' + props.current.role} {...props} />
+}
+
+function DriverRedirect({ path }: { path: string }) {
+  useLayoutEffect(() => { location.replace(driverHref(path)) }, [path])
+  return null
+}
+
+// Reuse the authorised graph and its controls without mounting the desktop workspace.
+function DriverTrace({ state, current, route }: Props) {
+  const [revision, refresh] = useReducer((x: number) => x + 1, 0)
+  const context = useMemo(() => operations(state, current, route, refresh), [state, current, route, revision])
+  const error = useWorkspace(s => s.error)
+  return (
+    <div className="driver-trace">
+      <title>联单溯源 · D-1 收运司机端</title>
+      <DriverManifestViews context={context} />
+      <main className="fleet-desk" tabIndex={-1}>
+        {error && <div className="hint warning" role="alert">{error} <Refresh /></div>}
+        <FeaturePage context={context} />
+      </main>
+      <DriverNavigation context={context} />
+    </div>
+  )
 }
 
 function WorkspaceFlow(props: Props) {

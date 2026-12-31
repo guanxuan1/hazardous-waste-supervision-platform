@@ -83,6 +83,41 @@ body.ims:has(.driver-nav) .workspace-flow {
   svg { transform: rotate(180deg); }
 }
 
+/* The online driver window stays phone-sized even on a desktop monitor. */
+body.ims:has(.driver-trace) {
+  background: #102736;
+  #shell { display: grid; place-items: center; min-height: 100dvh; }
+  #dialog { max-width: min(393px, 100vw); max-height: min(852px, 96dvh); }
+  .driver-trace {
+    --top: 0px;
+    width: 100vw;
+    height: 100dvh;
+    display: grid;
+    grid-template-rows: 58px minmax(0, 1fr) auto;
+    overflow: hidden;
+    background: #091c29;
+    @media (min-width: 540px) {
+      width: 393px;
+      height: min(96dvh, 852px);
+      border-radius: 30px;
+      box-shadow: 0 24px 70px #01070c88;
+    }
+    .driver-return { color: #54e2c8; }
+    .driver-nav {
+      position: static;
+      padding: 9px 12px calc(9px + env(safe-area-inset-bottom));
+      background: #091d29;
+      gap: 14px;
+      svg { display: none; }
+      a { font-weight: 600; font-size: 14px; color: #a2becf; }
+      a[aria-current] { background: #123f42; color: #59edd2; border-radius: 7px; }
+    }
+    .fleet-desk { overflow-y: auto; scrollbar-width: none; min-height: 0; margin: 0; padding: 0; }
+    .tg-root { min-height: 100%; }
+    dialog.tg-pick { inset: 0; margin: auto; width: min(393px, 100vw); height: min(852px, 100dvh); }
+  }
+}
+
 @media (max-width: 740px) {
   body.ims:has(.driver-nav) .workspace-flow {
     .wb-queue .wb-line[data-work-id],

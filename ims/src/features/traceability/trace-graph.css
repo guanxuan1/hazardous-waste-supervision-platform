@@ -4,7 +4,8 @@
   &::before { display: none; }
   .workspace { padding: 0; max-width: none; margin: 0; min-width: 0; }
 }
-@media (min-width: 1200px) {
+/* The mobile driver preview and full workspace share this graph at different widths. */
+@container desk (min-width: 1200px) {
   .tg-root:not(.tg-list) {
     height: max(560px, calc(100dvh - var(--top) - var(--driver-reserved, 0px)));
   }
@@ -260,17 +261,17 @@ body.ims .tg-root dialog.tg-pick {
   .tg-info { border-top: 1px solid #264459; padding: 9px 12px 14px 62px; font-size: 13px; line-height: 1.9; color: #bed3e4; overflow-wrap: anywhere; }
   a { display: inline-flex; align-items: center; gap: 3px; margin: 6px 16px 0 0; }
 }
-@media (max-width: 1140px) {
+@container desk (max-width: 1140px) {
   .tg-root .tg-tools { gap: 10px; padding: 10px 14px; }
 }
-@media (max-width: 1199px) {
+@container desk (max-width: 1199px) {
   .tg-root:not(.tg-list) { height: auto; }
   .tg-layout { grid-template-columns: 100%; }
-  .tg-map { height: max(460px,70vw); }
+  .tg-map { height: max(460px,70cqw); }
   .tg-rail { overflow: visible; }
   .tg-item { scroll-margin-top: var(--top); }
 }
-@media (max-width: 940px) {
+@container desk (max-width: 940px) {
   .tg-root .tg-tools {
     display: grid; grid-template-columns: minmax(0,1fr) auto;
     .tg-title { font-size: 16px; gap: 5px; }
@@ -280,7 +281,7 @@ body.ims .tg-root dialog.tg-pick {
     .tg-filters { justify-content: end; }
   }
 }
-@media (max-width: 720px) {
+@container desk (max-width: 720px) {
   .tg-root .tg-tools {
     display: flex; padding: 10px 12px;
     .tg-actions { gap: 5px; }
@@ -289,10 +290,10 @@ body.ims .tg-root dialog.tg-pick {
     .tg-mode button { padding-inline: 8px; }
     .tg-search { order: 2; flex: 1 1 calc(100% - 178px); }
     .tg-filters { order: 3; max-width: 100%; }
-    .tg-filters select { max-width: 34vw; }
+    .tg-filters select { max-width: 34cqw; }
     &:has(.tg-filters select + select) .tg-search { flex-basis: 100%; }
   }
-  .tg-map { height:clamp(490px,126vw,710px); }
+  .tg-map { height:clamp(490px,126cqw,710px); }
   .tg-root .tg-group { padding:4px 6px;gap:4px;strong,span{font-size:11px;}&::before{display:none;} }
   .tg-root .tg-order:not(.picked,.hot) .tg-no {font-size:11px;}
   .tg-root .tg-order.picked .tg-no {top:unset;bottom:calc(50% + var(--r) + 9px);font-size:12px;}
@@ -306,7 +307,7 @@ body.ims .tg-root dialog.tg-pick {
   .tg-rail { padding-inline: 12px; }
   .tg-root .tg-table { padding: 10px; }
 }
-@media (max-width: 365px) {
+@container desk (max-width: 365px) {
   .tg-root .tg-tools {
     .tg-title { font-size: 15px; }
     .tg-mode button { padding-inline: 5px; }
@@ -332,8 +333,8 @@ body.ims .tg-root dialog.tg-pick {
 .tg-network[data-globe=false] .tg-no{animation:tg-appear .76s ease-out;}
 @keyframes tg-appear{0%,65%{opacity:0}100%{opacity:1}}
 .tg-map[data-playing=false] .tg-network :is(.tg-group,.tg-no){animation:none;}
-@media(max-width:1400px){.tg-key{left:14px;}}
-@media(max-width:840px){
+@container desk (max-width:1400px){.tg-key{left:14px;}}
+@container desk (max-width:840px){
   .tg-key{display:none;}
 }
 @media(prefers-reduced-motion:reduce){.tg-network *{animation:none!important;transition:none!important;}}

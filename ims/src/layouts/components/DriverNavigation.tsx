@@ -5,6 +5,11 @@ import type { View } from '../../features/supervision/operations'
 import { activeModule, modulesFor } from '../../router/audience'
 import '../styles/driver-navigation.css'
 
+export function driverHref(path: string) {
+  if (globalThis.location?.hostname !== 'driver.localhost') return '#' + path
+  return path === 'workbench' ? '/driver/' : '/driver/#' + path
+}
+
 function driverMenu(c: View['context']) {
   const actor = c.current ?? c.role
   const modules = modulesFor(actor)
@@ -28,8 +33,7 @@ export function DriverNavigation({ context }: View) {
   return (
     <nav ref={nav} className="driver-nav" aria-label="驾驶员导航">
       {modules.map(group => (
-        <a key={group.name} href={globalThis.location?.hostname === 'driver.localhost' && group.items[0].path === 'workbench'
-          ? '/driver/' : '#' + group.items[0].path}
+        <a key={group.name} href={driverHref(group.items[0].path)}
           aria-current={group === selected ? 'location' : undefined}>
           <Icon name={group.icon} size={21} />
           {group.name}
@@ -46,7 +50,7 @@ export function DriverManifestViews({ context }: View) {
   if (context.page === 'traceability') {
     return (
       <nav className="driver-manifest-views driver-return" aria-label="联单视图">
-        <a href="#water/manifest">
+        <a href={driverHref('water/manifest')}>
           <Icon name="ArrowRight" size={16} />返回收水联单
         </a>
       </nav>

@@ -40,12 +40,15 @@ it.each([
   } else expect(views).toBe('')
 })
 
-it('独立司机窗口从作业返回项目内的移动端任务页', () => {
+it('独立司机窗口从溯源球返回移动端对应页签', () => {
   vi.stubGlobal('location', { hostname: 'driver.localhost' })
   try {
-    const { bottom } = navigation('water/pickup')
+    const { bottom, views } = navigation('traceability/YW-001')
     expect(bottom).toContain('href="/driver/"')
-    expect(bottom).toContain('href="#water/pickup" aria-current="location"')
+    expect(bottom).toContain('href="/driver/#water/pickup"')
+    expect(bottom).toContain('href="/driver/#water/manifest" aria-current="location"')
+    expect(bottom).toContain('href="/driver/#messages"')
+    expect(views).toContain('href="/driver/#water/manifest"')
   } finally {
     vi.unstubAllGlobals()
   }
