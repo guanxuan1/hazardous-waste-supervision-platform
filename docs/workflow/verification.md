@@ -1,5 +1,20 @@
 # 工程整理验收记录
 
+## D-1 首次启动与五端一键登录 · 2026-12-31
+
+Windows、Node.js 22.22.2、npm 12.2.0、JDK 21 和 Chrome。构建和业务写入都在隔离目录完成。未重启日常预览，也未向仓库加入数据库、员工文件、口令或用户附件。
+
+| 检查 | 结果 |
+| --- | --- |
+| 按 Git 索引导出源码，运行 `node scripts/workspace.mjs check` | 两个前端、司机网页和后端构建通过，工作台 146 项通过。含本地测试目录另行复验，门户 22 项、工作台 157 项、司机端 26 项、Java 44 项通过。未安装微信编译器，跳过 WXML 和 WXSS 两项。 |
+| `scripts/preview.ps1 -Landing dongguan -NoBrowser` 使用独立端口及空目录，运行 `node scripts/smoke.mjs` 和五窗口实操 | 自动生成 50 家单位的东莞库，无专用员工配置。公共资源、匿名拦截、五端一键登录均通过。产业中心直接以调度员身份确认派车，司机窗口收到粤S·T0001 的任务。 |
+| `node scripts/verify-dongguan-collaboration.mjs --fresh`、原东莞库只读备份的临时副本及 `--batch` | 新库实际上传 6 份虚构样件，环境局核验环评批复、合同和处置凭证。原库副本沿用原调度授权及粤S·T0008。两种配置均从企业注册、审批、报备和签约走到收运、异常办结、交接、回执与对账。原库文件校验值前后一致。 |
+| `node tests/dev.cjs`、`node tests/integration.cjs all` 和 `flow` | 开发代理、三种宽度、登录隔离和联办通过。另从默认开发模式创建临时库办理一单，切到预览模式重启，五个窗口均重新登录，新增企业和已确认回执保留。 |
+| `node scripts/verify-account-menus.mjs` 分别启用和关闭 `--demo-logins` | 两种模式各 12 个账号通过。非演示入口禁用快捷登录，调度和司机口令不通过预填接口下发。修改个人密码后对应快捷入口失效，手动登录可用。 |
+| `node scripts/verify-water.mjs --extended --browser`、`node scripts/verify-water-chain.mjs --materials` 和 `node scripts/verify-water-history.mjs` | 扩展验证 744 次调用通过。材料补传、人工核验、跨岗限制、多站收运与历史单补证对账通过。 |
+
+五端实操手册共 9 页、36 步，页面跳转链接为零。测试联单申请 2 吨，本站实测与对账均为 1.9 吨，整车实收 1.7 吨，处理 1.6 吨。验证范围为本机浏览器演示，未验证微信真机或容器发布。
+
 ## D-1 五端交付复验 · 2026-12-30
 
 在 Windows、Node.js 22.22.2、npm 12.2.0、JDK 21 和 Chrome 下复验。两次构建均在隔离目录完成，未停止本机演示服务。
