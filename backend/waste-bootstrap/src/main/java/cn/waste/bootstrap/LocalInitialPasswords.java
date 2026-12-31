@@ -17,9 +17,10 @@ final class LocalInitialPasswords implements BootstrapPasswords {
     private final Path file;
     private final Path staffFile;
     private final boolean mobile;
+    private final boolean bundledCrew;
     private static final Map<String,String> DESKS = Map.of(
             "desk1.localhost", "demo01", "desk2.localhost", "demo05",
-            "desk3.localhost", "demo02", "desk4.localhost", "demo08");
+            "desk3.localhost", "demo02");
     private static final Map<String,String> WEST = Map.of("dg-west-dispatch", "调度员", "dg-west-driver", "驾驶员");
     private final Map<String,String> passwords = new LinkedHashMap<>();
     private final Map<String,Map<String,Object>> samples = new HashMap<>();
@@ -40,7 +41,8 @@ final class LocalInitialPasswords implements BootstrapPasswords {
 
     LocalInitialPasswords(SqliteRegistry repository, Path directory, String instance, boolean localDemo, boolean mobile) {
         this.mobile = mobile;
-        this.staffFile = localDemo ? staffFile(directory, instance) : null;
+        Path reference = directory.resolve("workspace-" + instance.substring(0, 12) + ".path");
+        this.staffFile = localDemo ? staffFile(directory, reference) : null;
         this.repository = repository;
         this.file = directory.resolve("platform-" + instance.substring(0, 12) + ".txt");
         if (localDemo) {
@@ -48,6 +50,11 @@ final class LocalInitialPasswords implements BootstrapPasswords {
                 samples.put((String) user.get("account"), user);
             }
         }
+        // Only the D-1 fixture pairs the receiver with the platform driver. An explicit
+        // staff binding takes precedence, even if its private file is temporarily missing.
+        bundledCrew = localDemo && Files.notExists(reference, LinkOption.NOFOLLOW_LINKS)
+                && samples.getOrDefault("demo04", Map.of()).get("company") instanceof String center
+                && !center.isBlank() && center.equals(samples.getOrDefault("demo05", Map.of()).get("company"));
         refresh();
     }
 
@@ -79,8 +86,7 @@ final class LocalInitialPasswords implements BootstrapPasswords {
     }
 
     // Opt in per database using a path relative to the private local directory.
-    private static Path staffFile(Path directory, String instance) {
-        Path reference = directory.resolve("workspace-" + instance.substring(0, 12) + ".path");
+    private static Path staffFile(Path directory, Path reference) {
         if (!Files.isRegularFile(reference, LinkOption.NOFOLLOW_LINKS)) return null;
         try {
             Path relative = Path.of(Files.readString(reference).strip());
@@ -98,10 +104,34 @@ final class LocalInitialPasswords implements BootstrapPasswords {
         DESKS.forEach((host, account) -> {
             if (names.containsKey(account)) enabled.put(host, account);
         });
-        if (!enabled.isEmpty() && staffFile != null && Files.isRegularFile(staffFile)) {
-            if (westEmployee("dg-west-driver")) enabled.put("driver.localhost", "dg-west-driver");
+        if (bundledCrew) {
+            if (bundledActor("demo03") != null) enabled.put("desk4.localhost", "demo03");
+        } else if (names.containsKey("demo08")) {
+            enabled.put("desk4.localhost", "demo08");
+        }
+        if (!enabled.isEmpty()) {
+            Actor driver = workspaceDriver();
+            if (driver != null) enabled.put("driver.localhost", driver.account());
         }
         return enabled;
+    }
+
+    // refresh() retains the alias only for the complete, unmodified seed row.
+    // These two accounts use their private first-login secret, never a public demo PIN.
+    private boolean matchesSample(String account, Actor actor) {
+        return actor != null && actor.initial() && "platform".equals(actor.type())
+                && account.equals(actor.account()) && account.equals(loginNames.get(label(account)))
+                && actor.id().equals(samples.get(account).get("id")) && initial(account) != null;
+    }
+
+    private Actor bundledActor(String account) {
+        if (!bundledCrew) return null;
+        var entry = repository.findLogin(account);
+        return entry != null && matchesSample(account, entry.actor()) ? entry.actor() : null;
+    }
+
+    @Override public boolean workspaceDispatcher(Actor operator) {
+        return bundledCrew && matchesSample("demo03", operator);
     }
 
     // The local operations account can use this dispatch position, never open it as a separate desk.
@@ -112,7 +142,9 @@ final class LocalInitialPasswords implements BootstrapPasswords {
     }
 
     @Override public Actor workspaceDriver() {
-        if (!mobile || staffFile == null || !Files.isRegularFile(staffFile)) return null;
+        if (!mobile) return null;
+        if (bundledCrew) return bundledActor("demo04");
+        if (staffFile == null || !Files.isRegularFile(staffFile)) return null;
         return westActor("dg-west-driver");
     }
 
@@ -127,7 +159,9 @@ final class LocalInitialPasswords implements BootstrapPasswords {
     }
 
     @Override public String workspacePassword(String account) {
-        if (DESKS.containsValue(account)) return demoDefault(account, names.get(account));
+        if (ENDS.containsKey(account)) return demoDefault(account, names.get(account));
+        if ("demo03".equals(account) || "demo04".equals(account))
+            return bundledActor(account) == null ? null : initial(account);
         if (staffFile == null || !WEST.containsKey(account) || !westEmployee(account)) return null;
         try (var lines = Files.lines(staffFile)) {
             String prefix = WEST.get(account) + "\t" + account + "\t";

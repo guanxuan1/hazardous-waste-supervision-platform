@@ -93,7 +93,26 @@ public record StateResponse(long version, String today, Map<String,List<Map<Stri
                         (String) r.get("period"), (Number) r.get("generated"))).toList();
     }
 
-    public static StateResponse from(Registry registry, Actor actor, Actor dispatch, boolean demoPc, String mobileDriver, boolean d1) {
+    // A hint for an already authorised dispatcher. The dispatch command still validates
+    // the selected trip, receiving company, capacity, driver and shift in its transaction.
+    private static String mobilePlate(Registry registry, Actor driver, List<Map<String,Object>> vehicles,
+                                      Actor dispatch, AccessPolicy.DispatchScope scope) {
+        if (driver == null) return null;
+        var people = registry.data().get("people").stream()
+                .filter(p -> "驾驶员".equals(p.get("role")) && driver.name().equals(p.get("name"))).toList();
+        if (people.size() != 1) return null;
+        var person = people.getFirst();
+        if (!driver.company().equals(person.get("company")) || !"正常".equals(person.get("status"))
+                || Values.text(person.get("expiry")).compareTo(Values.TODAY) < 0) return null;
+        var plates = vehicles.stream()
+                .filter(v -> driver.name().equals(v.get("driver")) && "在线".equals(v.get("status"))
+                        && Values.text(v.get("expiry")).compareTo(Values.TODAY) >= 0
+                        && (dispatch == null || scope.plates().contains(v.get("plate"))))
+                .map(v -> Values.text(v.get("plate"))).toList();
+        return plates.size() == 1 ? plates.getFirst() : null;
+    }
+
+    public static StateResponse from(Registry registry, Actor actor, Actor dispatch, boolean demoPc, Actor mobileDriver, boolean d1) {
         var scope = AccessPolicy.dispatchScope(registry, dispatch);
         var authorised = AccessPolicy.view(registry, actor);
         var visible = d1 ? waterView(authorised) : authorised;
@@ -122,10 +141,7 @@ public record StateResponse(long version, String today, Map<String,List<Map<Stri
         String asOf = java.time.LocalDateTime.now().withNano(0).toString();
         var generation = d1 ? List.<MonthlyGeneration>of() : monthlyGeneration(registry, visible, actor);
         var matrix = RegulationPolicy.catalog(visible);
-        var plates = data.get("vehicles").stream()
-                .filter(v -> demoPc && !mobileDriver.isBlank() && mobileDriver.equals(v.get("driver"))
-                        && scope.plates().contains(v.get("plate")) && "在线".equals(v.get("status")))
-                .map(v -> Values.text(v.get("plate"))).toList();
+        String plate = demoPc ? mobilePlate(registry, mobileDriver, data.get("vehicles"), dispatch, scope) : null;
         if (d1) {
             // Strip only view fields. Existing archive records keep their original identifiers and codes.
             data.put("sites", withoutFields(data.get("sites"), "code", "reagentGroup", "labProjects","water","samples"));
@@ -134,7 +150,7 @@ public record StateResponse(long version, String today, Map<String,List<Map<Stri
             var forecast = Map.<String,Object>of("version", visible.version(), "rows", List.of(), "backtest", Map.of());
             return new StateResponse(visible.version(), Values.TODAY, data, AccountView.from(actor),
                     forecast, null, null, matrix.stream().filter(StateResponse::waterRoute).toList(),
-                    asOf, generation, scope.plates(), null, plates.size() == 1 ? plates.getFirst() : null,
+                    asOf, generation, scope.plates(), null, plate,
                     demoPc && (!AccessPolicy.isBranch(actor) || actor.dongguanReviewer()) ? Actor.DONGGUAN : null, cn.waste.regulation.domain.D1Operations.officers(registry, actor, demoPc));
         }
         data.put("batches", data.get("batches").stream().map(b -> {
@@ -150,6 +166,6 @@ public record StateResponse(long version, String today, Map<String,List<Map<Stri
         }).toList());
         return new StateResponse(visible.version(), Values.TODAY, data, AccountView.from(actor),
                 LabForecast.run(visible), WaterOutlook.run(visible), LoadOptimizer.MODEL,
-                matrix, asOf, generation, scope.plates(), demoPc, plates.size() == 1 ? plates.getFirst() : "", null, null);
+                matrix, asOf, generation, scope.plates(), demoPc, plate == null ? "" : plate, null, null);
     }
 }

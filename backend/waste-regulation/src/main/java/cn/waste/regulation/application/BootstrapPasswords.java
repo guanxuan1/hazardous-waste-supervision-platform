@@ -13,6 +13,7 @@ public interface BootstrapPasswords {
     default String demoDefault(String account, String alias) { return null; }
     /** Host-bound local preview only. Never send the credential to the browser. */
     default Map<String,String> workspaceAccounts() { return Map.of(); }
+    default boolean workspaceDispatcher(Actor operator) { return false; }
     default Actor workspaceDriver() { return null; }
     default String dispatchAccount(Actor operator) { return null; }
     default String workspacePassword(String account) { return null; }

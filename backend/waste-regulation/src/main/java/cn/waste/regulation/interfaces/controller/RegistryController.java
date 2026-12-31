@@ -39,7 +39,7 @@ public class RegistryController {
                                        @CookieValue(AccountController.COOKIE) String token,
                                        @RequestParam(name="d1", defaultValue="false") boolean d1) {
         var dispatch = sessions.dispatch(token, actor);
-        return Result.success(StateResponse.from(query.state(actor), actor, dispatch, command.demoPc(), sessions.mobileDriver(dispatch), d1));
+        return Result.success(StateResponse.from(query.state(actor), actor, dispatch, command.demoPc(), sessions.mobileDriver(actor, dispatch), d1));
     }
 
     @GetMapping("/models/forecast")
@@ -75,7 +75,8 @@ public class RegistryController {
         var dispatch = sessions.dispatch(token, actor);
         var registry = command.execute(request.operation(), actor, dispatch);
         if ("users".equals(request.key())) sessions.refreshPlatformLogins();
-        return Result.success(StateResponse.from(registry, sessions.require(token), dispatch, command.demoPc(), sessions.mobileDriver(dispatch), d1));
+        var current = sessions.require(token);
+        return Result.success(StateResponse.from(registry, current, dispatch, command.demoPc(), sessions.mobileDriver(current, dispatch), d1));
     }
 
     @GetMapping("/file/{id}")

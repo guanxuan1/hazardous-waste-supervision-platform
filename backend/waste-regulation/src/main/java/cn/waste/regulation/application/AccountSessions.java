@@ -2,6 +2,7 @@ package cn.waste.regulation.application;
 
 import cn.waste.regulation.domain.RuleViolation;
 import cn.waste.regulation.domain.model.Actor;
+import cn.waste.regulation.domain.model.LoginAccount;
 import java.security.SecureRandom;
 import java.text.Normalizer;
 import java.time.Duration;
@@ -85,10 +86,16 @@ public final class AccountSessions {
         }
     }
 
-    public String mobileDriver(Actor dispatch) {
-        if (dispatch == null) return "";
-        Actor driver = accounts.bootstrap().workspaceDriver();
-        return driver != null && dispatch.companyId().equals(driver.companyId()) ? driver.name() : "";
+    public Actor mobileDriver(Actor operator, Actor dispatch) {
+        var local = accounts.bootstrap();
+        if (dispatch != null) {
+            Actor driver = local.workspaceDriver();
+            return driver != null && dispatch.companyId().equals(driver.companyId()) ? driver : null;
+        }
+        // A city dispatcher acts under its own role. Do not create a delegated grant.
+        if (!LoginAccount.cityDispatch(operator.role(), operator.company()) || !operator.companyId().isEmpty()
+                || !local.workspaceDispatcher(operator)) return null;
+        return local.workspaceDriver();
     }
 
     public void refreshPlatformLogins() {
