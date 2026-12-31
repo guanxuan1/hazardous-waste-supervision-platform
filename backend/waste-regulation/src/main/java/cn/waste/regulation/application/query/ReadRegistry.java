@@ -22,6 +22,10 @@ public record ReadRegistry(RegistryRepository repository) {
         return repository.readForState(actor);
     }
 
+    public Map<String,Object> qualification(Actor actor, String personId, String applicationId) {
+        return repository.qualification(actor,personId,applicationId);
+    }
+
     private Registry visible(Actor actor) {
         return AccessPolicy.view(state(), actor);
     }

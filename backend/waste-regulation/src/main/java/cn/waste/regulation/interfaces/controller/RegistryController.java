@@ -79,6 +79,21 @@ public class RegistryController {
         return Result.success(StateResponse.from(registry, current, dispatch, command.demoPc(), sessions.mobileDriver(current, dispatch), d1));
     }
 
+    @PostMapping(value="/driver/qualification", consumes=MediaType.APPLICATION_JSON_VALUE)
+    public Result<StateResponse> submitQualification(@RequestAttribute(AccountController.ACTOR) Actor actor,
+            @CookieValue(AccountController.COOKIE) String token, @RequestBody ActionRequest request) {
+        cn.waste.regulation.domain.Values.require("people".equals(request.key())
+                && "submitDriverQualification".equals(request.action()),"仅用于驾驶员资质送审");
+        return act(actor,token,true,request);
+    }
+
+    @GetMapping("/driver/qualification/{personId}/{applicationId}")
+    public ResponseEntity<Result<Map<String,Object>>> reviewMaterials(@RequestAttribute(AccountController.ACTOR) Actor actor,
+            @PathVariable String personId, @PathVariable String applicationId) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(Result.success(query.qualification(actor,personId,applicationId)));
+    }
+
     @GetMapping("/file/{id}")
     public ResponseEntity<byte[]> file(@PathVariable String id, @RequestAttribute(AccountController.ACTOR) Actor actor) {
         AccessPolicy.requireFile(query.state(), actor, id);

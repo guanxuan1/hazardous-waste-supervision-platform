@@ -32,10 +32,10 @@ class SecurityConfiguration {
             "/api/v1/account/sms", "/api/v1/account/register", "/api/v1/account/recover", "/api/v1/account/progress"};
     private static final String[] PUBLIC_QUERIES = {"/api/v1/health", "/api/v1/account", "/api/v1/account/zones"};
     private static final String[] COMMANDS = {ACTION, "/api/v1/account/update", "/api/v1/account/employees",
-            "/api/v1/account/review"};
+            "/api/v1/account/review", "/api/v1/driver/qualification"};
     private static final String[] QUERIES = {"/api/v1/state", "/api/v1/file/*", "/api/v1/trace",
             "/api/v1/models/forecast", "/api/v1/models/dispatch", "/api/v1/account/registrations",
-            "/api/v1/account/registration-file/*/*"};
+            "/api/v1/account/registration-file/*/*", "/api/v1/driver/qualification/*/*"};
     // Each local window has its own host-only session cookie. Keep the origin check exact.
     private static final Pattern HOST = Pattern.compile("(?i)(?:127\\.0\\.0\\.1|(?:(?:desk[1-4]|driver)\\.)?localhost)(?::\\d{1,5})?");
     private static final Pattern ORIGIN = Pattern.compile("(?i)https?://" + HOST.pattern());
@@ -123,6 +123,7 @@ class SecurityConfiguration {
                 long size = req.getContentLengthLong();
                 long maxSize=switch (req.getServletPath()) {
                     case ACTION -> 1_500_000;
+                    case "/api/v1/driver/qualification" -> 4_210_000;
                     // Two base64-encoded originals of up to 1 MiB each plus the registration fields.
                     case "/api/v1/account/register","/api/v1/account/progress" -> 2_810_000;
                     default -> 8192;
