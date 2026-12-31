@@ -10,7 +10,7 @@ const script = name => readFileSync(join(root, 'scripts', name), 'utf8')
 export function driverPreview(offline = false) {
   const files = {}
   // The online window must never contain the offline sample orders, contacts or road snapshots.
-  const online = /^\/(app\.(json|wxss)|pages\/platform\/index\.(js|json|wxml|wxss)|lib\/(platform|d1)\.js|assets\/[\w.-]+)$/
+  const online = /^\/(app\.(json|wxss)|pages\/platform\/index\.(js|json|wxml|wxss)|lib\/(platform|d1|desk|driver-fields|practice)\.js|assets\/[\w.-]+)$/
   for (const entry of readdirSync(src, { recursive:true, withFileTypes:true })) {
     if (!entry.isFile()) continue
     const path = join(entry.parentPath, entry.name)

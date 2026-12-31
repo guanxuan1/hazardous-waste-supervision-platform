@@ -1,3 +1,5 @@
+const {qualification, difference, checkInText, matchOrder} = require('./driver-fields')
+
 // The authenticated D-1 snapshot is authoritative. No offline orders enter this list.
 function assigned(snapshot) {
   const user = snapshot.current
@@ -17,11 +19,14 @@ function stationActions(row, add, today) {
     } else if (!row.siteCheckedAt || row.siteMismatch || row.preWeighError || row.taskLabel === '核验站点与类别' ||
         (row.preWeigh && row.preWeigh.calibration < today)) add('checkSite', '核验站点与类别')
     else add('startPumping', '开始接水')
-    if (!photo) add('upload', '上传现场影像')
   } else if (row.pickupFlowVersion >= 2 && row.pickupStage === '已到达') {
     add('verifyPickup', '登记实测量')
   } else if (!photo) add('upload', '上传现场影像')
-  else if (!row.tripNo || row.handoverAt) add('collect', '确认收水')
+  else if (!row.tripNo || (row.handoverAt && !pendingObjection(row))) add('collect', '确认收水')
+}
+
+function pendingObjection(row) {
+  return row.handoverDecision === '交接异议' && row.handoverReview !== '已办结'
 }
 
 function task(row, today) {
@@ -50,7 +55,11 @@ function task(row, today) {
     } else {
       stationActions(row, add, today)
       hint = row.siteMismatch || (row.preWeighError ? '原称重记录无效，请重新核验站点与类别。' : '')
-      if (row.pickupStage === '已核验' && row.tripNo && !row.handoverAt) hint = '等待产废企业核对本站实测量。'
+      if (row.pickupStage === '已核验' && row.tripNo) {
+        if (!row.evidence || !row.evidence.photo) hint = '请上传本站现场影像，供产废企业核对。'
+        else if (pendingObjection(row)) hint = '产废企业对交接有异议，请先核实本站记录。'
+        else if (!row.handoverAt) hint = '现场影像已上传，等待产废企业认可实测量。'
+      }
     }
     if (row.cancelReasons && row.cancelReasons.length) hint = '取消本次待产业中心核实。' + hint
   } else if (moving) {
@@ -69,7 +78,8 @@ function task(row, today) {
   if (row.legacyPickup && (moving || row.status === '已接收') && row.billing !== '已确认' &&
       !(row.evidence && row.evidence.photo)) add('upload', '补传现场影像')
   if ((pickup || moving) && !row.waitingForStop) add('reportTransport', '上报异常')
-  return { ...row, stage, hint, actions }
+  return { ...row, stage, hint, actions, proof:meterProof(row), deviation:difference(row.amount, row.verifiedAmount || row.collected),
+    siteLocation:checkInText(row.siteCheckIn), factoryLocation:checkInText(row.factoryCheckIn) }
 }
 
 function priority(row) {
@@ -80,6 +90,7 @@ function priority(row) {
 }
 
 function tasks(snapshot) {
+  if (!qualification(snapshot).valid) return []
   return assigned(snapshot).map(r => task(r, snapshot.today)).sort((a, b) =>
     priority(a) - priority(b) ||
     String(b.tripNo || b.id).localeCompare(String(a.tripNo || a.id)) ||
@@ -132,15 +143,52 @@ function manifestIds(snapshot, row) {
     .map(r => r.id)
 }
 
+function proofNote(row) {
+  return ['计量凭证', row.dispatchId || row.tripNo || row.id, row.pumpingAt || row.arrivedAt].filter(Boolean).join(' · ')
+}
+
+function meterProof(row) {
+  return (row.files || []).find(f => f.role === '驾驶员' && f.purpose === '其他佐证' && f.note === proofNote(row)) || null
+}
+
+function supportsScan(row, key) {
+  return key === 'checkSite' || (key === 'verifyPickup' && !row.meteringVersion)
+}
+
+function typeField(row) {
+  const options = [row.waterType, '清洗废水', '检测废水', '研磨废水', '其他废水']
+  return select('actualType', '驾驶员登记实际废水类别', [...new Set(options)])
+}
+
 function form(snapshot, row, key, values = {}) {
   switch (key) {
+    case 'checkSite': return values.scanned || values.actualType ? [typeField(row)] : []
+    case 'arrivePickup':
+    case 'factoryArrival': {
+      const factory = key === 'factoryArrival'
+      return values.match === '地点不符' ? [field('exception', factory ? '到厂异常说明' : '到站异常说明')] : []
+    }
     case 'meterReading': return readingFields(values.sourceKind || kinds[0])
     case 'collect':
       if (row.pickupFlowVersion >= 2) return []
       // Historical forms collect the actual measurement in a single operation.
-    case 'verifyPickup': return [field('actual', '本站收水净重（吨）', row.amount, 'digit')]
+    case 'verifyPickup': {
+      const inputs = supportsScan(row, key) && (values.scanned || values.actualType) ? [typeField(row)] : []
+      inputs.push(field('actual', '本站收水净重（吨）', row.amount, 'digit'))
+      if (values.supplement || values.proof || values.reason || values.opinion) {
+        const deviation = difference(row.amount, values.actual)
+        if (deviation && deviation.changed) inputs.push(field('reason', '现场偏差原因', '', 'text', false),
+          field('opinion', '驾驶员核量意见', '', 'text', false))
+        if (key === 'verifyPickup' && !meterProof(row)) inputs.push(field('proof', '计量凭证', '', 'photo', false))
+      }
+      return inputs
+    }
     case 'upload': return [field('attachment', '现场影像', '', 'photo')]
-    case 'reportTransport': return reportFields(snapshot, row)
+    case 'reportTransport': {
+      const inputs = reportFields(snapshot, row)
+      if (row.siteMismatch && inputs[0].options.includes('类别不符')) inputs[0].value = '类别不符'
+      return inputs
+    }
     default: return []
   }
 }
@@ -156,14 +204,19 @@ function numeric(name, label, value) {
 // Optimistic locking and the authoritative assignment checks remain on the server.
 function command(snapshot, row, key, values = {}) {
   const current = assigned(snapshot).find(r => r.id === row.id)
-  if (!current || current.dispatchId !== row.dispatchId ||
+  if (!qualification(snapshot).valid || !current || current.dispatchId !== row.dispatchId ||
       !task(current, snapshot.today).actions.some(a => a.key === key)) throw new Error('任务已变化，请刷新后核对')
+  if (supportsScan(current, key) && values.scanned && !matchOrder(current, values.scanned))
+    throw new Error('扫描的二维码与本站订单不一致')
   const fields = {}
   for (const f of form(snapshot, current, key, values)) {
     const input = values[f.name] == null ? f.value : values[f.name]
     if (f.type === 'photo') {
-      if (!input || !input.name || !/^data:image\/(png|jpeg);base64,.+/.test(input.dataURL))
-        throw new Error('请选择 PNG 或 JPEG 现场影像')
+      if (!f.required && !input) continue
+      const example = snapshot.practice && input && input.sample === true
+      if (!input || !input.name || (!example && !/^data:image\/(png|jpeg);base64,.+/.test(input.dataURL)))
+        throw new Error('请选择 PNG 或 JPEG ' + f.label)
+      if (f.name === 'proof') continue
       fields.name = input.name
       fields.dataURL = input.dataURL
       fields.purpose = '现场影像'
@@ -173,7 +226,23 @@ function command(snapshot, row, key, values = {}) {
     if (!value && f.required) throw new Error('请填写' + f.label)
     if (!value) continue
     if (f.options && !f.options.includes(value)) throw new Error('请核对' + f.label)
-    fields[f.name] = f.type === 'digit' ? numeric(f.name, f.label, value) : value
+    if (!['reason','opinion','match','exception'].includes(f.name))
+      fields[f.name] = f.type === 'digit' ? numeric(f.name, f.label, value) : value
+  }
+  if (key === 'arrivePickup' || key === 'factoryArrival') {
+    fields.match = values.match === '地点不符' ? '地点不符' : '地点相符'
+    if (values.point) fields.position = {latitude:values.point.latitude, longitude:values.point.longitude}
+    if (fields.match === '地点不符') fields.exception = values.exception.trim()
+  }
+  if (key === 'checkSite') fields.actualType = fields.actualType || current.waterType
+  if (key === 'verifyPickup' && fields.actualType) {
+    if (fields.actualType !== current.waterType) throw new Error('废水类别不一致，请先上报异常')
+    delete fields.actualType
+  }
+  if (fields.actual != null && difference(current.amount, fields.actual).changed) {
+    const reason = (values.reason || '').trim(), opinion = (values.opinion || '').trim()
+    const note = [reason && '偏差原因 · ' + reason, opinion && '驾驶员意见 · ' + opinion].filter(Boolean).join(' / ')
+    if (note) fields.note = note
   }
   if (key === 'checkSite' || key === 'startPumping' || fields.actual != null) fields.measurementMode = 'net'
   if (key === 'meterReading') fields.pumpingAt = current.pumpingAt
@@ -183,7 +252,15 @@ function command(snapshot, row, key, values = {}) {
     fields.manifestIds = manifestIds(snapshot, current)
     if (!fields.manifestIds.length) throw new Error('请核对移交清单')
   }
-  return { action: key, version: snapshot.version, key: 'dossiers', id: current.id, fields }
+  return { action: key, version: snapshot.version, account:snapshot.current.account, key: 'dossiers', id: current.id, fields }
 }
 
-module.exports = { tasks, form, command, manifestIds }
+// One attachment per platform action. Reuse a completed upload if the measurement needs a retry.
+function proofCommand(measurement, row, proof) {
+  if (!proof || measurement.action !== 'verifyPickup' || measurement.id !== row.id || meterProof(row)) return null
+  const {name, dataURL} = proof
+  return {action:'upload', version:measurement.version, account:measurement.account, key:'dossiers', id:row.id,
+    fields:{purpose:'其他佐证', note:proofNote(row), name, dataURL}}
+}
+
+module.exports = { tasks, form, command, manifestIds, supportsScan, proofCommand }
