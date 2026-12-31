@@ -48,7 +48,7 @@ public final class RegulationPolicy {
         return copy;
     }
 
-    private static Map<String,Object> resolve(Registry registry, String type, String route, String zone) {
+    static Map<String,Object> resolve(Registry registry, String type, String route, String zone) {
         var matches = catalog(registry).stream()
                 .filter(r -> type.equals(r.get("objectClass")) && route.equals(r.get("route")))
                 .filter(r -> "通用".equals(r.get("zone")) || zone.equals(r.get("zone")))

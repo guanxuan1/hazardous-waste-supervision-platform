@@ -56,6 +56,8 @@ final class LocalInitialPasswords implements BootstrapPasswords {
                 && samples.getOrDefault("demo04", Map.of()).get("company") instanceof String center
                 && !center.isBlank() && center.equals(samples.getOrDefault("demo05", Map.of()).get("company"));
         refresh();
+        if (mobile && bundledCrew && names.containsKey("demo01") && names.containsKey("demo05"))
+            repository.installDriverSample(bundledActor("demo03"), bundledActor("demo04"));
     }
 
     // Match the whole original fixture. A new, renamed or reassigned position never inherits a demo PIN.

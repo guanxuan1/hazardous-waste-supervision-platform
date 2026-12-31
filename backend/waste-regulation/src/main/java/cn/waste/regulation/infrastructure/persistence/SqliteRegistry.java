@@ -3,6 +3,7 @@ package cn.waste.regulation.infrastructure.persistence;
 import cn.waste.regulation.domain.AccessPolicy;
 import cn.waste.regulation.domain.BatchIndex;
 import cn.waste.regulation.domain.Change;
+import cn.waste.regulation.domain.DriverSample;
 import cn.waste.regulation.domain.DriverQualifications;
 import cn.waste.regulation.domain.RuleViolation;
 import cn.waste.regulation.domain.Values;
@@ -243,33 +244,58 @@ public final class SqliteRegistry implements RegistryRepository, AccountReposito
 
     @Override
     public Registry update(Actor actor, Actor dispatch, BiFunction<Registry, Map<String,Integer>, Change> action) {
-        return transaction(true, c -> {
-            var accounts = accounts(c);
-            accounts.verify(actor);
-            if (dispatch != null) accounts.verify(dispatch);
-            Registry state = read(c);
-            var plates = new DemoPlateAliases(state);
-            plates.exposeKeys(state);
-            var sequence = new LinkedHashMap<String,Integer>();
-            try (var s = c.createStatement(); var rs = s.executeQuery("SELECT kind,last_id FROM sequence")) {
-                while (rs.next()) sequence.put(rs.getString("kind"), rs.getInt("last_id"));
-            }
-            Change change = action.apply(state, sequence);
-            plates.restoreKeys(change);
-            save(c, change, state.version()+1);
-            try (var next = c.prepareStatement("INSERT INTO sequence(last_id,kind) VALUES(?,?) ON CONFLICT(kind) DO UPDATE SET last_id=excluded.last_id")) {
-                for (var entry : sequence.entrySet()) {
-                    next.setInt(1, entry.getValue());
-                    next.setString(2, entry.getKey());
-                    next.addBatch();
+        return transaction(true, c -> update(c,actor,dispatch,action));
+    }
+
+    public void installDriverSample(Actor dispatcher, Actor driver) {
+        if (dispatcher == null || driver == null || demoReviewers.isEmpty()) return;
+        try {
+            transaction(true, c -> {
+                try (var s = c.createStatement()) {
+                    if (s.executeUpdate("""
+                            INSERT OR IGNORE INTO demo_fixture(name)
+                            SELECT 'driver-pickup-v1' WHERE EXISTS
+                            (SELECT 1 FROM demo_fixture WHERE name='dongguan-east-v1')
+                            """) == 0) return null;
                 }
-                next.executeBatch();
+                accounts(c).verify(driver);
+                return update(c,dispatcher,null,(state,counters) ->
+                        DriverSample.assign(state,counters,dispatcher,driver));
+            });
+        } catch (RuleViolation conflict) {
+            // A changed plan, occupied slot or expired qualification must never block startup.
+            System.getLogger(getClass().getName()).log(System.Logger.Level.WARNING,
+                    "未添加默认司机任务，原有业务不变：" + conflict.getMessage());
+        }
+    }
+
+    private Registry update(Connection c,Actor actor, Actor dispatch,
+                            BiFunction<Registry, Map<String,Integer>, Change> action) throws SQLException {
+        var accounts = accounts(c);
+        accounts.verify(actor);
+        if (dispatch != null) accounts.verify(dispatch);
+        Registry state = read(c);
+        var plates = new DemoPlateAliases(state);
+        plates.exposeKeys(state);
+        var sequence = new LinkedHashMap<String,Integer>();
+        try (var s = c.createStatement(); var rs = s.executeQuery("SELECT kind,last_id FROM sequence")) {
+            while (rs.next()) sequence.put(rs.getString("kind"), rs.getInt("last_id"));
+        }
+        Change change = action.apply(state, sequence);
+        plates.restoreKeys(change);
+        save(c, change, state.version()+1);
+        try (var next = c.prepareStatement("INSERT INTO sequence(last_id,kind) VALUES(?,?) ON CONFLICT(kind) DO UPDATE SET last_id=excluded.last_id")) {
+            for (var entry : sequence.entrySet()) {
+                next.setInt(1, entry.getValue());
+                next.setString(2, entry.getKey());
+                next.addBatch();
             }
-            try (var s = c.createStatement()) {
-                s.executeUpdate("UPDATE meta SET version=version+1");
-            }
-            return snapshot(c, actor);
-        });
+            next.executeBatch();
+        }
+        try (var s = c.createStatement()) {
+            s.executeUpdate("UPDATE meta SET version=version+1");
+        }
+        return snapshot(c, actor);
     }
 
     @Override
