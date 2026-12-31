@@ -76,7 +76,7 @@ final class WaterMetering {
 
     static void resetStation(Map<String,Object> r) {
         // Keep the attempted readings and decision history on the original order across a reassignment.
-        r.keySet().removeAll(Set.of("siteCheckedAt","siteMismatch","preWeigh","scaleId","preWeighError",
+        r.keySet().removeAll(Set.of("siteCheckedAt","siteMismatch","siteCheckIn","factoryCheckIn","preWeigh","scaleId","preWeighError",
                 "meteringVersion","measurementMode","meterSummary","handoverId","pumpingAt","driverOpinion"));
     }
 
@@ -237,7 +237,10 @@ final class WaterMetering {
             if (!expected.contains(id)) difference.add("非本车有效单 "+id);
         }
         for (var stop:trip) {
-            if (arriving) stop.putAll(map("factoryAt",c.now,"factoryDay",TODAY,"factoryBy",c.actor.name()));
+            if (arriving) {
+                stop.putAll(map("factoryAt",c.now,"factoryDay",TODAY,"factoryBy",c.actor.name()));
+                TransportFeedback.checkIn(c,stop,"factoryCheckIn");
+            }
             stop.putAll(map("transferList",submitted, "transferIssues",difference));
             history(stop,"transferHistory").add(map("at",c.now,"by",c.actor.name(),"ids",submitted,"issues",difference));
             c.touch(KEY,stop);

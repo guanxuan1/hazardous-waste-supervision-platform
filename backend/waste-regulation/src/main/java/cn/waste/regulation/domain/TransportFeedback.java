@@ -15,6 +15,36 @@ public final class TransportFeedback {
 
     private TransportFeedback() {}
 
+    // This is a driver's check-in, not a reading from the vehicle tracking system.
+    static void checkIn(Change c, Map<String,Object> row, String fieldName) {
+        if (!c.fields.containsKey("match") && !c.fields.containsKey("position") && !c.fields.containsKey("exception"))
+            return; // Existing desktop clients only submit the arrival action.
+        require("驾驶员".equals(c.role) && c.actor.name().equals(row.get("driver")),
+                "仅获派驾驶员可登记地点",403);
+        String match = text(c.fields.getOrDefault("match","地点相符"));
+        require(Set.of("地点相符","地点不符").contains(match),"请核对地点");
+        var result = map("at",c.now,"by",c.actor.id(),"dispatchId",row.get("dispatchId"),
+                "tripNo",row.get("tripNo"),"source","人工核对","match",match);
+        Object raw = c.fields.get("position");
+        if (raw != null) {
+            require(raw instanceof Map<?,?>,"请核对定位数据");
+            var point = (Map<?,?>)raw;
+            for (var field : java.util.List.of("latitude","longitude")) {
+                require(point.get(field) instanceof Number,"请同时提交经纬度");
+                var value = decimal(point.get(field));
+                int limit = "latitude".equals(field) ? 90 : 180;
+                require(value.abs().compareTo(java.math.BigDecimal.valueOf(limit)) <= 0,"经纬度超出范围");
+                result.put(field,value.setScale(6,java.math.RoundingMode.HALF_UP));
+            }
+            result.put("source","WGS84");
+        }
+        String issue = text(c.fields.get("exception"));
+        require(issue.length() <= 500, "地点异常说明最多 500 字");
+        if ("地点不符".equals(match)) mandatory(issue,"地点异常说明");
+        if (!issue.isEmpty()) result.put("exception",issue);
+        row.put(fieldName,result);
+    }
+
     static boolean command(Change c, Map<String,Object> pickup) {
         if (!"dossiers".equals(c.key) || !Set.of("reportTransport","reviewTransport","trackTransport","trackPosition").contains(c.action)) return false;
         require(pickup != null && "pickup".equals(pickup.get("kind")), "请选择有效收运任务", 409);

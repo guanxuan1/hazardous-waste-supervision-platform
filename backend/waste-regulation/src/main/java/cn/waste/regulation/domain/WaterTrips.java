@@ -178,7 +178,10 @@ final class WaterTrips {
             Clearance.requireReady(c.snapshot(),stop);
             stop.put("pickupStage",accept?"已接单":"已到达");
             stop.put(accept?"acceptedAt":"arrivedAt",c.now);
-            if (!accept) stop.put("arrivalDay",TODAY);
+            if (!accept) {
+                stop.put("arrivalDay",TODAY);
+                TransportFeedback.checkIn(c,stop,"siteCheckIn");
+            }
             c.touch(KEY,stop);
             c.event(stop,accept?"驾驶员接单":"驾驶员到达",stop.get("plate")+" · "+stop.get("driver")+" · "+stop.get("company")+" "+c.note);
         }

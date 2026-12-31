@@ -405,7 +405,7 @@ public final class AccessPolicy {
         if (!DRIVER.equals(actor.role())) {
             row.remove("routeNotice");
             if (scoped || branch) row.keySet().removeAll(Set.of("routeNotices","routePlan","departFrom","stationDepartures"));
-            if (!TransportFeedback.manages(actor)) row.remove("positionLog");
+            if (!TransportFeedback.manages(actor)) row.keySet().removeAll(Set.of("positionLog","siteCheckIn","factoryCheckIn"));
         } else if (row.get("positionLog") instanceof List<?>) {
             row.put("positionLog",history(row,"positionLog").stream().filter(p ->
                 actor.name().equals(p.get("driver")) && Objects.equals(row.get("tripNo"),p.get("tripNo"))).toList());
