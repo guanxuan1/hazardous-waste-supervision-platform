@@ -3,6 +3,7 @@ package cn.waste.regulation.infrastructure.persistence;
 import cn.waste.regulation.domain.AccessPolicy;
 import cn.waste.regulation.domain.BatchIndex;
 import cn.waste.regulation.domain.Change;
+import cn.waste.regulation.domain.DriverQualifications;
 import cn.waste.regulation.domain.RuleViolation;
 import cn.waste.regulation.domain.Values;
 import cn.waste.regulation.domain.model.Actor;
@@ -118,6 +119,11 @@ public final class SqliteRegistry implements RegistryRepository, AccountReposito
             s.execute("CREATE TABLE IF NOT EXISTS sequence (kind TEXT PRIMARY KEY, last_id INTEGER NOT NULL)");
             s.execute("CREATE TABLE IF NOT EXISTS records (kind TEXT NOT NULL, id TEXT PRIMARY KEY, position INTEGER NOT NULL, body TEXT NOT NULL)");
             s.execute("CREATE TABLE IF NOT EXISTS revisions (version INTEGER, id TEXT, previous TEXT NOT NULL, PRIMARY KEY(version,id))");
+            // Keep the original images and ID numbers out of normal registry loads and revisions.
+            s.execute("""
+                CREATE TABLE IF NOT EXISTS driver_applications (
+                    id TEXT PRIMARY KEY, person TEXT NOT NULL REFERENCES records(id), body TEXT NOT NULL)
+                """);
             s.execute("""
                 CREATE TABLE IF NOT EXISTS attachments (
                     id TEXT PRIMARY KEY, batch TEXT NOT NULL REFERENCES records(id), name TEXT NOT NULL,
@@ -266,7 +272,34 @@ public final class SqliteRegistry implements RegistryRepository, AccountReposito
         });
     }
 
+    @Override
+    public Map<String,Object> qualification(Actor actor, String personId, String applicationId) {
+        return transaction(false, c -> {
+            accounts(c).verify(actor);
+            var person = read(c).data().get("people").stream().filter(p -> personId.equals(p.get("id")))
+                    .findFirst().orElseThrow(() -> new RuleViolation(404,"未找到驾驶员档案"));
+            DriverQualifications.pending(actor,person,applicationId);
+            try (var s=c.prepareStatement("SELECT body FROM driver_applications WHERE id=? AND person=?")) {
+                s.setString(1,applicationId);
+                s.setString(2,personId);
+                try (var rs=s.executeQuery()) {
+                    if (!rs.next()) throw new RuleViolation(404,"未找到本次证件材料");
+                    return json.readValue(rs.getString(1), RECORD);
+                }
+            }
+        });
+    }
+
     private void save(Connection c, Change change, long version) throws SQLException {
+        var application=change.qualification();
+        if (application!=null) {
+            try (var insert=c.prepareStatement("INSERT INTO driver_applications(id,person,body) VALUES(?,?,?)")) {
+                insert.setString(1,Values.text(application.get("id")));
+                insert.setString(2,Values.text(application.get("personId")));
+                insert.setString(3,json.writeValueAsString(application));
+                insert.executeUpdate();
+            }
+        }
         var attached=change.evidence();
         if (attached!=null && attached.mime().startsWith("image/")) {
             for (var edit:change.mutations()) {

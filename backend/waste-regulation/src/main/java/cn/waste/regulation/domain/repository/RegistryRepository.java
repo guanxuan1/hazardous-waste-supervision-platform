@@ -12,4 +12,5 @@ public interface RegistryRepository {
     Registry readForState(Actor actor);
     Registry update(Actor actor, Actor dispatch, BiFunction<Registry, Map<String,Integer>, Change> action);
     Evidence file(String id);
+    Map<String,Object> qualification(Actor actor, String personId, String applicationId);
 }

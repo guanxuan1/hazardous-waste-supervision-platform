@@ -22,6 +22,7 @@ public final class Change {
     private final Map<String,Mutation> changes = new LinkedHashMap<>();
     private final Map<String,String> batchStates = new HashMap<>();
     private Evidence evidence;
+    Map<String,Object> qualification;
     private boolean simulated;
 
     // Only a server-defined substep can mark an observation or attachment as simulated.
@@ -72,6 +73,7 @@ public final class Change {
         Map<String,Object> row = id.isEmpty() ? null : get(key, id);
         access.requireChange(this, row);
         if (row != null && !"readNotice".equals(action)) touch(key, row);
+        if (DriverQualifications.command(this,row)) return this;
         if ("batches".equals(key) && action.startsWith("demo")) {
             require(demoPc, "仅东莞本机测试版支持模拟办理", 403);
             DemoBatches.apply(this, row);
@@ -98,6 +100,7 @@ public final class Change {
     boolean visible(String kind, Map<String,Object> row) { return access.visible(kind,row); }
     Registry planning() { return access.planning(); }
     public Evidence evidence() { return evidence; }
+    public Map<String,Object> qualification() { return qualification; }
 
     void allow(String... roles) {
         require(role.equals(ADMIN) || Arrays.asList(roles).contains(role), "当前岗位无权执行此操作", 403);

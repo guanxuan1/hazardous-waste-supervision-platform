@@ -159,6 +159,17 @@ public final class AccessPolicy {
     }
 
     void requireChange(Change change, Map<String,Object> row) {
+        if ("people".equals(change.key) && "submitDriverQualification".equals(change.action)) {
+            require(DRIVER.equals(actor.role()) && row != null && visible("people",row),DENIED,403);
+            return;
+        }
+        if (DRIVER.equals(actor.role()) && "dossiers".equals(change.key) && row != null
+                && "pickup".equals(row.get("kind")) && !"readNotice".equals(change.action)) {
+            require(visible("dossiers",row) && rows("people").stream().anyMatch(p ->
+                    visible("people",p) && "正常".equals(p.get("status")) && text(p.get("expiry")).compareTo(TODAY)>=0
+                    && (row.get("driverId")==null || row.get("driverId").equals(p.get("id")))),
+                    "当前驾驶员资质或任务归属已变化，请刷新核对",403);
+        }
         if ("网格员".equals(actor.role())) {
             require("dossiers".equals(change.key) && Set.of("gridReport","gridSubmit","replaceMaterial").contains(change.action)
                     && (row == null || visible(change.key,row)), "仅允许办理本人责任网格的巡查或协查",403);
@@ -302,6 +313,8 @@ public final class AccessPolicy {
 
     private Map<String,Object> project(String kind, Map<String,Object> original) {
         var row = new LinkedHashMap<>(original);
+        if ("people".equals(kind) && !DRIVER.equals(actor.role()) && !DriverQualifications.reviewer(actor,row))
+            row.remove("driverReview");
         if (!branch && "companies".equals(kind)) row.remove("registration");
         if ("batches".equals(kind) && !ENTERPRISE.equals(actor.role())) {
             DispatchTrip.describe(row, rows("batches"));
