@@ -14,6 +14,7 @@ const view = (key, label, value, extra = {}) => text(key, label, value, { displa
 export const categories = {
   closure: ['企业注销', '先办结有效合同、未完成作业、对账和工单，再提交注销申请。'],
   filing: ['报备', '沿用入驻登记信息，补充环保手续及分类批复水量。'],
+  change: ['信息变更', '核对企业原档案和变更材料，保留历次审核记录。'],
   agreement: ['转移合同', '选择处置企业，填写有效期和各类签订量，上传双方签署的合同。'],
   annual: ['年度转移计划', '选择生效合同，按类别填写年度计划量。'],
   pickup: ['收运申请', '按已批计划选择一种废水，核对站点、水量及预约时段。'],

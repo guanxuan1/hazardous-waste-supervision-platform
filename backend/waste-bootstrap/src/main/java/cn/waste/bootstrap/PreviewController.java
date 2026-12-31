@@ -27,7 +27,9 @@ final class PreviewController {
             Map.entry("js", "text/javascript;charset=UTF-8"), Map.entry("css", "text/css;charset=UTF-8"),
             Map.entry("svg","image/svg+xml"), Map.entry("png","image/png"), Map.entry("webp","image/webp"),
             Map.entry("jpg","image/jpeg"), Map.entry("woff2","font/woff2"), Map.entry("avif","image/avif"),
-            Map.entry("raw","application/octet-stream"), Map.entry("html","text/html;charset=UTF-8"), Map.entry("txt","text/plain;charset=UTF-8"));
+            Map.entry("raw","application/octet-stream"), Map.entry("html","text/html;charset=UTF-8"),
+            Map.entry("txt","text/plain;charset=UTF-8"),
+            Map.entry("xlsx","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));
     private final Path portal;
     private final Path ims;
     private final AccountSessions sessions;

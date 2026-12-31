@@ -42,7 +42,9 @@ test('申请按合同年度和类别分别占量，撤回释放，收运后只�
 
 test('四端废水标签与岗位及旧链接保持一致', () => {
   const all = ['filing','closure','agreement','annual','pickup','manifest','outlet']
-  for (const role of ['企业经办人', '审批员', '复核员', '核查员']) expect(waterKinds(role)).toEqual(all)
+  const bureau = ['filing','change','closure','agreement','annual','pickup','manifest','outlet']
+  expect(waterKinds('企业经办人')).toEqual(all)
+  for (const role of ['审批员', '复核员', '核查员']) expect(waterKinds(role)).toEqual(bureau)
   expect(waterKinds('访客')).toEqual([])
   expect(waterKinds('处置员')).toEqual(['agreement', 'pickup', 'manifest', 'outlet'])
   for (const role of ['驾驶员', '运维员','演示管理员']) expect(waterKinds(role)).toEqual(['pickup','manifest'])

@@ -14,7 +14,7 @@ export function waterKindFor(c: Operations) {
 }
 
 const labels: Record<string, string> = {
-  filing: '入驻与报备', closure: '企业注销', agreement: '转移合同', annual: '年度转移计划',
+  filing: '入驻与报备', change: '信息变更', closure: '企业注销', agreement: '转移合同', annual: '年度转移计划',
   pickup: '收运申请', manifest: '收水联单', outlet: '处理去向',
 }
 
@@ -34,6 +34,7 @@ export function waterTitle(role: Viewer, kind: string) {
     if (end === '产业中心端') return '收运调度台账'
   }
   if (end === '环境分局端' && kind === 'filing') return '准入审核'
+  if (end === '环境分局端' && kind === 'change') return '变更审核'
   if (end === '环境分局端' && kind === 'annual') return '计划审批'
   if (end === '处置企业端' && kind === 'agreement') return '合同确认'
   return labels[kind]

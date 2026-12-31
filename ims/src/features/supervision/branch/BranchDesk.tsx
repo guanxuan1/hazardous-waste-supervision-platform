@@ -12,9 +12,11 @@ import './branch-desk.css'
 
 const shortcuts = [
   ['filing', '准入审核', 'Building2'],
+  ['change', '变更审核', 'PencilLine'], ['closure', '注销审核', 'Building2'],
   ['agreement', '转移合同', 'FileCheck2'], ['annual', '计划审批', 'CalendarDays'],
   ['pickup', '收运核查', 'ScanLine'], ['manifest', '收水联单', 'ClipboardList'],
 ]
+const bureauFormUrl = '/ims/assets/templates/bureau-water-form.xlsx'
 const badges: [Filter, string, string][] = [
   ['mine', '待我办理', 'ClipboardCheck'], ['late', '超时事项', 'TriangleAlert'],
   ['pickup', '收运申请', 'Droplets'], ['done', '已对账', 'CheckCheck'],
@@ -83,6 +85,9 @@ export function BranchDesk({ context: c, onRisk }: View & { onRisk: () => void }
       {intake.allowed && <button className="sv-water-registration" disabled={pending}
         onClick={() => openWaterHub('registration')}><Icon name="BadgeCheck" size={17} />入驻审核</button>}
       <button onClick={onRisk} className="br-risk"><Icon name="ShieldAlert" size={17}/>风险与校验<b>{risks}</b></button>
+      <a className="br-form-link" href={bureauFormUrl} download="环保局端零散工业废水字段表单.xlsx">
+        <Icon name="Download" size={17}/>字段表单
+      </a>
       <details onBlur={e => {
         if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false
       }} onKeyDown={e => {

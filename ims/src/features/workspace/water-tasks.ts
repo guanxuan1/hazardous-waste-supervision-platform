@@ -1,7 +1,7 @@
 import type { Row } from '../supervision/api/supervision.api'
 
 export const applicationTypes:Record<string,string> = {
-  filing:'入驻与报备', closure:'企业注销', agreement:'转移合同', annual:'年度转移计划', pickup:'收运申请',
+  filing:'入驻与报备', change:'信息变更', closure:'企业注销', agreement:'转移合同', annual:'年度转移计划', pickup:'收运申请',
 }
 
 export interface WaterEvent {

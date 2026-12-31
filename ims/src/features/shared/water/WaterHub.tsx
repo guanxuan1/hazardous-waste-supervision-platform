@@ -19,6 +19,7 @@ import './water-hub.css'
 const tabs = [
   ['inbox', '收件箱', 'ClipboardCheck'],
   ['filing', '入驻与报备', 'Building2'],
+  ['change', '信息变更', 'PencilLine'],
   ['closure', '企业注销', 'Building2'],
   ['agreement', '转移合同', 'Link'],
   ['annual', '年度转移计划', 'CalendarDays'],
