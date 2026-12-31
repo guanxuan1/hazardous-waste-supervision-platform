@@ -35,7 +35,7 @@
       background: color-mix(in srgb, var(--accent) 10%, #10242b);
     }
     &[aria-current] {
-      box-shadow: inset 0 -2px var(--accent);
+      box-shadow: none;
     }
     .klabel {
       display: flex;
@@ -53,7 +53,7 @@
       height: 28px;
       background: color-mix(in srgb, var(--accent) 12%, transparent);
       padding: 5px;
-      border-radius: 8px;
+      border-radius: 4px;
     }
     strong {
       display: inline-block;
@@ -90,7 +90,7 @@
     padding: 11px 16px;
     font-size: 14px;
     line-height: 1.65;
-    border-radius: 11px;
+    border-radius: 6px;
   }
   .panel.gridcard {
     scroll-margin-block-start: 12px;
@@ -109,7 +109,7 @@
     padding: clamp(15px, 1.6cqw, 22px);
     gap: 12px;
     .record-feature {
-      border-radius: 10px;
+      border-radius: 6px;
       background: #0b1921;
     }
     .batch-foot {
@@ -130,8 +130,11 @@
   }
   .sv-insights {
     display: grid;
-    grid-template-columns: minmax(0, 0.87fr) minmax(0, 1.13fr);
-    gap: var(--gap);
+    grid-template-columns: 1fr;
+    gap: 0;
+    overflow: hidden;
+    border: var(--sv-edge);
+    background: var(--sv-base);
     button {
       border: 1px solid transparent;
       border-radius: 7px;
@@ -163,9 +166,9 @@
     gap: 12px;
     min-width: 0;
     padding: 18px 20px;
-    background: var(--sv-base);
-    border: var(--sv-edge);
-    border-radius: var(--sv-radius);
+    background: transparent;
+    border: 0;
+    border-radius: 0;
     color: var(--sv-text);
   }
   .sv-title {
@@ -184,6 +187,9 @@
       font-weight: 400;
       color: var(--sv-muted);
     }
+  }
+  .sv-panel + .sv-panel {
+    border-top: var(--sv-edge);
   }
   .sv-status {
     display: grid;
@@ -363,7 +369,7 @@
       color: var(--risk);
       font-size: 16px;
       font-weight: 550;
-      border-radius: 11px;
+      border-radius: 4px;
     }
     i {
       width: 8px;
@@ -385,7 +391,7 @@
     min-width: 0;
     padding: 16px 17px;
     border: var(--sv-edge);
-    border-radius: 13px;
+    border-radius: 4px;
     background: var(--sv-base);
     text-align: left;
     font: inherit;
@@ -442,7 +448,7 @@
       gap: 8px;
     }
     .sv-insights {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+      grid-template-columns: 1fr;
     }
     .sv-status {
       gap: 6px;

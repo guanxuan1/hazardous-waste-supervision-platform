@@ -8,6 +8,7 @@ import { TraceToolbar } from '../TraceToolbar'
 import { TraceJourney } from '../TraceJourney'
 import { stages } from '../trace-stages'
 import { matches, references, sameTrip, traceOrders } from '../water-trace'
+import { canVisit } from '../../../router/audience'
 
 const TraceGraph = lazy(() => import('../TraceGraph'))
 
@@ -37,6 +38,7 @@ export default function TraceabilityPage({ context: c }: View) {
   const graph = 'traceability' + (c.pageId ? '/' + c.pageId : '')
   const steps = useMemo(() => order ? stages(order, c.data, []) : [], [order, c.data])
   const peers = order ? sameTrip(rows, order) : []
+  const canOpenManifest = canVisit(c.current ?? c.role, 'water/manifest')
 
   function choose(id = '', step = -1) {
     select(id)
@@ -94,7 +96,7 @@ export default function TraceabilityPage({ context: c }: View) {
         <div className="tg-empty">
           <Icon name="Search" size={36} />
           {missing ? '当前账号未找到这张联单，请核对编号和查看权限。' : '当前账号暂无可见的收水联单'}
-          <a href="#water/manifest">查看收水联单</a>
+          {canOpenManifest && <a href="#water/manifest">查看收水联单</a>}
           {missing && <a href="#traceability">返回溯源球</a>}
         </div>
       ) : list ? (

@@ -2,6 +2,7 @@ import { btn, fmt, link, table, tag } from '../../components/operations/ui.js'
 import { waterDetail } from '../shared/water/detail.js'
 import { variance } from './water-trace'
 import { displayName } from '../shared/display'
+import { canVisit } from '../../router/audience'
 
 const tonnes = value => value == null ? '—' : fmt(value)
 
@@ -14,7 +15,7 @@ export default function renderList(c, rows) {
       ['status', '全部状态'],
       ...(c.demoJurisdiction ? [] : [['zone', '全部辖区']]),
     ],
-    actions: link('收水联单', 'water/manifest'),
+    actions: canVisit(c.current ?? c.role, 'water/manifest') ? link('收水联单', 'water/manifest') : '',
     columns: [
       ['联单号', 'manifest'],
       ['批次号', 'batchNo'],

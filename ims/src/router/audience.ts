@@ -42,10 +42,10 @@ const branch: BusinessModule[] = [
   group('辖区档案', 'FolderOpen', 'registry', 'companies', agreement),
   group('业务审批', 'ClipboardCheck', ['workbench', '审批待办'], ['water/filing', '准入审核'],
     ['water/change', '变更审核'], ['water/annual', '计划审批']),
-  tracing,
+  group('联单追溯', 'ScanLine', trace),
   group('收运监管', 'Truck', ['cockpit/screen', '调度监控'], ['receive', '整车接收记录']),
-  { ...group('智能监管', 'ShieldCheck', 'quarter', 'cross', ['variance', '现场偏差分析'],
-    'signals', 'alerts', 'grid', ['review', '核查与复核']), columns: ['数据校验', '风险处置', 3] },
+  group('智能监管', 'ShieldCheck', 'quarter', 'cross', ['variance', '现场偏差分析'],
+    'signals', 'alerts', 'grid', ['review', '核查与复核']),
   group('统计分析', 'ChartNoAxesCombined', ['analysis', '收运与处置统计']),
 ]
 const center: BusinessModule[] = [

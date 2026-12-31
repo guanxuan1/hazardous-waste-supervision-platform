@@ -293,32 +293,38 @@
   }
   .vf-rules {
     display: grid;
-    grid-template-columns: minmax(242px, 25%) minmax(0, 1fr);
+    grid-template-columns: 1fr;
   }
   .vf-stages {
-    background: #0c1b24a8;
+    background: #0c1b24;
     border-radius: 0;
-    border-right: 1px solid var(--rule);
-    display: grid;
-    padding: 12px;
-    gap: 3px;
+    border-right: 0;
+    border-bottom: 1px solid var(--rule);
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+    padding: 0 12px;
+    overflow-x: auto;
+    scrollbar-width: thin;
     h2 {
-      padding: 0 10px 4px;
-      font-size: 16px;
+      display: none;
     }
     button {
       display: flex;
       align-items: center;
       gap: 9px;
       font-size: 14px;
-      border: 1px solid transparent;
-      padding: 7px 9px;
+      flex: 1 0 auto;
+      justify-content: center;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      padding: 10px 12px 8px;
       color: var(--light);
-      border-radius: 8px;
+      border-radius: 0;
       white-space: nowrap;
     }
     button:hover {
-      background: #192f39;
+      background: #132d36;
     }
     small {
       margin-left: auto;
@@ -335,9 +341,9 @@
       border-radius: 6px;
     }
     [aria-pressed='true'] {
-      background: #183d40;
+      background: transparent;
       color: var(--mint);
-      border-color: #34766e;
+      border-bottom-color: var(--mint);
       font-weight: 600;
       span {
         color: #0f292c;
@@ -528,14 +534,14 @@
 @container desk (width < 1050px) {
   .fleet-shell[data-feature='supervision'] .fleet-desk .lg-work .vf {
     .vf-rules {
-      grid-template-columns: 222px minmax(0, 1fr);
+      grid-template-columns: 1fr;
     }
     .vf-stages {
-      padding: 10px 7px;
+      padding: 0 7px;
     }
     .vf-stages button {
       gap: 6px;
-      padding: 7px 5px;
+      padding: 9px 8px 7px;
       font-size: 13px;
     }
     .vf-detail {
@@ -599,21 +605,21 @@
       grid-template-columns: 1fr;
     }
     .vf-stages {
-      display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
+      display: flex;
+      grid-template-columns: none;
       border-right: 0;
       border-bottom: 1px solid var(--rule);
-      border-radius: var(--sv-radius) var(--sv-radius) 0 0;
+      border-radius: 0;
       h2 {
-        grid-column: 1/-1;
+        display: none;
       }
       button {
-        flex-direction: column;
-        white-space: normal;
-        text-align: center;
+        flex-direction: row;
+        white-space: nowrap;
+        text-align: left;
       }
       small {
-        margin: 0;
+        margin-left: auto;
       }
       span {
         display: none;
@@ -729,22 +735,20 @@
       }
     }
     .vf-stages {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      padding: 10px;
+      grid-template-columns: none;
+      padding: 0 6px;
       h2 {
-        padding-left: 3px;
+        display: none;
       }
       button {
         flex-direction: row;
-        justify-content: space-between;
+        justify-content: center;
         gap: 4px;
-        padding: 7px 8px;
+        padding: 8px 9px 7px;
       }
       small {
         font-size: 11px;
-      }
-      button:last-child {
-        grid-column: 1/-1;
+        margin-left: auto;
       }
     }
     .vf-rule-head {
@@ -811,9 +815,6 @@
 @container desk (width < 365px) {
   .fleet-shell[data-feature='supervision'] .fleet-desk .lg-work .vf {
     .vf-stages button {
-      flex-direction: column;
-    }
-    .vf-stages button:last-child {
       flex-direction: row;
     }
     .vf-step {

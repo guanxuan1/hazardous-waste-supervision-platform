@@ -42,6 +42,12 @@ describe('按登录身份生成业务导航', () => {
     expect(activeItem(modulesFor('处置员'), 'governance/adjust').path).toBe('governance/bills')
     expect(activeItem(modulesFor('审批员'), 'cockpit/screen').title).toBe('调度监控')
   })
+  it('环境局端联单追溯只保留溯源球入口', () => {
+    const tracing = modulesFor('审批员').find(group => group.name === '联单追溯')
+    expect(tracing?.items).toEqual([{ path: 'traceability', title: '溯源球' }])
+    expect(canVisit('审批员', '#water/manifest')).toBe(false)
+    expect(canVisit('审批员', '#outfall/outlet')).toBe(false)
+  })
   it('旧链接按当前账号定位模块，隐藏无权访问的管理菜单', () => {
     expect(activeModule(modulesFor('企业经办人'), '#outfall/pickup').name).toBe('计划与收运')
     expect(activeModule(modulesFor('处置员'), '#water/pickup').name).toBe('业务受理')
