@@ -37,8 +37,13 @@ function dialog(title,content,actions,vertical=false) {
   $('modal').hidden=false
 }
 const wx={
+  practiceOnly:location.protocol==='file:' && !files['/pages/tasks/index.js'],
   driverHost:location.hostname==='driver.localhost',
-  openWorkspace(path){location.assign('/ims/#'+path)},
+  driverPath(){return location.hash.slice(1)},
+  setDriverPath(path,replace=false){
+    history[replace?'replaceState':'pushState'](null,'',location.pathname+location.search+(path?'#'+path:''))
+  },
+  openTrace(id){location.assign('/ims/#traceability'+(id?'/'+encodeURIComponent(id):''))},
   openPlatform(){window.open('http://driver.localhost:18850/driver/','_blank','noopener')},
   request(o){
     if(location.protocol==='file:'){
@@ -74,14 +79,38 @@ const wx={
   getStorageSync(key){const value=localStorage.getItem(key);return value?JSON.parse(value):''},
   setStorageSync(key,value){localStorage.setItem(key,JSON.stringify(value))},
   showModal(o){dialog(o.title,o.content,[['取消'],[o.confirmText,()=>o.success({confirm:true})]])},
+  getLocation(o){
+    if(!navigator.geolocation)return o.fail()
+    navigator.geolocation.getCurrentPosition(({coords})=>o.success(coords),o.fail,
+      {timeout:8000,maximumAge:0,enableHighAccuracy:true})
+  },
   scanCode(o){
-    // Browser demonstration only. The native page calls the device camera.
-    const code=load('/lib/dispatch.js').orderCode(active.data.trip)
-    dialog('模拟扫码','浏览器演示扫码结果。微信小程序使用现场相机。',[
-      ['取消',()=>o.fail({errMsg:'scanCode:fail cancel'})],
+    const online=active.path==='/pages/platform/index'
+    const code=online?active.data.edit.row.id:load('/lib/dispatch.js').orderCode(active.data.trip)
+    const cancel=()=>o.fail({errMsg:'scanCode:fail cancel'})
+    const actions=[['取消',cancel]]
+    if(online && window.BarcodeDetector)actions.push(['拍摄或选择二维码',()=>{
+      const input=document.createElement('input')
+      input.type='file'
+      input.accept='image/*'
+      input.oncancel=cancel
+      input.onchange=async()=>{
+        let bitmap
+        try {
+          bitmap=await createImageBitmap(input.files[0])
+          const codes=await new BarcodeDetector({formats:['qr_code']}).detect(bitmap)
+          if(codes.length!==1)throw new Error()
+          o.success({result:codes[0].rawValue})
+        }catch{ o.fail({errMsg:'scanCode:fail'}) }
+        finally{ bitmap?.close() }
+      }
+      input.click()
+    }])
+    if(!online || active.data.quick)actions.push(
       ['模拟错码',()=>o.success({result:'OTHER-ORDER'})],
       ['模拟本站码',()=>o.success({result:code})]
-    ],true)
+    )
+    dialog('扫码核销',actions.length===1?'当前浏览器无法识别二维码，请使用微信小程序扫码。':'浏览器预览。微信小程序使用现场相机。',actions,true)
   },
   showToast(o){clearTimeout(timer);$('toast').textContent=o.title;$('toast').hidden=false;timer=setTimeout(()=>$('toast').hidden=true,1500)},
   getWindowInfo(){return {statusBarHeight:7,pixelRatio:devicePixelRatio}},
@@ -177,15 +206,18 @@ function drawTree(node,dest,data,ctrl) {
       if(name==='src')el.src=asset(v)
       else if(name==='password' && v)el.type='password'
       else if(name==='data-format' && (v==='date'||v==='time'))el.type=v
-      else if(name==='aria-label')el.setAttribute(name,v)
+      else if(name.startsWith('aria-'))el.setAttribute(name,v)
       else if(name==='type' && v==='digit')el.inputMode='decimal'
+      else if(name==='type' && v==='number')el.inputMode='numeric'
       else if(name==='value')el.value=v??''
       else if(name==='hidden'||name==='disabled')el[name]=!!v
       else if(name==='style')el.style.cssText=String(v).replace(/(\d+)rpx/g,'calc($1 * var(--rpx))')
       else if(name==='bindtap'||name==='catchtap'){
         el.dataset.action=v
         el.onclick=e=>{if(name==='catchtap')e.stopPropagation();invoke(ctrl,v,el)}
-      } else if(name==='bindinput')el.oninput=()=>invoke(ctrl,v,el,{value:el.value})
+      } else if(name==='bindinput')el.oninput=e=>{
+        if(v!=='search'||!e.isComposing)invoke(ctrl,v,el,{value:el.value})
+      }
       else if(name==='bindfocus')el.onfocus=()=>{if(!data.searching)invoke(ctrl,v,el)}
       else if(['class','id','placeholder','maxlength'].includes(name)||name.startsWith('data-'))el.setAttribute(name,v)
     }
@@ -228,6 +260,11 @@ function render(){
   $('styles').textContent=css('/app')+css(path)
   const body=$('page')
   const scroll=body.scrollTop
+  const focus=document.activeElement
+  const lookup=focus.matches('.platform .lookup input')
+  const weight=focus.matches('.platform input[data-key="actual"]')
+  const tabFocused=focus.matches('.desk-tabs button')
+  $('phone').classList.toggle('online',path==='/pages/platform/index')
   $('phone').style.setProperty('--rpx',$('phone').clientWidth/750+'px')
   $('phone').style.setProperty('--height',body.clientHeight+'px')
   body.replaceChildren()
@@ -236,6 +273,13 @@ function render(){
   drawTree(template(path),body,active.data,active)
   if(component && !active.data.searching)load(road+'.js').lifetimes.ready.call(component)
   body.scrollTop=scroll
+  if(lookup || weight){
+    const input=body.querySelector(weight?'.platform input[data-key="actual"]':'.platform .lookup input')
+    input?.focus({preventScroll:true})
+    input?.setSelectionRange(focus.selectionStart,focus.selectionEnd)
+  }else if(tabFocused){
+    body.querySelector('.desk-tabs .here')?.focus({preventScroll:true})
+  }
   if(active.data.searching) {
     const input=body.querySelector('input')
     input.focus()
@@ -297,4 +341,7 @@ function syncPlatform(){
 }
 document.addEventListener('visibilitychange',syncPlatform)
 window.addEventListener('focus',syncPlatform)
-wx.switchTab({url:location.protocol==='file:' ? '/pages/tasks/index' : '/pages/platform/index'})
+window.addEventListener('hashchange',()=>{
+  if(active?.path==='/pages/platform/index')active.navigate(wx.driverPath(),true)
+})
+wx.switchTab({url:location.protocol==='file:' && !wx.practiceOnly ? '/pages/tasks/index' : '/pages/platform/index'})

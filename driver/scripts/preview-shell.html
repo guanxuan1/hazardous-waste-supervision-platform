@@ -8,6 +8,7 @@
 *{box-sizing:border-box}
 body{background:#102736;margin:0;display:grid;place-items:center;min-height:100dvh;color:#ebf8fc;font-family:system-ui,"Microsoft YaHei",sans-serif}
 #phone{transform:translateZ(0);width:min(100vw,393px);height:min(100dvh,852px);display:flex;flex-direction:column;background:#091c29;position:relative;overflow:hidden}
+@media(max-width:539px){#phone.online{width:100vw;height:100dvh}}
 @media(min-width:540px){#phone{height:min(96dvh,852px);border-radius:30px;box-shadow:0 24px 70px #01070c88}}
 #page{flex:1;overflow-y:auto;scrollbar-width:none}
 #native{height:58px;text-align:center;line-height:58px;font-weight:600;position:relative}
