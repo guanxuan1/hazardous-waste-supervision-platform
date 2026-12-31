@@ -105,11 +105,13 @@ async function start(dev) {
   if (
     !process.argv.includes('--skip-build') ||
     !existsSync(jar) ||
+    (!dev && !existsSync('frontend/dist/driver/index.html')) ||
     projects.some((p) => !existsSync(join(p, dev ? 'node_modules/vite/bin/vite.js' : 'dist/index.html')))
   )
     await build()
+  // In development Vite serves /driver/ from source, without a portal dist directory.
   const assets = dev
-    ? []
+    ? ['--waste.driver=vite']
     : ['--waste.portal=' + resolve('frontend/dist'), '--waste.ims=' + resolve('ims/dist')]
   if (process.send) process.once('disconnect', () => stop(0))
   process.on('SIGINT', () => stop(0))

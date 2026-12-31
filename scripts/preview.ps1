@@ -56,7 +56,8 @@ function Show-WastePortal {
 }
 
 if (Test-WastePreview) { Show-WastePortal; exit 0 }
-if (!(Test-Path -LiteralPath $jar) -or !(Test-Path -LiteralPath "$portal\index.html") -or !(Test-Path -LiteralPath "$ims\index.html")) {
+if (!(Test-Path -LiteralPath $jar) -or !(Test-Path -LiteralPath "$portal\index.html") -or
+    !(Test-Path -LiteralPath "$portal\driver\index.html") -or !(Test-Path -LiteralPath "$ims\index.html")) {
     if (!(Test-Path -LiteralPath '.\scripts\workspace.mjs')) { throw 'Please extract the entire application.' }
     & node scripts/workspace.mjs build
     if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
