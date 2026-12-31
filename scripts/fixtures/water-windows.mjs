@@ -3,7 +3,7 @@ import { createRequire } from 'node:module'
 import { join } from 'node:path'
 
 // The optional browser run uses the same temporary database and negative cases as the API run.
-// The four workspaces share one browser context. The driver uses the same temporary server via the API.
+// Five windows share one browser context. Some driver edge cases use a separate API session.
 export async function openWindows(origin) {
   const { chromium } = createRequire(import.meta.url)('playwright')
   const browser = await chromium.launch({channel: process.env.WASTE_BROWSER || 'chrome', headless:true})
@@ -24,16 +24,16 @@ export async function openWindows(origin) {
       ['产废企业端', '企业', 'demo01'],
       ['处置企业端', '接收中心', 'demo05'],
       ['环境局端', '环境局', 'demo02'],
-      ['产业中心端', '产业中心', 'demo08'],
+      ['产业中心端', '产业中心', 'demo03'],
     ]
     assert.equal(await links.count(), desks.length + 1)
     const mobile = links.nth(desks.length)
     assert.equal(await mobile.getAttribute('aria-label'), '打开司机移动端窗口')
     const [driver] = await Promise.all([context.waitForEvent('page'), mobile.click()])
     await driver.waitForURL('**/driver/')
-    await driver.getByLabel('司机账号').waitFor()
-    assert.equal(await driver.getByRole('button', {name:'司机一键登录'}).count(), 0)
-    await driver.close()
+    await driver.locator('.platform .identity').waitFor()
+    const driverLogin = () => driver.evaluate(async () => (await (await fetch('/api/v1/account')).json()).data.user.account)
+    assert.equal(await driverLogin(), 'demo04')
     for (const width of [1440,320,390]) {
       await launch.setViewportSize({width,height:width < 400 ? 844 : 946})
       const dialog = launch.locator('dialog[open]')
@@ -143,9 +143,9 @@ export async function openWindows(origin) {
       await center.reload()
       await center.locator('.moduleNav .nav-link').filter({hasText:'收运调度'}).waitFor()
       assert.equal((await client('产业中心')('account')).user.account, 'demo03')
+      assert.equal(await driverLogin(), 'demo04')
       assert.deepEqual(errors, [])
     }
-    assert.equal((await client('产业中心')('account/login', {account:'demo08'})).user.account, 'demo08')
     // This scenario registers a different producer and uses the disposal company's owner.
     for (const role of ['企业','接收中心']) {
       await client(role)('account/logout', {})
@@ -153,7 +153,7 @@ export async function openWindows(origin) {
       await page.goto(new URL('/#login', page.url()).href)
       await page.locator('form input[name=account]').waitFor()
     }
-    console.log('四端窗口名称、顺序及一键登录通过，产业中心独立登录')
+    console.log('五端窗口名称、顺序及一键登录通过，产业中心直接登录调度岗')
     return {client,checkLogout,close:()=>browser.close()}
   } catch (error) {
     await browser.close()

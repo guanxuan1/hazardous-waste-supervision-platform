@@ -51,7 +51,8 @@ try {
   const profile = (await (await fetch(api)).json()).data
   assert.equal(profile.user, null)
   assert.deepEqual(profile.employees, [])
-  assert.deepEqual(profile.workspaceHosts, localDemo ? [1,2,3,4].map(n => 'desk' + n + '.localhost') : [])
+  const hosts = ['desk1.localhost','desk2.localhost','desk3.localhost','desk4.localhost','driver.localhost']
+  assert.deepEqual(profile.workspaceHosts, localDemo ? hosts : [])
   for (const n of [1,2,3,4,5,6]) {
     const status = await new Promise((resolve,reject) => {
       get(api, {headers:{Host:'desk' + n + '.localhost:' + port}}, response => {
@@ -72,7 +73,7 @@ try {
     assert.equal((await (await pinRequest('demo01')).json()).data, null)
     assert.equal((await (await pinRequest('企业自建账号')).json()).data, null)
     assert.deepEqual(profile.demoLogins, aliases)
-    for (const name of ['产业中心-管理员','环境分局-复核','处置企业-司机','司机','产业中心-运维','demo00'])
+    for (const name of ['产业中心-管理员','环境分局-复核','处置企业-司机','司机','产业中心-运维','demo00','demo03','demo04','产业中心-调度','司机移动端'])
       assert.equal((await (await pinRequest(name)).json()).data, null)
     assert.equal(new Set(users.values()).size, users.size)
     for (const [id, value] of users) {
@@ -100,11 +101,27 @@ try {
     for (const retired of ['dispatch', 'grid']) {
       assert.equal((await probe.goto('http://' + retired + '.localhost:' + port + '/')).status(), 403)
     }
-    for (const host of ['127.0.0.1', 'driver.localhost']) {
-      await open(host)
-      assert.equal((await quick()).status, 403)
+    await open('127.0.0.1')
+    assert.equal((await quick()).status, 403)
+    for (const [host,account] of [['desk4.localhost','demo03'],['driver.localhost','demo04']]) {
+      await probe.goto('http://'+host+':'+port+(host === 'driver.localhost' ? '/driver/' : '/'))
+      const login = await quick()
+      assert.equal(login.status, localDemo ? 200 : 403)
+      if (localDemo) {
+        assert.equal(login.account, account)
+        const result = await probe.evaluate(async () => {
+          const state = (await (await fetch('/api/v1/state?d1=true')).json()).data
+          const logout = await fetch('/api/v1/account/logout',{
+            method:'POST', headers:{'Content-Type':'application/json'}, body:'{}',
+          })
+          return { plate:state.demoDriverPlate, role:state.current.role, status:logout.status }
+        })
+        assert.equal(result.status, 200)
+        assert.equal(result.role, account==='demo03' ? '调度员' : '驾驶员')
+        assert.equal(result.plate, account==='demo03' ? '粤S·T0001' : undefined)
+      }
     }
-    // A fresh database has no linked mobile employee. It must still support manual driver sign-in.
+    // Manual sign-in remains available with and without the local demo switch.
     await probe.goto('http://driver.localhost:'+port+'/driver/')
     await probe.getByLabel('司机账号').fill('demo04')
     await probe.getByLabel('登录密码').fill(users.get('demo04'))
@@ -113,8 +130,8 @@ try {
     assert.equal((await (await probe.request.get('http://driver.localhost:'+port+'/api/v1/account')).json()).data.user.role,'驾驶员')
     await probe.getByRole('button',{name:'退出',exact:true}).click()
     await probe.getByLabel('司机账号').waitFor()
-    assert.equal(await probe.getByRole('button',{name:'司机一键登录'}).count(),0)
-    report.push('司机专用窗口手动登录和退出通过，无本地绑定时不显示一键登录')
+    assert.equal(await probe.getByRole('button',{name:'司机一键登录'}).count(),localDemo ? 1 : 0)
+    report.push('调度和司机窗口按主机及演示开关登录，司机手动登录和退出通过')
     await open('desk3.localhost')
     const position = new URL('/api/v1/account/workspace-login',probe.url()).href
     const denied = await probe.request.post(position,{headers:{Origin:new URL(position).origin},data:{position:'grid'}})
@@ -276,7 +293,7 @@ try {
   const links = p.locator('.account-workspaces a')
   await links.first().waitFor()
   const expected = [1,2,3,4].map(n => 'http://desk'+n+'.localhost:'+port+'/#'+(localDemo ? 'join' : 'login'))
-  expected.push('http://driver.localhost:'+port+'/driver/')
+  expected.push('http://driver.localhost:'+port+(localDemo ? '/#join' : '/driver/'))
   assert.deepEqual(await links.evaluateAll(items => items.map(item => item.href)), expected)
   await capture(p,'多端协作')
   await p.keyboard.press('Escape')
@@ -472,6 +489,20 @@ try {
     await returning.locator('button.account-primary[type=submit]').click()
     await returning.waitForURL(at('analysis'))
     await returning.locator('.top[data-end="产业中心端"]').waitFor()
+    // An operator who set a personal password must not remain available for quick sign-in.
+    for (const [host,account] of [['driver.localhost','demo04'],['desk4.localhost','demo03']]) {
+      const password = randomUUID()
+      assert.equal((await submit('login',{account,password:users.get(account)})).status(),200)
+      assert.equal((await submit('update',{currentPassword:users.get(account),password})).status(),200)
+      await submit('logout',{})
+      const latest = (await (await fetch(api)).json()).data
+      assert.ok(!latest.workspaceHosts.includes(host))
+      const url = 'http://' + host + ':' + port
+      const quick = await local.request.post(url+'/api/v1/account/workspace-login',{headers:{Origin:url},data:{}})
+      assert.equal(quick.status(),403)
+      assert.equal((await submit('login',{account,password})).status(),200)
+      await submit('logout',{})
+    }
     await local.close()
     report.push('普通登录、独立多端协作、手机输入、改密失效及恢复固定密码后登录通过')
     console.log(report.at(-1))

@@ -1,6 +1,6 @@
 import { sitePng, fillRegistrationProofs, siteProof, samplePdf } from './fixtures/registration-materials.mjs'
 // Run from the repository root after building both frontends and the Java service.
-// Requires Node 22.16+ and Playwright. Use --fresh for a new checkout or omit it to test a configured local copy.
+// Requires Node 22.16+ and Playwright. --fresh starts with an empty directory and no local staff files.
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
@@ -13,6 +13,8 @@ import { backup, DatabaseSync } from 'node:sqlite'
 import { setTimeout as wait } from 'node:timers/promises'
 
 const { chromium } = createRequire(import.meta.url)('playwright')
+const fresh = process.argv.includes('--fresh')
+const sample = name => resolve('docs', '上传样件', name)
 const source = resolve('data/dongguan.sqlite3')
 const local = join(process.env.LOCALAPPDATA || homedir(), 'WasteSupervision')
 const marker = db => 'workspace-' + createHash('sha256').update(process.cwd() + '\n' + db).digest('hex').slice(0, 12) + '.path'
@@ -48,8 +50,8 @@ const desks = [
   ['产废企业端', 'desk1', 'demo01'],
   ['处置企业端', 'desk2', 'demo05'],
   ['环境局端', 'desk3', 'demo02'],
-  ['产业中心端', 'desk4', 'demo08'],
-  ['司机移动端', 'driver', 'dg-west-driver'],
+  ['产业中心端', 'desk4', fresh ? 'demo03' : 'demo08'],
+  ['司机移动端', 'driver', fresh ? 'demo04' : 'dg-west-driver'],
 ]
 
 async function api(page, path, body, expected = 200) {
@@ -139,7 +141,7 @@ async function openDesks(context, origin) {
     assert.equal(user?.account, account, name)
     if (host === 'desk3') assert.equal(user.zone, '东莞市')
     pages.push(page)
-    console.log(name, '一键登录通过')
+    console.log(name, user.account, '一键登录通过')
   }
   assert.equal(await portal.getByRole('list', {name:'独立登录窗口'}).getByRole('link').count(),desks.length)
   assert.equal(await portal.getByRole('link',{name:/网格巡查端/}).count(),0)
@@ -236,7 +238,9 @@ async function verifyGrid([enterprise,, branch, dispatch]) {
 async function verifyRegistration(portal, branch) {
   assert.deepEqual(await api(portal, 'account/zones'), ['东莞市'])
   const suffix = String(Date.now()).slice(-8)
-  const phone = '130' + suffix, creditCode = '9144190000' + suffix, password = randomUUID()
+  const phone = fresh ? '13000000001' : '130' + suffix
+  const creditCode = fresh ? '91441900123456789X' : '9144190000' + suffix
+  const password = randomUUID()
   const button = (area, name) => area.getByRole('button', {name, exact:true})
   await portal.bringToFront()
   await portal.goto(new URL('/#login', portal.url()).href)
@@ -246,7 +250,8 @@ async function verifyRegistration(portal, branch) {
   await field('zone').waitFor()
   assert.equal(await field('zone').inputValue(), '东莞市')
   assert.ok(!await field('zone').isEditable())
-  const details = {company:'联调测试电子制造' + suffix + '有限公司', contact:'演示经办', address:'演示镇街 1 号', phone, creditCode}
+  const company = fresh ? '演示清源电子制造有限公司' : '联调测试电子制造' + suffix + '有限公司'
+  const details = {company, contact:'演示经办', address:'演示镇街 1 号', phone, creditCode}
   for (const [key,value] of Object.entries(details)) await field(key).fill(value)
   await button(dialog, '获取模拟码').click()
   const code = (await dialog.locator('.account-notice').innerText()).match(/模拟验证码 (\d{6})/)
@@ -254,7 +259,10 @@ async function verifyRegistration(portal, branch) {
   await field('code').fill(code[1])
   await field('password').fill(password)
   await field('confirm').fill(password)
-  await fillRegistrationProofs(field)
+  if (fresh) {
+    await field('license').setInputFiles(sample('01-营业执照.pdf'))
+    await field('authorization').setInputFiles(sample('02-经办人授权书.pdf'))
+  } else await fillRegistrationProofs(field)
   await field('terms').check()
   await button(dialog, '提交注册与认领').click()
   const receipt = await dialog.locator('.account-badge').innerText()
@@ -289,22 +297,56 @@ async function verifyRegistration(portal, branch) {
   return { credentials: { account: creditCode, password }, companyId: user.companyId }
 }
 
+const desk = (page, kind) => page.locator('.ww-desk[data-water-kind="' + kind + '"]:visible')
+async function openLedger(page, kind) {
+  await page.bringToFront()
+  await page.goto(new URL('/ims/#water/' + kind, page.url()).href)
+  await page.reload()
+  await desk(page, kind).waitFor()
+}
+
+// Real sample PDFs can require inspection before approval or reconciliation.
+async function reviewSamples(branch, kind, id) {
+  const pending = find(await state(branch), id).files.filter(f => !f.supersededBy && f.verification === '待核验')
+  for (const file of pending) {
+    await openLedger(branch, kind)
+    const list = desk(branch, kind)
+    await list.locator('input[type=search]').fill(id)
+    const row = list.locator('[data-water-row="' + id + '"]')
+    await row.getByRole('button', { name:'材料待核实', exact:true }).click()
+    const original = branch.locator('.ww-file:visible').filter({ hasText:file.name })
+    await original.getByRole('button', { name:'核验原件', exact:true }).click()
+    const form = branch.locator('#editor')
+    await form.locator('[name=decision]').selectOption('核验通过')
+    await form.locator('[name=note]').fill('已核对虚构演示样件的单位、用途和内容')
+    const [response] = await Promise.all([
+      branch.waitForResponse(r => new URL(r.url()).pathname === '/api/v1/action'),
+      form.locator('button[type=submit]').click(),
+    ])
+    assert.equal(response.status(), 200)
+    const verified = await state(branch)
+    assert.equal(find(verified, id).files.find(f => f.id === file.id).verification, '核验通过')
+    lastDesk = branch
+    lastVersion = verified.version
+    console.log('环境局核验演示样件通过', file.name)
+  }
+}
+
 // Continue with the company just admitted, never a pre-approved plan from the seed.
 async function verifyAnnualPlan(enterprise, receiver, branch, registration) {
   await enterprise.bringToFront()
   await api(enterprise, 'account/logout', {})
-  const { user } = await api(enterprise, 'account/login', registration.credentials)
+  await enterprise.goto(new URL('/#login', enterprise.url()).href)
+  const login = enterprise.locator('dialog[open] form')
+  await login.locator('[name=account]').fill(registration.credentials.account)
+  await login.locator('[name=password]').fill(registration.credentials.password)
+  await login.locator('button[type=submit]').click()
+  await enterprise.locator('.moduleNav .nav-link[aria-current]').waitFor()
+  const { user } = await api(enterprise, 'account')
   assert.equal(user.companyId, registration.companyId)
   const destination = (await api(receiver, 'account')).user.company
   const waterType = '清洗废水'
   const year = (await state(enterprise)).today.slice(0, 4)
-  const desk = (page, kind) => page.locator('.ww-desk[data-water-kind="' + kind + '"]:visible')
-  async function open(page, kind) {
-    await page.bringToFront()
-    await page.goto(new URL('/ims/#water/' + kind, page.url()).href)
-    await page.reload()
-    await desk(page, kind).waitFor()
-  }
   async function edit(page, kind, id, label, fill) {
     const list = desk(page, kind)
     if (id) await list.locator('input[type=search]').fill(id)
@@ -324,7 +366,7 @@ async function verifyAnnualPlan(enterprise, receiver, branch, registration) {
     return result.data
   }
   async function approve(kind, title, fill, purpose) {
-    await open(enterprise, kind)
+    await openLedger(enterprise, kind)
     const saved = await edit(enterprise, kind, '', '新增' + title, fill)
     const draft = saved.data.dossiers.find(r => r.kind === kind && r.companyId === user.companyId)
     assert.equal(draft?.status, '草稿', title)
@@ -332,15 +374,16 @@ async function verifyAnnualPlan(enterprise, receiver, branch, registration) {
     if (kind === 'filing') assert.ok(draft.files.some(f => f.purpose === '营业执照' && f.verification === '核验通过'))
     if (purpose) await edit(enterprise, kind, id, '上传材料', async form => {
       await form.locator('[name=purpose]').selectOption(purpose)
-      await form.locator('[name=attachment]').setInputFiles({
+      await form.locator('[name=attachment]').setInputFiles(fresh ? sample(kind === 'filing' ? '03-环评批复.pdf' : '04-转移合同.pdf') : {
         name: purpose + '.pdf', mimeType: 'application/pdf', buffer: samplePdf(purpose),
       })
     })
     await edit(enterprise, kind, id, '提交')
+    if (fresh && purpose) await reviewSamples(branch, kind, id)
     const contract = kind === 'agreement'
     const approver = contract ? receiver : branch
     assert.ok(find(await state(approver), id)?.mine, title + '未进入审批人待办')
-    await open(approver, kind)
+    await openLedger(approver, kind)
     await edit(approver, kind, id, contract ? '确认签约' : '审核通过')
     const approved = find(await state(enterprise), id)
     assert.equal(approved.status, contract ? '合同有效' : '通过审核')
@@ -444,8 +487,11 @@ async function submit(page, id, label, values = {}) {
   if (label === '确认派车') {
     const options = await editor.locator('[name=plate] option').allTextContents()
     assert.ok(options.some(text=>text.includes(values.plate) && text.includes('司机演示窗口')))
+    assert.equal(await editor.locator('[name=plate]').inputValue(), values.plate, '应预选司机窗口的可用车辆')
+    assert.equal(await editor.locator('.dispatch-routes button[aria-pressed=true]').getAttribute('data-plate'), values.plate)
   }
   for (const [key, value] of Object.entries(values)) {
+    if (label === '确认派车' && key === 'plate') continue // Confirm the real default without selecting it in the test.
     const field = editor.locator('[name="' + key + '"]')
     if (key === 'attachment') {
       await field.setInputFiles(value)
@@ -489,14 +535,24 @@ async function verifyPickup([enterprise, receiver, branch, dispatcher, driver], 
   await submit(enterprise, id, '确认提交')
   await submit(receiver, id, '受理收运')
   const queue = await state(dispatcher)
-  assert.ok(find(queue, id)?.canDispatch, '产业中心应能派车')
+  const dispatchTask = find(queue, id)
+  assert.equal(dispatchTask.status, '待调度')
+  assert.ok(dispatchTask.mine, '产业中心应能派车')
+  if (fresh) {
+    assert.equal(queue.current.role, '调度员')
+    assert.ok(!dispatchTask.canDispatch, '平台调度员使用自身岗位，无需借用其他账号')
+  } else assert.ok(dispatchTask.canDispatch, '原库保留专用调度授权')
   const actor = (await api(driver, 'account')).user
-  const vehicle = queue.data.vehicles.find(row => row.driver === actor.name && queue.dispatchPlates.includes(row.plate))
+  assert.equal(actor.company, plan.destination)
+  const vehicle = queue.data.vehicles.find(row => row.driver === actor.name && row.plate === queue.demoDriverPlate)
   assert.ok(vehicle, '没有与已登录驾驶员匹配的授权车辆')
-  assert.equal(queue.demoDriverPlate,vehicle.plate)
+  if (fresh) assert.equal(vehicle.plate, '粤S·T0001')
+  else assert.ok(queue.dispatchPlates.includes(vehicle.plate))
+  console.log('司机窗口匹配', vehicle.plate)
   await submit(dispatcher, id, '确认派车', { plate: vehicle.plate })
   const assigned = find(await state(driver), id)
   assert.equal(assigned?.manifestNo, id)
+  assert.equal(assigned.plate, vehicle.plate)
   assert.equal(assigned.pickupStage, '待接单')
   await submit(driver, id, '确认接单')
   const report = {type:'车辆故障', day:before.today, time:'14:15', location:'演示站点', note:'模拟仪表提示，已停靠检查'}
@@ -534,7 +590,7 @@ async function verifyPickup([enterprise, receiver, branch, dispatcher, driver], 
   assert.equal(measured.verifiedType, waterType)
   assert.equal(measured.preWeigh, undefined)
   assert.equal(measured.afterWeight, undefined)
-  await submit(driver, id, '上传现场影像', { attachment: {
+  await submit(driver, id, '上传现场影像', { attachment: fresh ? sample('05-现场影像.png') : {
     name: '现场影像.png', mimeType: 'image/png',
     buffer: siteProof(),
   } })
@@ -545,15 +601,16 @@ async function verifyPickup([enterprise, receiver, branch, dispatcher, driver], 
   await submit(receiver, id, '确认整车接收', { actual: 1.7, sourceLabel: '演示到厂地磅' })
   await submit(receiver, id, '开始处理')
   await submit(receiver, id, '登记处理结果', { disposed: 1.6, discharge: '未排放', destinationAfter: '厂内回用' })
-  const proof = await submit(receiver, id, '回传处置凭证', { attachment: {
+  const proof = await submit(receiver, id, '回传处置凭证', { attachment: fresh ? sample('06-处置凭证.pdf') : {
     name: '模拟处置凭证.pdf', mimeType: 'application/pdf', buffer: samplePdf('模拟处置凭证'),
   } })
   const receipt = find(proof, id)?.receipt
+  assert.ok(receipt)
+  if (fresh) await reviewSamples(branch, 'pickup', id)
   const monitored = find(await state(dispatcher), id)
   assert.equal(monitored.files?.length || 0, 0)
   assert.ok(monitored.evidence.photo && monitored.evidence.proofAt && monitored.evidence.closed,
-    '运维岗仅查看凭证状态，不能将无附件阅读权误判为未上传')
-  assert.ok(receipt)
+    '产业中心仅查看凭证状态，不能将无附件阅读权误判为未上传')
   if (process.argv.includes('--batch')) {
     for (const page of [receiver,enterprise]) {
       await page.bringToFront()
@@ -624,23 +681,14 @@ async function verifyWindows(context, origin, sourceCompanies) {
   assert.deepEqual(errors, [])
 }
 
-// A new checkout can exercise all five roles without copying local staff or a user database.
-if (process.argv.includes('--fresh')) {
-  const { withCollaboration } = await import('./fixtures/pc-collaboration.mjs')
-  await withCollaboration(async ({ context, origin, api: fixtureApi }) => {
-    await fixtureApi('account/logout', {})
-    await verifyWindows(context, origin, 50)
-  }, { west: true })
-} else {
-  await verifyLocalCopy()
-}
+await verifyCollaboration()
 
-async function verifyLocalCopy() {
+async function verifyCollaboration() {
   const dir = await mkdtemp(join(tmpdir(), 'waste-dongguan-check-'))
   let server, browser
   try {
     const db = join(dir, 'test.sqlite3')
-    const sourceCompanies = await prepare(dir, db)
+    const sourceCompanies = fresh ? 50 : await prepare(dir, db)
     const jar = process.env.WASTE_TEST_JAR || 'backend/waste-bootstrap/target/waste-bootstrap.jar'
     server = spawn('java', ['-jar', jar, '--server.address=127.0.0.1', '--server.port=0',
       '--waste.initial-dir=' + dir, '--waste.db=' + db, '--waste.demo-logins=true',
