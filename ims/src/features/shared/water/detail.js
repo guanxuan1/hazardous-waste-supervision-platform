@@ -5,6 +5,7 @@ import { paperControls } from './papers.js'
 import { btn, esc, fmt, kv, tag } from '../../../components/operations/ui.js'
 import { approvedProfiles, editable, isManifest, missingFiles, nextStep } from './records.js'
 import { documents, uploadFile } from './files.js'
+import { displayName } from '../display'
 
 export const fields = {
   id: '单据编号', status: '状态', company: '产废企业', companyId: '企业编号', zone: '辖区', address: '收运地址',
@@ -46,6 +47,7 @@ export function value(r, key) {
       (key === 'verifiedType' && v === r.waterType) ||
       (key === 'waterType' && (r.items?.length || r.planLines?.length || r.waterTypes?.length))) return ''
   if (key === 'volumeChecked') return v ? '已核对' : '未登记罐容，仅核载'
+  if (key === 'company' || key === 'destination') return displayName(v)
   if (typeof v === 'boolean') return v ? '是' : '否'
   if (key === 'planLines') return v.map(l => [l.waterType,
     l.amount == null ? '计划量待填' : '计划 ' + l.amount + ' 吨',

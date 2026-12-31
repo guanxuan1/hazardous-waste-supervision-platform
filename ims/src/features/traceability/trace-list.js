@@ -1,6 +1,7 @@
 import { btn, fmt, link, table, tag } from '../../components/operations/ui.js'
 import { waterDetail } from '../shared/water/detail.js'
 import { variance } from './water-trace'
+import { displayName } from '../shared/display'
 
 const tonnes = value => value == null ? '—' : fmt(value)
 
@@ -17,13 +18,13 @@ export default function renderList(c, rows) {
     columns: [
       ['联单号', 'manifest'],
       ['批次号', 'batchNo'],
-      ['产废企业', 'company'],
+      ['产废企业', r => displayName(r.company)],
       ['废水类别', 'waterType'],
       ['申请量 (吨)', r => tonnes(r.amount)],
       ['本站实测 (吨)', r => tonnes(r.handover ?? r.verifiedAmount)],
       ['现场偏差 (吨)', r => tonnes(variance(r))],
       ['车次号', 'tripNo'],
-      ['处置企业', 'destination'],
+      ['处置企业', r => displayName(r.destination)],
       ['接收编号', 'receiveId'],
       ['处理回执', 'receipt'],
       ...(c.role === '驾驶员' ? [] : [['对账状态', 'billing']]),

@@ -45,9 +45,9 @@
     outline-offset: 2px;
   }
   :is(.vf-flow, .vf-rules) {
-    background: var(--sv-base);
+    background: #10242d;
     border: var(--sv-edge);
-    border-radius: var(--sv-radius);
+    border-radius: 0;
     min-width: 0;
   }
   h2,
@@ -63,7 +63,7 @@
   }
   .vf-flow {
     padding: 15px 20px 13px;
-    background: linear-gradient(104deg, #122b32, #0f202a 57%, #10232e);
+    background: #10242d;
   }
   .vf-head,
   .vf-head h2,
@@ -114,7 +114,7 @@
   .vf-head .vf-choose {
     flex: none;
     min-height: 37px;
-    border-radius: 9px;
+    border-radius: 4px;
     padding: 6px 12px;
     background: #163e40;
     color: var(--mint);
@@ -141,7 +141,7 @@
     margin: 12px 0 6px;
     padding: 6px 12px;
     background: #091922a8;
-    border-radius: 9px;
+    border-radius: 0;
     color: var(--muted);
     font-size: 13px;
     div {
@@ -192,7 +192,7 @@
     position: relative;
     gap: 4px;
     padding: 9px 3px 10px;
-    border-radius: 10px;
+    border-radius: 0;
     text-align: center;
     &:not(:last-child)::after {
       content: '';
@@ -201,7 +201,7 @@
       left: calc(50% + var(--node) / 2 + 7px);
       width: calc(100% - var(--node) - 14px);
       height: 2px;
-      background: linear-gradient(90deg, color-mix(in srgb, var(--tint) 75%, transparent), #41616e);
+      background: color-mix(in srgb, var(--tint) 55%, #41616e);
     }
     &:not(:first-child)::before {
       content: '';
@@ -223,7 +223,7 @@
       background: #bfd4ff08;
     }
     &[aria-pressed='true'] {
-      background: linear-gradient(0deg, color-mix(in srgb, var(--tint) 12%, transparent), transparent);
+      background: color-mix(in srgb, var(--tint) 10%, #10242d);
       box-shadow: inset 0 -2px var(--tint);
     }
   }
@@ -235,7 +235,7 @@
     color: #09212a;
     border-radius: 50%;
     background: var(--tint);
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--tint) 12%, transparent);
+    box-shadow: none;
     .glyph {
       stroke-width: 2.5;
     }
@@ -252,14 +252,14 @@
     z-index: 5;
     background: #152f39;
     border: 1px solid #486776;
-    border-radius: 10px;
+    border-radius: 4px;
     padding: 10px 13px;
 
     font-size: 13px;
     font-weight: 400;
     line-height: 1.65;
     color: #ecfbff;
-    box-shadow: 0 8px 28px #0006;
+    box-shadow: none;
     text-align: left;
     overflow-wrap: anywhere;
     pointer-events: none;
@@ -297,7 +297,7 @@
   }
   .vf-stages {
     background: #0c1b24a8;
-    border-radius: var(--sv-radius) 0 0 var(--sv-radius);
+    border-radius: 0;
     border-right: 1px solid var(--rule);
     display: grid;
     padding: 12px;
@@ -448,9 +448,9 @@
       color: var(--tint);
       background: color-mix(in srgb, var(--tint) 9%, transparent);
       border-radius: 7px;
-      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tint) 22%, transparent);
+      box-shadow: none;
       &:enabled:hover {
-        box-shadow: inset 0 0 0 1px var(--tint);
+        box-shadow: none;
       }
       b {
         font-weight: 600;

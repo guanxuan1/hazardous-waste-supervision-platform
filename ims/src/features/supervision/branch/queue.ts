@@ -1,6 +1,7 @@
 import type { Registration } from '../../../../../frontend/src/components/account/registrationApi'
 import { applications, deadline, latest, overdue, type Application } from '../../workspace/water-tasks'
 import type { Company, Row } from '../api/supervision.api'
+import { displayName } from '../../shared/display'
 
 type Intake = Registration | NonNullable<Company['registration']>
 
@@ -21,12 +22,12 @@ const labels: Record<string, string> = {
 }
 export function cases(rows: Row[], requests: Intake[]): Case[] {
   const intake = requests.map((r): Case => ({
-    id: r.id, company: r.company, kind: 'registration', title: r.kind, status: r.status,
+    id: r.id, company: displayName(r.company) as string, kind: 'registration', title: r.kind, status: r.status,
     date: r.reviewedAt || r.submittedAt, mine: r.status === '审核中', late: false, due: '',
     task: r.status === '审核中' ? '入驻审核' : '', owner: '审批员', record: r,
   }))
   const water = applications(rows).map((r: WaterRow): Case => ({
-    id: r.id, company: r.company, kind: r.kind, title: r.legacyPickup && r.status === '已接收'
+    id: r.id, company: displayName(r.company) as string, kind: r.kind, title: r.legacyPickup && r.status === '已接收'
       ? (r.billing === '已确认' || r.evidence?.closed ? '历史收水联单' : '历史收水补录')
       : labels[r.kind] || r.kind,
     status: r.status, date: latest(r)?.time || r.date || '', mine: !!r.mine, late: overdue(r), due: deadline(r),

@@ -5,26 +5,59 @@ import type { View } from '../operations'
 import { useWorkspace } from '../stores/workspace'
 import { branchChain, type ChainStep } from './chain'
 import { dateLabel, type Case, type WaterRow } from './queue'
+import { displayName } from '../../shared/display'
 
 const labels = { done: '已完成', pending: '待办理', unknown: '缺少记录', current: '办理中', blocked: '待处理' }
 const mass = (amount?: number) => amount == null ? '未登记' : amount + ' 吨'
 
+const progressGroups = [
+  ['入驻与环保审核', 0, 2],
+  ['基本信息与合同', 2, 4],
+  ['年度计划审批', 4, 5],
+  ['收运申请', 5, 6],
+  ['受理派车与司机接单', 6, 8],
+  ['到场核量与现场影像', 8, 11],
+  ['运输与整车接收', 11, 13],
+  ['处理凭证与企业对账', 13, 16],
+] as const
+
+function compactSteps(steps: ChainStep[]) {
+  return progressGroups.map(([title, start, end]) => {
+    const group = steps.slice(start, end)
+    const active = group.find(step => step.state === 'blocked' || step.state === 'current')
+    const missing = group.find(step => step.state === 'unknown')
+    const done = group.every(step => step.state === 'done')
+    const anchor = active || missing || group.find(step => step.state === 'pending') || group[group.length - 1]
+    const owners = [...new Set(group.map(step => step.owner).filter(Boolean))]
+    return {
+      ...anchor,
+      title,
+      state: active?.state || (missing ? 'unknown' : done ? 'done' : 'pending'),
+      detail: active?.detail || missing?.detail || (done ? group[group.length - 1]?.detail : anchor?.detail) || '待前序环节完成',
+      owner: active?.owner || owners.join('、'),
+      id: active?.id || group.find(step => step.id)?.id,
+      kind: active?.kind || group.find(step => step.kind)?.kind,
+    }
+  })
+}
+
 function Steps({ steps, item }: { steps: ChainStep[]; item: Case }) {
   const [picked, pick] = useState<number>()
-  const first = steps.findIndex(s => s.state === 'blocked' || s.state === 'current')
-  const last = steps.map(s => s.state).lastIndexOf('done')
+  const compacted = compactSteps(steps)
+  const first = compacted.findIndex(s => s.state === 'blocked' || s.state === 'current')
+  const last = compacted.map(s => s.state).lastIndexOf('done')
   const cursor = picked ?? (first < 0 ? Math.max(last, 0) : first)
-  const current = steps[cursor]
+  const current = compacted[cursor]
   if (!current) return null
   const canOpen = current.id && current.id !== item.id && current.kind && current.kind !== 'registration'
   return <section className="br-journey">
     <header>
       <h4>全流程进度</h4>
-      <span>已完成 <strong>{steps.filter(s => s.state === 'done').length}</strong> / {steps.length}</span>
+      <span>已完成 <strong>{compacted.filter(s => s.state === 'done').length}</strong> / {compacted.length}</span>
       <div className="br-key"><i/>完成<i/>办理中<i/>待处理<i/>缺少记录</div>
     </header>
     <ol className="br-chain">
-      {steps.map((s, i) => <li key={s.title} data-state={s.state}>
+      {compacted.map((s, i) => <li key={s.title} data-state={s.state}>
         <button onClick={() => pick(i)} aria-pressed={i === cursor}
           aria-label={s.title + '，' + labels[s.state]} title={s.detail}>
           <span>{s.state === 'done' ? <Icon name="CheckCheck" size={15}/> : String(i + 1).padStart(2, '0')}</span>
@@ -65,7 +98,7 @@ function Facts({ item }: { item: Case }) {
   let pairs: [string, string | undefined][] = [['最近更新', dateLabel(item.date)]]
   if ('name' in row) {
     if (row.kind === 'pickup') {
-      pairs = [['废水类别', row.waterType], ['接收单位', row.destination], ['申请量', mass(row.amount)]]
+      pairs = [['废水类别', row.waterType], ['接收单位', displayName(row.destination) as string], ['申请量', mass(row.amount)]]
       const measured = row.collected ?? row.verifiedAmount
       if (measured != null) pairs.push(['本站实测量', mass(measured)])
       if (row.tripNo) pairs.push(['车次号', row.tripNo])
@@ -74,7 +107,7 @@ function Facts({ item }: { item: Case }) {
       if (row.billingAmount != null) pairs.push(['本站对账量', mass(row.billingAmount)])
     } else {
       if (row.parent) pairs.push(['上游单号', row.parent])
-      if (row.destination) pairs.push(['接收单位', row.destination])
+      if (row.destination) pairs.push(['接收单位', displayName(row.destination) as string])
       if (row.year) pairs.push(['计划年度', String(row.year)])
     }
   } else {
@@ -104,7 +137,7 @@ export function CaseDetail({ item, context: c, registrations }: Props) {
   return <section className="br-detail" data-id={item.id}>
     <header>
       <div><span>{item.title}</span><code>{item.id}</code><em>{item.status}</em></div>
-      <h3>{item.company}</h3>
+      <h3>{displayName(item.company)}</h3>
     </header>
     <div className="br-next" data-mine={item.mine}>
       <Icon name={item.mine ? 'ClipboardCheck' : 'Route'} size={23}/>

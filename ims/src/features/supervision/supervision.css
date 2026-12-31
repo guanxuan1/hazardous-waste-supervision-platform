@@ -1,10 +1,10 @@
 /* Keep the ten supervision pages independent of the other workbench themes. */
 .fleet-shell[data-feature='supervision'] .fleet-desk .lg-work {
   --sv-edge: 1px solid #29414c;
-  --sv-base: linear-gradient(112deg, #11242c, #0e1c26);
+  --sv-base: #10242b;
   --sv-text: #effafb;
   --sv-muted: #aac2cd;
-  --sv-radius: 15px;
+  --sv-radius: 6px;
   gap: var(--gap);
 
   .kpis {
@@ -32,7 +32,7 @@
     }
     &:is(:hover, :focus-visible, [aria-current]) {
       border-color: var(--accent);
-      background: linear-gradient(115deg, color-mix(in srgb, var(--accent) 12%, #10242b), #10222a);
+      background: color-mix(in srgb, var(--accent) 10%, #10242b);
     }
     &[aria-current] {
       box-shadow: inset 0 -2px var(--accent);

@@ -33,7 +33,7 @@ describe('按授权单据还原废水进度', () => {
     for (const row of [registration, ...dossiers]) {
       const chain = branchChain(row, dossiers, [registration])
       expect(chain.map(step => step.title)).toEqual([
-        '企业注册', '环保审核', '基本信息报备', '合同签订', '年度计划审批', '收运申请与资质核验', '受理与派车',
+        '企业注册', '环保审核', '基本信息报备', '合同签订', '年度计划审批', '收运申请', '受理与派车',
         '司机接单', '到达现场', '核验废水类别与水量', '上传现场影像', '运输', '整车接收', '处理登记',
         '处置凭证与回执', '企业确认对账',
       ])
@@ -79,9 +79,9 @@ describe('按授权单据还原废水进度', () => {
       .toMatchObject({ state: 'blocked', owner: '企业经办人', detail: expect.stringContaining('补附件') })
     expect(current({ ...annual, status: '审核中' })).toEqual([['年度计划审批', '审批员']])
     expect(current({ ...pickup, status: '草稿', withdrawnAt: '09:00', submissionReceipt: 'YW-4-1' }))
-      .toEqual([['收运申请与资质核验', '企业经办人']])
+      .toEqual([['收运申请', '企业经办人']])
     expect(current({ ...pickup, status: '待定性暂存/核查', taskRole: '审批员', taskLabel: '核查定性' }))
-      .toEqual([['收运申请与资质核验', '审批员']])
+      .toEqual([['受理与派车', '产业中心']])
     expect(current({ ...pickup, status: '处理中心确认', taskRole: '处置员', taskLabel: '回复作业时间' }))
       .toEqual([['受理与派车', '处置员']])
   })

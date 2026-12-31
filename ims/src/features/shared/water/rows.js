@@ -2,6 +2,7 @@ import { btn, esc, fmt } from '../../../components/operations/ui.js'
 import { actions } from './actions.js'
 import { waterDetail } from './detail.js'
 import { editable, missingFiles, nextStep } from './records.js'
+import { displayName } from '../display'
 
 const join = (...values) => values.filter(Boolean).join(' · ')
 const tons = (n, digits = 3) => n == null ? '待登记' : fmt(n, digits) + ' 吨'
@@ -57,11 +58,11 @@ function progress(r, profile, driver) {
 
 export function rowHTML(c, row, profile, manifest, outlet = false) {
   const number = manifest && row.manifestNo ? row.manifestNo : row.id
-  const sub = join(row.legacyPickup && row.status === '已接收' && '历史联单', manifest && row.manifestNo && row.manifestNo !== row.id && row.id, row.destination || row.zone)
+  const sub = join(row.legacyPickup && row.status === '已接收' && '历史联单', manifest && row.manifestNo && row.manifestNo !== row.id && row.id, displayName(row.destination) || row.zone)
   const [main, ...rest] = dataLines(row, manifest, outlet)
   return '<article role="listitem" class="ww-grid ww-row" data-water-row="' + esc(row.id) + '">' +
     '<div class="ww-object">' + btn(esc(number), () => waterDetail(c, row), 'ww-number') +
-    line(row.company, 'strong') + line(sub, 'small') + '</div>' +
+    line(displayName(row.company), 'strong') + line(sub, 'small') + '</div>' +
     '<div class="ww-data">' + line(main, 'strong') + rest.map((v) => line(v, 'small')).join('') + '</div>' +
     progress(row, profile, c.role === '驾驶员') + actions(c, row, profile, manifest || outlet) + '</article>'
 }

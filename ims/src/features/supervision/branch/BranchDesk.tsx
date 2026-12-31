@@ -8,18 +8,19 @@ import type { View } from '../operations'
 import { useWorkspace } from '../stores/workspace'
 import { CaseDetail } from './CaseDetail'
 import { cases, dateLabel, filters, matches, type Filter } from './queue'
+import { displayName } from '../../shared/display'
 import './branch-desk.css'
 
 const shortcuts = [
   ['filing', '准入审核', 'Building2'],
   ['change', '变更审核', 'PencilLine'], ['closure', '注销审核', 'Building2'],
   ['agreement', '转移合同', 'FileCheck2'], ['annual', '计划审批', 'CalendarDays'],
-  ['pickup', '收运核查', 'ScanLine'], ['manifest', '收水联单', 'ClipboardList'],
+  ['manifest', '收水联单', 'ClipboardList'],
 ]
 const bureauFormUrl = '/ims/assets/templates/bureau-water-form.xlsx'
 const badges: [Filter, string, string][] = [
   ['mine', '待我办理', 'ClipboardCheck'], ['late', '超时事项', 'TriangleAlert'],
-  ['pickup', '收运申请', 'Droplets'], ['done', '已对账', 'CheckCheck'],
+  ['done', '已对账', 'CheckCheck'],
 ]
 const tabs: Filter[] = ['all', 'mine', 'pending', 'late']
 const size = 6
@@ -68,11 +69,6 @@ export function BranchDesk({ context: c, onRisk }: View & { onRisk: () => void }
   const risks = c.data.alerts.filter(a => a.status !== '已办结').length
   return <section className="branch-desk" aria-label="环境局工作台">
     <header className="br-hero">
-      <div className="br-heading">
-        <div><Icon name="ShieldCheck" size={16}/>环境局端<i/>{c.demoJurisdiction || c.current.zone}<i/>{c.role}</div>
-        <h1>零散废水监管</h1>
-        <span>业务日 {c.today}　·　辖区企业 {c.data.companies.length} 家</span>
-      </div>
       <div className="br-metrics">
         {badges.map(([key, title, icon]) => <button key={key} type="button" aria-pressed={filter === key}
           onClick={() => choose(filter === key ? 'all' : key)}>
@@ -128,7 +124,7 @@ export function BranchDesk({ context: c, onRisk }: View & { onRisk: () => void }
         <div className="br-cases">
           {visible.map(r => <button className="br-row" data-id={r.id} key={r.id} aria-pressed={active?.id === r.id}
             onClick={() => focusRow(r.id)}>
-            <span><strong>{r.company}</strong><em data-tone={r.late ? 'late' : r.mine ? 'mine' : r.task ? 'doing' : ''}>
+            <span><strong>{displayName(r.company)}</strong><em data-tone={r.late ? 'late' : r.mine ? 'mine' : r.task ? 'doing' : ''}>
               {r.late && '超时 · '}{r.mine ? r.task : r.status}</em></span>
             <span><b>{r.title}</b><code>{r.id}</code><time>{dateLabel(r.date).slice(5,10)}</time></span>
           </button>)}

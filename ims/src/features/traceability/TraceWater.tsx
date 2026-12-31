@@ -6,6 +6,7 @@ import type { View } from '../supervision/operations'
 import { applications, applicationTypes, type Application } from '../workspace/water-tasks'
 import './trace-water.css'
 import { canVisit } from '../../router/audience'
+import { displayName } from '../shared/display'
 
 function label(row: Application) {
   return isManifest(row) ? '收水联单' : applicationTypes[row.kind]
@@ -101,7 +102,7 @@ export function TraceWater({ context }: View) {
                 <button type="button" key={r.id} onClick={() => open(r.kind, r.id)}>
                   <span>
                     <strong>{label(r)} · {r.manifestNo || r.id}</strong>
-                    <small>{[r.company, r.manifestNo && '申请 ' + r.id, r.destination].filter(Boolean).join(' · ')}</small>
+                    <small>{[displayName(r.company), r.manifestNo && '申请 ' + r.id, displayName(r.destination)].filter(Boolean).join(' · ')}</small>
                   </span>
                   <span>{r.status}</span><Icon name="ChevronRight" size={15} />
                 </button>

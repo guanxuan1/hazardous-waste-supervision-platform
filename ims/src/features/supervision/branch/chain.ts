@@ -31,7 +31,7 @@ export type ChainStep = {
 const enterprise = '企业经办人', branch = '审批员', center = '处置员', driver = '驾驶员'
 const steps = [
   ['企业注册', enterprise], ['环保审核', branch], ['基本信息报备', enterprise], ['合同签订', enterprise],
-  ['年度计划审批', branch], ['收运申请与资质核验', enterprise], ['受理与派车', '产业中心'],
+  ['年度计划审批', branch], ['收运申请', enterprise], ['受理与派车', '产业中心'],
   ['司机接单', driver], ['到达现场', driver], ['核验废水类别与水量', driver], ['上传现场影像', driver],
   ['运输', driver], ['整车接收', center], ['处理登记', center], ['处置凭证与回执', center], ['企业确认对账', enterprise],
 ]
@@ -163,24 +163,25 @@ function transport(r: Document, route: ChainStep[]) {
     set(request, 'blocked', info(requested, status, r.returnReason, status === '退回修改' ? '补正重提' : ''))
     return
   }
-  const review = status === '待定性暂存/核查' || taskRole === branch ||
-    ((confirmed || onSite || !!r.requestedAt) && !departed && (e?.determined === false || e?.permitted === false))
-  if (review) {
-    set(request, 'current', info(requested, taskLabel || (e?.determined ? '核验资质' : '核查定性')), branch)
-  } else if (status === '草稿') {
-    set(request, 'current', info(r.id, r.withdrawnAt ? '已撤回' : '', taskLabel || '发起核查'), taskRole || enterprise)
+  // The environmental bureau no longer has a manual pickup-audit step. The
+  // service still exposes preflight failures so a missing permit cannot be
+  // mistaken for a ready-to-dispatch request.
+  const submitted = !!r.requestedAt || status === '待定性暂存/核查' || confirmed || onSite || departed
+  if (status === '草稿') {
+    set(request, 'current', info(r.id, r.withdrawnAt ? '已撤回' : '', taskLabel || '发起收运申请'),
+      taskRole === branch ? enterprise : taskRole || enterprise)
     return
-  } else if (confirmed || onSite || departed) {
+  } else if (submitted) {
     if (e?.determined && e.permitted) set(request, 'done', info(requested, '已核定并核验资质'))
-    else set(request, 'unknown', info(requested, '缺少有效定性或资质核验记录'))
+    else set(request, preflight.length ? 'blocked' : 'unknown', info(requested, preflight.join('、') || '等待系统资质校验'), '产业中心')
   } else {
     set(request, 'unknown', info(requested, status))
     return
   }
   if (!onSite && !departed) {
-    if (!review) set(dispatch, preflight.length ? 'blocked' : 'current',
+    set(dispatch, preflight.length ? 'blocked' : 'current',
       info(r.workDay, r.workSlot, r.repliedAt, preflight.join('、') || taskLabel || status),
-      taskRole || dispatch.owner)
+      taskRole === branch ? dispatch.owner : taskRole || dispatch.owner)
     return
   }
 
@@ -193,7 +194,7 @@ function transport(r: Document, route: ChainStep[]) {
   const accepted = r.acceptedAt || r.events?.find(event => event.action === '驾驶员接单')?.time
   const arrived = r.arrivedAt || r.events?.find(event => event.action === '驾驶员到达')?.time
   const advance = (step: ChainStep, action: string) => {
-    if (!review) set(step, preflight.length ? 'blocked' : 'current', preflight.join('、') || action)
+    set(step, preflight.length ? 'blocked' : 'current', preflight.join('、') || action)
   }
   if (onSite && stage === '待接单') return advance(accept, '待驾驶员确认接单')
   if (accepted || stage === '已接单') set(accept, 'done', info(r.driver, accepted, '已接单'))
