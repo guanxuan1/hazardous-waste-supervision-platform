@@ -1,5 +1,15 @@
 # HTTP API v1
 
+## 司机移动端
+
+- `POST /api/v1/account/sms` 的 `purpose=driver` 接收 `name`、`company`、`phone`，返回模拟短信的 `ticket`、`code`、`seconds` 和 `simulated`。验证码 5 分钟有效，校验后作废。凭证与姓名、单位、手机号和用途绑定，保存在服务进程内。模拟短信不会授予账号权限。
+- `POST /api/v1/account/driver-login` 提交上述三项身份信息、`ticket`、`code`、`account` 和 `password`。本机司机窗口可将相同的验证码和身份字段提交给 `account/workspace-login`，沿用窗口绑定。平台已绑定员工手机号时还须一致。原账号密码登录和一键登录保持可用。
+- `GET /api/v1/state?d1=true` 中，司机以本人 `people[].id` 送审。向 `POST /api/v1/driver/qualification` 发送标准命令，携带 `version`、`key=people`、`id`、`action=submitDriverQualification`。字段为 `identityNo`、`licenseName`、`licenseNo`、`vehicleType`、`issued`、`licenseStart`、`longTerm`（是或否）、`licenseEnd`（长期有效时免填）、`certificateNo`、`category`、`certificateStart`、`certificateEnd` 和三张图片 `licenseFront`、`licenseBack`、`certificate`。每张图片传 `{name,dataURL}`，限 PNG、JPEG，单张不超过 1 MiB。只使用虚构证件。
+- 司机与有权限的审核员通过 `people[].driverReview` 取得送审编号 `id`、状态、有效期、提交时间及审核结果。待审时，辖区审批员或平台管理员通过 `GET /api/v1/driver/qualification/{personId}/{applicationId}` 核对原件。通过 `POST /api/v1/action?d1=true` 提交 `key=people`、人员 `id`、当前 `version`、`action=reviewDriverQualification`，字段为 `applicationId`、`decision`（通过审核或退回补正）、`note`，通过须 `checked=true`。审核通过按两证较早到期日更新档案，保留原启停状态。退回后可重新提交，旧审核号失效。
+- 首次升级时通过 `CREATE TABLE IF NOT EXISTS driver_applications` 建立原件表。原件和个人证件号码保存在本地 SQLite，普通快照不返回。送审、人员摘要和版本同一事务提交。旧版回退时保留新增表和原有数据，恢复到升级前状态需使用升级前的整库备份。此本机开发环境未接入外部短信、证件 OCR 或生产级证件保管服务。
+- `dossiers` 的 `arrivePickup`、`factoryArrival` 可提交 `position: {latitude, longitude}`（数值，WGS84）、`match`（地点相符或地点不符）和 `exception`。缺定位时由司机人工核对，地点不符须填异常说明。服务端将到站登记写入 `siteCheckIn`，到厂登记按车次写入各站 `factoryCheckIn`。司机和有运输管理权限的岗位可查看，企业核量和处置接收无需读取坐标。老客户端可继续仅提交到站操作或到厂清单。
+- 东莞本机默认五端启用时，按 `demo_fixture.driver-pickup-v1` 标记只补入一次王磊的待接单联单。使用样本年度计划与正常派车校验。已有专用员工绑定、非东莞环境或未启用本机协作的实例不补单。预约冲突、计划或资质失效时事务回滚，启动仍可继续。
+
 ## D-1 工作台请求
 
 - 工作台使用 `GET /api/v1/state?d1=true` 和 `POST /api/v1/action?d1=true`。参数指定返回视图。登录、数据范围、岗位授权、命令校验与版本冲突均由服务端独立处理。
